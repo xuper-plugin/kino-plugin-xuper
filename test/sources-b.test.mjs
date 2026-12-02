@@ -74,14 +74,14 @@ const SERVERS = ["line.znn8.xyz", "line.zee-ott.xyz", "line.krishkaz.com", "fv99
   "capitanhero.com", "goodbom.net"];
 const serversText = () => SERVERS.map((h, i) => `http://${h}/get.php?username=u${i}&password=p${i}&type=m3u_plus 🏳`).join("\n");
 const accOf = (i) => ({ url: "http://" + SERVERS[i], username: "u" + i, password: "p" + i });
-const STV_BOOT = "vegetatvv2.duckdns.org";
+const STV_BOOT = "vegetatvoficial.duckdns.org";
 
 /**
  * The VegetaTV bootstrap + Xtream servers. `need` = the minimum version code; `modes[host]` = "block" (302 to the
  * coljuegos.gov.co block page), "down", "auth0", "slow" (answers after 25 ms), else ok. `cats[host]` overrides CATS.
  */
 function stvWorld(o = {}) {
-  const need = o.need || 25;
+  const need = o.need || 28;
   const modes = { "line.znn8.xyz": "block", "line.zee-ott.xyz": "slow", "capitanhero.com": "auth0", ...(o.modes || {}) };
   return async (url, init) => {
     const u = new URL(url);
@@ -130,11 +130,11 @@ test("supertv categories: sports only, Spanish / Latin American first then footb
 });
 
 test("supertv cold: learns the version code from a 426 and keeps it; the coljuegos redirect is a failure (never followed); the first success in priority order wins; the probe's categories are reused", async () => {
-  const k = await device({ routes: [stvWorld({ need: 26 })] });
+  const k = await device({ routes: [stvWorld({ need: 29 })] });
   const cats = await supertv.categories({});
-  // bootstrap: 426 (code 25) → 200 (code 26) → servers list; then ONE batch of 6 probes (the 7th server is not needed)
+  // bootstrap: 426 (code 28) → 200 (code 29) → servers list; then ONE batch of 6 probes (the 7th server is not needed)
   const boot = k.requests.filter((r) => hostOf(r.url) === STV_BOOT);
-  assert.deepEqual(boot.map((r) => r.headers["X-Vegeta-Version-Code"]), ["25", "26", "26"]);
+  assert.deepEqual(boot.map((r) => r.headers["X-Vegeta-Version-Code"]), ["28", "29", "29"]);
   const probes = apiCalls(k, "get_live_categories");
   assert.deepEqual(probes.map((r) => hostOf(r.url)), SERVERS.slice(0, 6));
   for (const r of probes) assert.ok(r.timeoutMs <= 3000, "probe timeoutMs " + r.timeoutMs);
@@ -143,7 +143,7 @@ test("supertv cold: learns the version code from a 426 and keeps it; the coljueg
   // zee-ott (2nd, slower) beats krishkaz (3rd, faster): priority order, not speed; its categories, no 2nd request
   const st = stvStored(k);
   assert.equal(st.acct.server, "http://line.zee-ott.xyz");
-  assert.equal(st.boot.ver, "26");
+  assert.equal(st.boot.ver, "29");
   assert.equal(st.boot.servers.length, SERVERS.length);
   assert.equal(probes.filter((r) => hostOf(r.url) === "line.zee-ott.xyz").length, 1);
   // ES / LatAm sports first, then football; no 18+, no general, no Arabic beIN, the duplicated id once
@@ -159,7 +159,7 @@ test("supertv cold: learns the version code from a 426 and keeps it; the coljueg
   k.store.set("o2:stv", JSON.stringify(aged));
   nextCall(k, { cold: true });
   await supertv.categories({});
-  assert.deepEqual(k.requests.filter((r) => hostOf(r.url) === STV_BOOT).map((r) => r.headers["X-Vegeta-Version-Code"]), ["26", "26"]);
+  assert.deepEqual(k.requests.filter((r) => hostOf(r.url) === STV_BOOT).map((r) => r.headers["X-Vegeta-Version-Code"]), ["29", "29"]);
 });
 
 test("supertv: at most 30 categories, the Spanish ones kept first when a server offers more", async () => {

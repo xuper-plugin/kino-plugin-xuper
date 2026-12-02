@@ -20,7 +20,7 @@ const supertv = stvMod.default, { supertv2, supertv3 } = stvMod;
 const M = 60_000, H = 60 * M;
 const PANELS = JSON.parse(readFileSync(new URL("./fixtures/stv-panels.json", import.meta.url), "utf8")).panels;
 const DAZN = JSON.parse(readFileSync(new URL("./fixtures/stv-dazn.json", import.meta.url), "utf8"));
-const BOOT = "vegetatvv2.duckdns.org";
+const BOOT = "vegetatvoficial.duckdns.org";
 const PLAYLIST = "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:6,\nseg1.ts\n";
 // The bootstrap's order as the Mac sees it (fv99 and the LatAm panels on port 8080).
 const MAC = ["line.znn8.xyz", "line.zee-ott.xyz", "line.krishkaz.com", "fv99.nesewvp.top:8080", "pp.tresinl.xyz", "capitanhero.com",

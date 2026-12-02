@@ -17,7 +17,7 @@ const SOURCES = [stvMod.default, stvMod.supertv2, stvMod.supertv3];
 
 const M = 60_000, H = 60 * M;
 const PANELS = JSON.parse(readFileSync(new URL("./fixtures/stv-panels.json", import.meta.url), "utf8")).panels;
-const BOOT = "vegetatvv2.duckdns.org";
+const BOOT = "vegetatvoficial.duckdns.org";
 const MAC = ["line.znn8.xyz", "line.zee-ott.xyz", "line.krishkaz.com", "fv99.nesewvp.top:8080", "pp.tresinl.xyz", "capitanhero.com",
   "line.tmpes.com", "ltv.ddns.net:8080", "reborned.cc:8080", "nexotvplus.com:8080", "myultratv.com:8080"];
 const PRIMARY = "line.zee-ott.xyz";

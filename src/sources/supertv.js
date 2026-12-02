@@ -3,7 +3,7 @@
 // sealed credentials: the bootstrap hands out accounts in the clear.
 //
 // Bootstrap:
-//   GET http://vegetatvv2.duckdns.org/bootstrap.php with the X-Vegeta-Version-Code header.
+//   GET http://vegetatvoficial.duckdns.org/bootstrap.php with the X-Vegeta-Version-Code header.
 //   A 426 (upgrade_required) names the code it wants: it is retried ONCE with it, and the code is REMEMBERED
 //   (o2:stv), so the next bootstrap does not pay the 426 again.
 //   The list comes in `servers_text` or, when that is empty, from `servers_url` (?servers=1), which needs the SAME
@@ -55,8 +55,8 @@ import { isSports, normCat } from "./sports.js";
 import { targetOf, secondaryKept } from "../liveMap.js";
 import { accountKey, fingerprint, sketchOf, readSketch, samePanel } from "./panels.js";
 
-const BOOTSTRAP_URL = "http://vegetatvv2.duckdns.org/bootstrap.php";
-const VERSION_CODE = "25"; // what the bootstrap asked for on 2026-11-16; a 426 teaches a newer one (kept in o2:stv)
+const BOOTSTRAP_URL = "http://vegetatvoficial.duckdns.org/bootstrap.php";
+const VERSION_CODE = "28"; // what the bootstrap asked for on 2026-12-01 (VegetaTV 11.8); a 426 teaches a newer one (kept in o2:stv)
 const UA = "Mozilla/5.0 (compatible; VegetaTVCache/2.0)";
 const MAX_SERVERS = 40;
 const PROBE_MS = 3000;

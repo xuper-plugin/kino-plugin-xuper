@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { res } from "./fake-kino.mjs";
 
-export const BOOT = "vegetatvv2.duckdns.org";
+export const BOOT = "vegetatvoficial.duckdns.org";
 export const PLAYLIST = "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:6,\nseg1.ts\n";
 const PANELS = JSON.parse(readFileSync(new URL("../fixtures/stv-panels.json", import.meta.url), "utf8")).panels;
 const DAZN = JSON.parse(readFileSync(new URL("../fixtures/stv-dazn.json", import.meta.url), "utf8"));
