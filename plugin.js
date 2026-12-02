@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.17";
+var PLUGIN_VERSION = "3.1.18";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -5954,8 +5954,8 @@ function samePanel(a, b, unknownIsSame = true) {
 }
 
 // src/sources/supertv.js
-var BOOTSTRAP_URL = "http://vegetatvv2.duckdns.org/bootstrap.php";
-var VERSION_CODE = "25";
+var BOOTSTRAP_URL = "http://vegetatvoficial.duckdns.org/bootstrap.php";
+var VERSION_CODE = "28";
 var UA = "Mozilla/5.0 (compatible; VegetaTVCache/2.0)";
 var MAX_SERVERS = 40;
 var PROBE_MS = 3e3;
