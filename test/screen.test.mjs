@@ -154,7 +154,7 @@ test("icons are Kino's (no play_arrow) and sizes/gaps sit on Kino's scales", () 
   }
 });
 
-test("catalogView: the Home tab is a stub (TODO masnewVod): a message, the search sheet, no catalog tabs, no Oleada wording", () => {
+test("catalogView: the Home tab with no rows: a message, the search sheet, no catalog tabs, no Oleada wording", () => {
   const v = catalogView({});
   assert.ok(byKey(v, "empty"));
   assert.ok(byKey(v, "searchSheet"));

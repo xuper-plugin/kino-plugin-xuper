@@ -295,8 +295,8 @@ function searchSheet() {
 }
 
 /**
- * The Home tab (with a Bearer): masnew's VOD rows (`rows` from src/masnewVod.js homeRows: id, title, items, ref), each a
- * title rail whose «Ver más» opens the `mnvcol:` browse; while `loading` a short note; with none (`failed`) the empty note.
+ * The Home tab (with a Bearer): masnew's VOD rows (`rows` from src/vod/vod.js home: id, title, items, ref), each a
+ * title rail whose «Ver más» opens that row's browse (`ref` = the row id); while `loading` a short note; with none (`failed`) the empty note.
  * The search sheet stays outside the list.
  */
 export function catalogView({ device = "phone", rows = null, loading = false, failed = false } = {}) {

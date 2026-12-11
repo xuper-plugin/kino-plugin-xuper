@@ -1,4 +1,4 @@
-// NOTE: TMDB episode enrichment: no importer since the Oleada catalog left (3.2.0); kept for the masnew VOD catalog (TODO masnewVod).
+// TMDB episode enrichment for masnew series (used by src/catalog.js episodes), ported from Xuper 2.x.
 // The TMDB enrichment of a masnew series' episodes (ported from Xuper 2.x episodes.js: enrich / acrossTmdbSeasons). The
 // portal detail (the backend's /item, already fetched) gives the chapter list, the season number and the IMDb id in
 // `keyWords`; TMDB (through `kino.tmdb`, src/tmdb.js) is matched by that id (or, with no id, by the cleaned title) to add

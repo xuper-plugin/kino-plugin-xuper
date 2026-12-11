@@ -316,7 +316,7 @@ test("PERF-2: a source that keeps failing is asked less and less often (10 → 3
 
 // ═════════════════ BUG-9: the search export read `query.text`, Kino sends `query.q` ═════════════════
 
-test("BUG-9: search (a stub until the masnew VOD catalog, TODO masnewVod) answers [] and asks nothing", async () => {
+test("BUG-9: search answers [] and asks nothing", async () => {
   await device({ noFetch: true });
   const q = { q: "Matrix", type: "any", year: 0, season: 0, episode: 0, tmdbId: 0, originalTitle: "", altTitles: [], cursor: null };
   assert.deepEqual(await P.search(q), []);

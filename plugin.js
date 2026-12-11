@@ -1,14 +1,10 @@
-var __defProp = Object.defineProperty;
-var __getOwnPropNames = Object.getOwnPropertyNames;
-var __esm = (fn, res) => function __init() {
-  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
-};
-var __export = (target, all) => {
-  for (var name in all)
-    __defProp(target, name, { get: all[name], enumerable: true });
-};
-
 // src/config.js
+var DEFAULT_SERVER = "https://x.xkplugins.site";
+var PLUGIN_VERSION = "3.2.2";
+var MIN_KINO_FLOOR = "0.9.91";
+var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
+var PLUGIN_ID = "xuper";
+var DRM_DECLARED = true;
 function serverUrl() {
   return DEFAULT_SERVER;
 }
@@ -26,6 +22,7 @@ function httpImages() {
     return false;
   }
 }
+var RELINK_TELEGRAM_API_VERSION = 29;
 function canRelinkTelegram() {
   try {
     return typeof kino !== "undefined" && !!kino && typeof kino.pluginApiVersion === "number" && kino.pluginApiVersion >= RELINK_TELEGRAM_API_VERSION;
@@ -37,20 +34,9 @@ function localTitle(t2) {
   if (t2 && typeof t2 === "object") return String((lang() === "en" ? t2.en : t2.es) || t2.es || t2.en || "");
   return String(t2 == null ? "" : t2);
 }
-var DEFAULT_SERVER, PLUGIN_VERSION, MIN_KINO_FLOOR, SUPPORT_URL, PLUGIN_ID, DRM_DECLARED, RELINK_TELEGRAM_API_VERSION;
-var init_config = __esm({
-  "src/config.js"() {
-    DEFAULT_SERVER = "https://x.xkplugins.site";
-    PLUGIN_VERSION = "3.2.1";
-    MIN_KINO_FLOOR = "0.9.91";
-    SUPPORT_URL = "https://ko-fi.com/xuperplugins";
-    PLUGIN_ID = "xuper";
-    DRM_DECLARED = true;
-    RELINK_TELEGRAM_API_VERSION = 29;
-  }
-});
 
 // src/store.js
+var KEY_PREFIX = "o2:";
 function storage() {
   return typeof kino !== "undefined" && kino && kino.storage ? kino.storage : null;
 }
@@ -124,14 +110,10 @@ function sweepOld() {
   if (n) log("removed " + n + " keys an older version left");
   return n;
 }
-var KEY_PREFIX;
-var init_store = __esm({
-  "src/store.js"() {
-    KEY_PREFIX = "o2:";
-  }
-});
 
 // src/kinoGate.js
+var MIN_KEY = "o2:minKino";
+var VER = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})/;
 function parseVersion(v) {
   const m = typeof v === "string" ? VER.exec(v.trim()) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -200,23 +182,21 @@ function updateKinoTextIn(lng) {
   const need2 = minKino();
   return lng === "en" ? `Xuper needs Kino ${need2} or newer. Open Settings \u25B8 App \u25B8 Settings for all profiles \u25B8 Updates and tap "Check for updates".` : `Para usar Xuper necesitas Kino ${need2} o m\xE1s reciente. Abre Ajustes \u25B8 App \u25B8 Ajustes de todos los perfiles \u25B8 Actualizaciones y toca \xABBuscar actualizaciones\xBB.`;
 }
-var MIN_KEY, VER;
-var init_kinoGate = __esm({
-  "src/kinoGate.js"() {
-    init_config();
-    init_store();
-    MIN_KEY = "o2:minKino";
-    VER = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})/;
-  }
-});
 
 // src/api.js
+var _bearer = null;
+var BEARER_KEY = "o2:bearer";
+var RELOGIN_KEY = "o2:relogin";
+var REAUTH_KEY = "o2:reauth";
+var NOT_MEMBER_KEY = "o2:notmember";
+var KINO_GROUP_URL = "https://t.me/Kinoapptv";
 function log2(m) {
   try {
     kino.log("" + m);
   } catch (_) {
   }
 }
+var t = (es, en6) => lang() === "en" ? en6 : es;
 function jsonBody(body) {
   return body === void 0 ? void 0 : { json: body };
 }
@@ -392,9 +372,10 @@ function identityWhy(e) {
   if (m.includes("attest")) return "no_attest";
   return "unknown";
 }
+var VIA = { enter: "in", open: "op", activate: "ac", reauth: "ra" };
 function reportActivate(e, via) {
-  const why5 = identityWhy(e);
-  const line = "activate_fail cause=" + activateCause(e) + (why5 ? " why=" + why5 : "") + (VIA[via] ? " via=" + VIA[via] : "") + attemptFacts(e);
+  const why4 = identityWhy(e);
+  const line = "activate_fail cause=" + activateCause(e) + (why4 ? " why=" + why4 : "") + (VIA[via] ? " via=" + VIA[via] : "") + attemptFacts(e);
   try {
     kino.log.report(line);
   } catch (_) {
@@ -430,6 +411,7 @@ function markNotMember() {
 function notMemberActive() {
   return getText(NOT_MEMBER_KEY) === "1";
 }
+var INTRO_KEY = "o2:intro";
 function introSeen() {
   return getText(INTRO_KEY) === "1";
 }
@@ -461,6 +443,7 @@ async function markRelogin() {
   setText(RELOGIN_KEY, "1");
   return true;
 }
+var _minting = null;
 async function ensureBearer() {
   const b = await storedBearer();
   if (b) return b;
@@ -509,6 +492,10 @@ function bearerRefused(b) {
     setText(RELOGIN_KEY, "1");
   } else if (_bearer === b) _bearer = null;
 }
+var RL_KEY = "o2:rl";
+var RL_MIN_MS = 6e4;
+var RL_MAX_MS = 10 * 6e4;
+var _rl = null;
 function familyOf(path) {
   const m = /^\/*([^/?#]+)/.exec(String(path == null ? "" : path));
   return m ? m[1].toLowerCase() : "";
@@ -614,6 +601,8 @@ async function authedOnce(method, path, body, timeoutMs, fam) {
   }
   return res.json();
 }
+var SEED_MIN_REMAINING_S = 120;
+var seedField = (v) => typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
 async function fetchSeed(timeoutMs, fresh = false) {
   const b = await storedBearer();
   if (!b) return { ok: false, status: "nobearer" };
@@ -709,2333 +698,218 @@ async function fetchDevices(timeoutMs) {
   if (!body || !Array.isArray(body.devices) || !Number.isFinite(used) || !Number.isFinite(max) || used < 0 || max <= 0) return { ok: false, status: "bad" };
   return { ok: true, used: Math.floor(used), max: Math.floor(max), devices: body.devices };
 }
+var MIN_LEFT_MS = 800;
 function timeoutBefore(deadline2, max, family) {
   if (!deadline2) return max;
-  const left2 = deadline2 - Date.now();
-  if (left2 < MIN_LEFT_MS) throw kino.error("unavailable", "Xuper: " + family + " flow out of time");
-  return max ? Math.min(max, left2) : left2;
+  const left = deadline2 - Date.now();
+  if (left < MIN_LEFT_MS) throw kino.error("unavailable", "Xuper: " + family + " flow out of time");
+  return max ? Math.min(max, left) : left;
 }
-var _bearer, BEARER_KEY, RELOGIN_KEY, REAUTH_KEY, NOT_MEMBER_KEY, KINO_GROUP_URL, t, VIA, INTRO_KEY, _minting, RL_KEY, RL_MIN_MS, RL_MAX_MS, _rl, SEED_MIN_REMAINING_S, seedField, MIN_LEFT_MS;
-var init_api = __esm({
-  "src/api.js"() {
-    init_config();
-    init_store();
-    init_kinoGate();
-    _bearer = null;
-    BEARER_KEY = "o2:bearer";
-    RELOGIN_KEY = "o2:relogin";
-    REAUTH_KEY = "o2:reauth";
-    NOT_MEMBER_KEY = "o2:notmember";
-    KINO_GROUP_URL = "https://t.me/Kinoapptv";
-    t = (es, en6) => lang() === "en" ? en6 : es;
-    VIA = { enter: "in", open: "op", activate: "ac", reauth: "ra" };
-    INTRO_KEY = "o2:intro";
-    _minting = null;
-    RL_KEY = "o2:rl";
-    RL_MIN_MS = 6e4;
-    RL_MAX_MS = 10 * 6e4;
-    _rl = null;
-    SEED_MIN_REMAINING_S = 120;
-    seedField = (v) => typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
-    MIN_LEFT_MS = 800;
-  }
-});
 
-// src/flight.js
-function beginCall() {
-  flights.clear();
-  seq++;
-  startedAt = Date.now();
-}
-function once(key, fn, opts) {
-  const force = !!(opts && opts.force);
-  let p = force ? void 0 : flights.get(key);
-  if (!p) {
-    p = Promise.resolve().then(fn);
-    flights.set(key, p);
-  }
-  return p;
-}
-function inFlight(key) {
-  return flights.has(key);
-}
-function callStartedAt() {
-  return startedAt || Date.now();
-}
-function saneAt(at, now) {
-  const n = Number(at) || 0;
-  return n > (now === void 0 ? Date.now() : now) + CLOCK_SKEW_MS ? 0 : n;
-}
-function callSeq() {
-  return seq;
-}
-function callFor(name) {
-  purpose = { seq, name: String(name || "") };
-}
-function callName() {
-  return purpose.seq === seq ? purpose.name : "";
-}
-var flights, seq, startedAt, CLOCK_SKEW_MS, purpose;
-var init_flight = __esm({
-  "src/flight.js"() {
-    flights = /* @__PURE__ */ new Map();
-    seq = 0;
-    startedAt = 0;
-    CLOCK_SKEW_MS = 60 * 1e3;
-    purpose = { seq: -1, name: "" };
-  }
+// src/vod/homeClassifier.js
+var KINDS = [
+  { root: "peliculas", label: "Pel\xEDculas", en: "Movies" },
+  { root: "series", label: "Series", en: "Series" },
+  { root: "anime", label: "Anime", en: "Anime" },
+  { root: "infantil", label: "Infantil", en: "Kids" }
+];
+var byRoot = Object.fromEntries(KINDS.map((k) => [k.root, k]));
+var MIN_GENRE_SIZE = 6;
+var MAX_ROW_SIZE = 20;
+var TRAILER = "trailer";
+var PRECEDENCE = ["anime", "infantil", "series", "peliculas"];
+var FEATURED = ["peliculas", "series"];
+var GENRES = new Map(Object.entries({
+  "Action": ["action", "Acci\xF3n"],
+  "Adventure": ["adventure", "Aventura"],
+  "Comedy": ["comedy", "Comedia"],
+  "Drama": ["drama", "Drama"],
+  "Thriller": ["thriller", "Suspenso"],
+  "Crime": ["crime", "Crimen"],
+  "Sci-Fi": ["scifi", "Ciencia ficci\xF3n"],
+  "Fantasy": ["fantasy", "Fantas\xEDa"],
+  "Romance": ["romance", "Romance"],
+  "Mystery": ["mystery", "Misterio"],
+  "Horror": ["horror", "Terror"],
+  "Family": ["family", "Familia"],
+  "Biography": ["biography", "Biograf\xEDa"],
+  "History": ["history", "Historia"],
+  "Documentary": ["documentary", "Documental"],
+  "Western": ["western", "Western"],
+  "War": ["war", "Guerra"],
+  "Reality-TV": ["reality", "Reality"],
+  "Sport": ["sport", "Deportes"],
+  "Music": ["music", "M\xFAsica"],
+  "Musical": ["music", "M\xFAsica"]
+}));
+var GENRES_EN = Object.freeze({
+  action: "Action",
+  adventure: "Adventure",
+  comedy: "Comedy",
+  drama: "Drama",
+  thriller: "Thriller",
+  crime: "Crime",
+  scifi: "Sci-Fi",
+  fantasy: "Fantasy",
+  romance: "Romance",
+  mystery: "Mystery",
+  horror: "Horror",
+  family: "Family",
+  biography: "Biography",
+  history: "History",
+  documentary: "Documentary",
+  western: "Western",
+  war: "War",
+  reality: "Reality",
+  sport: "Sports",
+  music: "Music"
 });
-
-// src/liveGate.js
-function current() {
-  const seq2 = callSeq();
-  if (!gate || gate.seq !== seq2) {
-    gate = { seq: seq2, deadline: callStartedAt() + CALL_BUDGET_MS, soft: 0, strict: false, maxTimeoutMs: 0, inFlight: 0, hosts: /* @__PURE__ */ new Map(), waiters: [], peak: 0, started: 0 };
-  }
-  return gate;
+var YEAR_SECTION = /^(\d{4})(.*)$/;
+var FEATURED_PREFIXES = ["magis_recent_", "magis_new_", "magis_top_"];
+function rootOfRow(rowId) {
+  if (typeof rowId !== "string") return null;
+  const prefix = [...FEATURED_PREFIXES, "magis_g_"].find((p) => rowId.startsWith(p));
+  if (prefix === void 0) return null;
+  const rest = rowId.slice(prefix.length);
+  const root = prefix === "magis_g_" ? rest.slice(0, Math.max(0, rest.indexOf("_"))) : rest;
+  return Object.hasOwn(byRoot, root) ? root : null;
 }
-function deadlineError() {
-  const e = new Error("live: past this call's deadline, request not started");
-  e.code = "deadline";
-  return e;
-}
-function budgetError() {
-  const e = new Error("live: this call's request budget is spent, request not started");
-  e.code = "budget";
-  return e;
-}
-async function within(ms, fn, opts) {
-  const g = current();
-  const before = g.soft, beforeStrict = g.strict;
-  g.soft = Math.min(g.deadline, Date.now() + Math.max(0, ms));
-  g.strict = !!(opts && opts.strict);
-  try {
-    return await fn();
-  } finally {
-    if (current() === g) {
-      g.soft = before;
-      g.strict = beforeStrict;
-    }
-  }
-}
-function tighten(opts) {
-  const g = current();
-  const o = opts || {};
-  if (Number.isFinite(o.deadline)) g.deadline = Math.min(g.deadline, o.deadline);
-  if (o.maxTimeoutMs > 0) g.maxTimeoutMs = g.maxTimeoutMs > 0 ? Math.min(g.maxTimeoutMs, o.maxTimeoutMs) : o.maxTimeoutMs;
-}
-function deadline() {
-  return limit(current());
-}
-function remaining() {
-  return limit(current()) - Date.now();
-}
-function startedInCall() {
-  return current().started;
-}
-function inStrictBudget() {
-  const g = current();
-  return g.soft > 0 && g.strict;
-}
-function timeoutFor(wantedMs) {
-  const g = current();
-  const left2 = limit(g) - Date.now();
-  if (left2 <= 0 || left2 < startFloor(g)) throw deadlineError();
-  const want = wantedMs > 0 ? wantedMs : DEFAULT_TIMEOUT_MS;
-  const cap = g.maxTimeoutMs > 0 ? Math.min(want, g.maxTimeoutMs) : want;
-  return Math.max(Math.min(MIN_TIMEOUT_MS, cap), Math.min(left2, cap));
-}
-function hostOf(url) {
-  const m = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?(\[[^\]]*\]|[^:/?#]*)/i.exec(String(url == null ? "" : url));
-  return m ? m[1].toLowerCase() : "";
-}
-function take(g, host) {
-  g.inFlight++;
-  g.hosts.set(host, (g.hosts.get(host) || 0) + 1);
-  g.peak = Math.max(g.peak, g.inFlight);
-}
-function acquire(g, host) {
-  if (fits(g, host)) {
-    take(g, host);
-    return Promise.resolve();
-  }
-  return new Promise((resolve4) => g.waiters.push({ host, resolve: resolve4 }));
-}
-function release(g, host) {
-  g.inFlight--;
-  const n = (g.hosts.get(host) || 1) - 1;
-  if (n > 0) g.hosts.set(host, n);
-  else g.hosts.delete(host);
-  for (let i = 0; i < g.waiters.length && g.inFlight < MAX_IN_FLIGHT; ) {
-    const w = g.waiters[i];
-    if (fits(g, w.host)) {
-      g.waiters.splice(i, 1);
-      take(g, w.host);
-      w.resolve();
-    } else i++;
-  }
-}
-async function liveFetch(url, init) {
-  const g = current();
-  if (Date.now() >= limit(g) - startFloor(g)) throw deadlineError();
-  if (g.started >= MAX_STARTED) throw budgetError();
-  const host = hostOf(url);
-  await acquire(g, host);
-  try {
-    const wanted = init && init.timeoutMs > 0 ? init.timeoutMs : DEFAULT_TIMEOUT_MS;
-    const timeoutMs = timeoutFor(wanted);
-    if (g.started >= MAX_STARTED) throw budgetError();
-    g.started++;
-    try {
-      return await kino.fetch(url, { ...init || {}, timeoutMs });
-    } catch (e) {
-      throw timeoutMs < wanted ? limitedTimeout(e) : e;
-    }
-  } finally {
-    release(g, host);
-  }
-}
-function limitedTimeout(e) {
-  if (!e || e.code !== "timeout") return e;
-  try {
-    e.limited = true;
-  } catch (_) {
-  }
-  if (e.limited === true) return e;
-  return Object.assign(new Error(String(e.message || "timeout")), { code: "timeout", limited: true });
-}
-var MAX_IN_FLIGHT, MAX_PER_HOST, CALL_BUDGET_MS, MIN_TIMEOUT_MS, MAX_STARTED, DEFAULT_TIMEOUT_MS, gate, limit, startFloor, fits;
-var init_liveGate = __esm({
-  "src/liveGate.js"() {
-    init_flight();
-    MAX_IN_FLIGHT = 5;
-    MAX_PER_HOST = 4;
-    CALL_BUDGET_MS = 16e3;
-    MIN_TIMEOUT_MS = 1e3;
-    MAX_STARTED = 50;
-    DEFAULT_TIMEOUT_MS = 1e4;
-    gate = null;
-    limit = (g) => g.soft > 0 ? Math.min(g.soft, g.deadline) : g.deadline;
-    startFloor = (g) => g.soft > 0 && g.strict ? MIN_TIMEOUT_MS : 0;
-    fits = (g, host) => g.inFlight < MAX_IN_FLIGHT && (g.hosts.get(host) || 0) < MAX_PER_HOST;
-  }
-});
-
-// src/sources/xuper-crypto.js
-function utf8Bytes(str6) {
-  return _enc.encode(str6);
-}
-function bytesToUtf8(bytes) {
-  return _dec.decode(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
-}
-function hexToBytes(hex) {
-  if (typeof hex !== "string" || hex.length % 2 !== 0) throw new Error("hex inv\xE1lido");
-  const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i++) {
-    const b = parseInt(hex.substr(i * 2, 2), 16);
-    if (Number.isNaN(b)) throw new Error("hex inv\xE1lido");
-    out[i] = b;
-  }
-  return out;
-}
-function bytesToHex(bytes) {
-  let out = "";
-  for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, "0");
-  return out;
-}
-function asciiToHex(str6) {
-  let out = "";
-  for (let i = 0; i < str6.length; i++) out += (str6.charCodeAt(i) & 255).toString(16).padStart(2, "0");
-  return out;
-}
-function hexToAscii(hex) {
-  if (typeof hex !== "string" || hex.length % 2 !== 0) throw new Error("hex inv\xE1lido");
-  let out = "";
-  for (let i = 0; i < hex.length; i += 2) {
-    const code = parseInt(hex.substr(i, 2), 16);
-    if (Number.isNaN(code)) throw new Error("hex inv\xE1lido");
-    out += String.fromCharCode(code);
-  }
-  return out;
-}
-function bytesToBase64(bytes) {
-  let out = "";
-  const len = bytes.length;
-  for (let i = 0; i < len; i += 3) {
-    const b0 = bytes[i];
-    const b1 = i + 1 < len ? bytes[i + 1] : 0;
-    const b2 = i + 2 < len ? bytes[i + 2] : 0;
-    out += B64_ALPHABET[b0 >> 2];
-    out += B64_ALPHABET[(b0 & 3) << 4 | b1 >> 4];
-    out += i + 1 < len ? B64_ALPHABET[(b1 & 15) << 2 | b2 >> 6] : "=";
-    out += i + 2 < len ? B64_ALPHABET[b2 & 63] : "=";
-  }
-  return out;
-}
-function base64ToBytes(b642) {
-  let clean = "";
-  for (let i = 0; i < b642.length; i++) {
-    const c = b642.charCodeAt(i);
-    if (c === 61) break;
-    if (c === 10 || c === 13 || c === 32 || c === 9) continue;
-    if (B64_LOOKUP[c] < 0) throw new Error("base64 inv\xE1lido");
-    clean += b642[i];
-  }
-  const outLen = clean.length * 6 >> 3;
-  const out = new Uint8Array(outLen);
-  let acc = 0, bits = 0, o = 0;
-  for (let i = 0; i < clean.length; i++) {
-    acc = acc << 6 | B64_LOOKUP[clean.charCodeAt(i)];
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      out[o++] = acc >> bits & 255;
-    }
-  }
-  return out;
-}
-function md5Bytes(bytes) {
-  const rotl2 = (x, c) => x << c | x >>> 32 - c;
-  const S2 = [
-    7,
-    12,
-    17,
-    22,
-    7,
-    12,
-    17,
-    22,
-    7,
-    12,
-    17,
-    22,
-    7,
-    12,
-    17,
-    22,
-    5,
-    9,
-    14,
-    20,
-    5,
-    9,
-    14,
-    20,
-    5,
-    9,
-    14,
-    20,
-    5,
-    9,
-    14,
-    20,
-    4,
-    11,
-    16,
-    23,
-    4,
-    11,
-    16,
-    23,
-    4,
-    11,
-    16,
-    23,
-    4,
-    11,
-    16,
-    23,
-    6,
-    10,
-    15,
-    21,
-    6,
-    10,
-    15,
-    21,
-    6,
-    10,
-    15,
-    21,
-    6,
-    10,
-    15,
-    21
-  ];
-  const K3 = [
-    3614090360,
-    3905402710,
-    606105819,
-    3250441966,
-    4118548399,
-    1200080426,
-    2821735955,
-    4249261313,
-    1770035416,
-    2336552879,
-    4294925233,
-    2304563134,
-    1804603682,
-    4254626195,
-    2792965006,
-    1236535329,
-    4129170786,
-    3225465664,
-    643717713,
-    3921069994,
-    3593408605,
-    38016083,
-    3634488961,
-    3889429448,
-    568446438,
-    3275163606,
-    4107603335,
-    1163531501,
-    2850285829,
-    4243563512,
-    1735328473,
-    2368359562,
-    4294588738,
-    2272392833,
-    1839030562,
-    4259657740,
-    2763975236,
-    1272893353,
-    4139469664,
-    3200236656,
-    681279174,
-    3936430074,
-    3572445317,
-    76029189,
-    3654602809,
-    3873151461,
-    530742520,
-    3299628645,
-    4096336452,
-    1126891415,
-    2878612391,
-    4237533241,
-    1700485571,
-    2399980690,
-    4293915773,
-    2240044497,
-    1873313359,
-    4264355552,
-    2734768916,
-    1309151649,
-    4149444226,
-    3174756917,
-    718787259,
-    3951481745
-  ];
-  const len = bytes.length;
-  const withOne = len + 1;
-  const padLen = (56 - withOne % 64 + 64) % 64;
-  const total = withOne + padLen + 8;
-  const msg = new Uint8Array(total);
-  msg.set(bytes, 0);
-  msg[len] = 128;
-  const bitLenLo = len * 8 >>> 0;
-  const bitLenHi = Math.floor(len / 536870912) >>> 0;
-  for (let i = 0; i < 4; i++) msg[total - 8 + i] = bitLenLo >>> 8 * i & 255;
-  for (let i = 0; i < 4; i++) msg[total - 4 + i] = bitLenHi >>> 8 * i & 255;
-  let a0 = 1732584193, b0 = 4023233417, c0 = 2562383102, d0 = 271733878;
-  const M3 = new Int32Array(16);
-  for (let off = 0; off < total; off += 64) {
-    for (let j = 0; j < 16; j++) {
-      const p = off + j * 4;
-      M3[j] = msg[p] | msg[p + 1] << 8 | msg[p + 2] << 16 | msg[p + 3] << 24;
-    }
-    let A = a0, B3 = b0, C = c0, D3 = d0;
-    for (let i = 0; i < 64; i++) {
-      let f, g;
-      if (i < 16) {
-        f = B3 & C | ~B3 & D3;
-        g = i;
-      } else if (i < 32) {
-        f = D3 & B3 | ~D3 & C;
-        g = 5 * i + 1 & 15;
-      } else if (i < 48) {
-        f = B3 ^ C ^ D3;
-        g = 3 * i + 5 & 15;
-      } else {
-        f = C ^ (B3 | ~D3);
-        g = 7 * i & 15;
-      }
-      const tmp = D3;
-      D3 = C;
-      C = B3;
-      const sum = A + f + K3[i] + M3[g] | 0;
-      B3 = B3 + rotl2(sum, S2[i]) | 0;
-      A = tmp;
-    }
-    a0 = a0 + A | 0;
-    b0 = b0 + B3 | 0;
-    c0 = c0 + C | 0;
-    d0 = d0 + D3 | 0;
-  }
-  const out = new Uint8Array(16);
-  const words = [a0, b0, c0, d0];
-  for (let w = 0; w < 4; w++) for (let i = 0; i < 4; i++) out[w * 4 + i] = words[w] >>> 8 * i & 255;
-  return out;
-}
-function md5Hex(input) {
-  const bytes = typeof input === "string" ? utf8Bytes(input) : input;
-  return bytesToHex(md5Bytes(bytes));
-}
-function desCreateKeys(key) {
-  const pc2bytes0 = [0, 4, 536870912, 536870916, 65536, 65540, 536936448, 536936452, 512, 516, 536871424, 536871428, 66048, 66052, 536936960, 536936964];
-  const pc2bytes1 = [0, 1, 1048576, 1048577, 67108864, 67108865, 68157440, 68157441, 256, 257, 1048832, 1048833, 67109120, 67109121, 68157696, 68157697];
-  const pc2bytes2 = [0, 8, 2048, 2056, 16777216, 16777224, 16779264, 16779272, 0, 8, 2048, 2056, 16777216, 16777224, 16779264, 16779272];
-  const pc2bytes3 = [0, 2097152, 134217728, 136314880, 8192, 2105344, 134225920, 136323072, 131072, 2228224, 134348800, 136445952, 139264, 2236416, 134356992, 136454144];
-  const pc2bytes4 = [0, 262144, 16, 262160, 0, 262144, 16, 262160, 4096, 266240, 4112, 266256, 4096, 266240, 4112, 266256];
-  const pc2bytes5 = [0, 1024, 32, 1056, 0, 1024, 32, 1056, 33554432, 33555456, 33554464, 33555488, 33554432, 33555456, 33554464, 33555488];
-  const pc2bytes6 = [0, 268435456, 524288, 268959744, 2, 268435458, 524290, 268959746, 0, 268435456, 524288, 268959744, 2, 268435458, 524290, 268959746];
-  const pc2bytes7 = [0, 65536, 2048, 67584, 536870912, 536936448, 536872960, 536938496, 131072, 196608, 133120, 198656, 537001984, 537067520, 537004032, 537069568];
-  const pc2bytes8 = [0, 262144, 0, 262144, 2, 262146, 2, 262146, 33554432, 33816576, 33554432, 33816576, 33554434, 33816578, 33554434, 33816578];
-  const pc2bytes9 = [0, 268435456, 8, 268435464, 0, 268435456, 8, 268435464, 1024, 268436480, 1032, 268436488, 1024, 268436480, 1032, 268436488];
-  const pc2bytes10 = [0, 32, 0, 32, 1048576, 1048608, 1048576, 1048608, 8192, 8224, 8192, 8224, 1056768, 1056800, 1056768, 1056800];
-  const pc2bytes11 = [0, 16777216, 512, 16777728, 2097152, 18874368, 2097664, 18874880, 67108864, 83886080, 67109376, 83886592, 69206016, 85983232, 69206528, 85983744];
-  const pc2bytes12 = [0, 4096, 134217728, 134221824, 524288, 528384, 134742016, 134746112, 16, 4112, 134217744, 134221840, 524304, 528400, 134742032, 134746128];
-  const pc2bytes13 = [0, 4, 256, 260, 0, 4, 256, 260, 1, 5, 257, 261, 1, 5, 257, 261];
-  const iterations = key.length > 8 ? 3 : 1;
-  const keys2 = new Array(32 * iterations);
-  const shifts = [0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0];
-  let m = 0, n = 0;
-  for (let j = 0; j < iterations; j++) {
-    let left2 = key[m++] << 24 | key[m++] << 16 | key[m++] << 8 | key[m++];
-    let right = key[m++] << 24 | key[m++] << 16 | key[m++] << 8 | key[m++];
-    let temp = (left2 >>> 4 ^ right) & 252645135;
-    right ^= temp;
-    left2 ^= temp << 4;
-    temp = (right >>> -16 ^ left2) & 65535;
-    left2 ^= temp;
-    right ^= temp << -16;
-    temp = (left2 >>> 2 ^ right) & 858993459;
-    right ^= temp;
-    left2 ^= temp << 2;
-    temp = (right >>> -16 ^ left2) & 65535;
-    left2 ^= temp;
-    right ^= temp << -16;
-    temp = (left2 >>> 1 ^ right) & 1431655765;
-    right ^= temp;
-    left2 ^= temp << 1;
-    temp = (right >>> 8 ^ left2) & 16711935;
-    left2 ^= temp;
-    right ^= temp << 8;
-    temp = (left2 >>> 1 ^ right) & 1431655765;
-    right ^= temp;
-    left2 ^= temp << 1;
-    temp = left2 << 8 | right >>> 20 & 240;
-    left2 = right << 24 | right << 8 & 16711680 | right >>> 8 & 65280 | right >>> 24 & 240;
-    right = temp;
-    for (let i = 0; i < shifts.length; i++) {
-      if (shifts[i]) {
-        left2 = left2 << 2 | left2 >>> 26;
-        right = right << 2 | right >>> 26;
-      } else {
-        left2 = left2 << 1 | left2 >>> 27;
-        right = right << 1 | right >>> 27;
-      }
-      left2 &= -15;
-      right &= -15;
-      const lefttemp = pc2bytes0[left2 >>> 28 & 15] | pc2bytes1[left2 >>> 24 & 15] | pc2bytes2[left2 >>> 20 & 15] | pc2bytes3[left2 >>> 16 & 15] | pc2bytes4[left2 >>> 12 & 15] | pc2bytes5[left2 >>> 8 & 15] | pc2bytes6[left2 >>> 4 & 15];
-      const righttemp = pc2bytes7[right >>> 28 & 15] | pc2bytes8[right >>> 24 & 15] | pc2bytes9[right >>> 20 & 15] | pc2bytes10[right >>> 16 & 15] | pc2bytes11[right >>> 12 & 15] | pc2bytes12[right >>> 8 & 15] | pc2bytes13[right >>> 4 & 15];
-      temp = (righttemp >>> 16 ^ lefttemp) & 65535;
-      keys2[n++] = lefttemp ^ temp;
-      keys2[n++] = righttemp ^ temp << 16;
-    }
-  }
-  return keys2;
-}
-function desCrypt(keys2, bytes, encrypt) {
-  const iterations = keys2.length === 32 ? 3 : 9;
-  let looping;
-  if (keys2.length === 32) looping = encrypt ? [0, 32, 2] : [30, -2, -2];
-  else looping = encrypt ? [0, 32, 2, 62, 30, -2, 64, 96, 2] : [94, 62, -2, 32, 64, 2, 30, -2, -2];
-  const out = new Uint8Array(bytes.length);
-  let o = 0;
-  for (let pos = 0; pos < bytes.length; pos += 8) {
-    let left2 = bytes[pos] << 24 | bytes[pos + 1] << 16 | bytes[pos + 2] << 8 | bytes[pos + 3];
-    let right = bytes[pos + 4] << 24 | bytes[pos + 5] << 16 | bytes[pos + 6] << 8 | bytes[pos + 7];
-    let temp = (left2 >>> 4 ^ right) & 252645135;
-    right ^= temp;
-    left2 ^= temp << 4;
-    temp = (left2 >>> 16 ^ right) & 65535;
-    right ^= temp;
-    left2 ^= temp << 16;
-    temp = (right >>> 2 ^ left2) & 858993459;
-    left2 ^= temp;
-    right ^= temp << 2;
-    temp = (right >>> 8 ^ left2) & 16711935;
-    left2 ^= temp;
-    right ^= temp << 8;
-    temp = (left2 >>> 1 ^ right) & 1431655765;
-    right ^= temp;
-    left2 ^= temp << 1;
-    left2 = left2 << 1 | left2 >>> 31;
-    right = right << 1 | right >>> 31;
-    for (let j = 0; j < iterations; j += 3) {
-      const endloop = looping[j + 1];
-      const loopinc = looping[j + 2];
-      for (let i = looping[j]; i !== endloop; i += loopinc) {
-        const right1 = right ^ keys2[i];
-        const right2 = (right >>> 4 | right << 28) ^ keys2[i + 1];
-        temp = left2;
-        left2 = right;
-        right = temp ^ (_spfunction2[right1 >>> 24 & 63] | _spfunction4[right1 >>> 16 & 63] | _spfunction6[right1 >>> 8 & 63] | _spfunction8[right1 & 63] | _spfunction1[right2 >>> 24 & 63] | _spfunction3[right2 >>> 16 & 63] | _spfunction5[right2 >>> 8 & 63] | _spfunction7[right2 & 63]);
-      }
-      temp = left2;
-      left2 = right;
-      right = temp;
-    }
-    left2 = left2 >>> 1 | left2 << 31;
-    right = right >>> 1 | right << 31;
-    temp = (left2 >>> 1 ^ right) & 1431655765;
-    right ^= temp;
-    left2 ^= temp << 1;
-    temp = (right >>> 8 ^ left2) & 16711935;
-    left2 ^= temp;
-    right ^= temp << 8;
-    temp = (right >>> 2 ^ left2) & 858993459;
-    left2 ^= temp;
-    right ^= temp << 2;
-    temp = (left2 >>> 16 ^ right) & 65535;
-    right ^= temp;
-    left2 ^= temp << 16;
-    temp = (left2 >>> 4 ^ right) & 252645135;
-    right ^= temp;
-    left2 ^= temp << 4;
-    out[o++] = left2 >>> 24 & 255;
-    out[o++] = left2 >>> 16 & 255;
-    out[o++] = left2 >>> 8 & 255;
-    out[o++] = left2 & 255;
-    out[o++] = right >>> 24 & 255;
-    out[o++] = right >>> 16 & 255;
-    out[o++] = right >>> 8 & 255;
-    out[o++] = right & 255;
-  }
-  return out;
-}
-function pkcs7Pad(bytes) {
-  const pad = 8 - bytes.length % 8;
-  const out = new Uint8Array(bytes.length + pad);
-  out.set(bytes, 0);
-  for (let i = bytes.length; i < out.length; i++) out[i] = pad;
-  return out;
-}
-function pkcs7Unpad(bytes) {
-  if (bytes.length === 0 || bytes.length % 8 !== 0) throw new Error("bloque 3DES inv\xE1lido");
-  const pad = bytes[bytes.length - 1];
-  if (pad < 1 || pad > 8 || pad > bytes.length) throw new Error("padding pkcs7 inv\xE1lido");
-  for (let i = bytes.length - pad; i < bytes.length; i++) if (bytes[i] !== pad) throw new Error("padding pkcs7 inv\xE1lido");
-  return bytes.subarray(0, bytes.length - pad);
-}
-function tripleDesEncryptBytes(keyBytes, dataBytes) {
-  const keys2 = desCreateKeys(keyBytes);
-  return desCrypt(keys2, pkcs7Pad(dataBytes), true);
-}
-function tripleDesDecryptBytes(keyBytes, dataBytes) {
-  const keys2 = desCreateKeys(keyBytes);
-  return pkcs7Unpad(desCrypt(keys2, dataBytes, false));
-}
-function encryptBody(plain, keyHex) {
-  const key = hexToBytes(keyHex);
-  const cipher = tripleDesEncryptBytes(key, utf8Bytes(plain));
-  const b642 = bytesToBase64(cipher);
-  return asciiToHex(b642);
-}
-function decryptBlob(wireHex, keyHex) {
-  const key = hexToBytes(keyHex);
-  const b642 = hexToAscii(wireHex);
-  const cipher = base64ToBytes(b642);
-  const plain = tripleDesDecryptBytes(key, cipher);
-  return bytesToUtf8(plain);
-}
-function randomHex(nBytes) {
-  let out = "";
-  for (let i = 0; i < nBytes; i++) out += Math.floor(Math.random() * 256).toString(16).padStart(2, "0");
-  return out;
-}
-var _enc, _dec, B64_ALPHABET, B64_LOOKUP, _spfunction1, _spfunction2, _spfunction3, _spfunction4, _spfunction5, _spfunction6, _spfunction7, _spfunction8;
-var init_xuper_crypto = __esm({
-  "src/sources/xuper-crypto.js"() {
-    _enc = new TextEncoder();
-    _dec = new TextDecoder("utf-8", { fatal: false });
-    B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    B64_LOOKUP = (() => {
-      const t2 = new Int16Array(256).fill(-1);
-      for (let i = 0; i < B64_ALPHABET.length; i++) t2[B64_ALPHABET.charCodeAt(i)] = i;
-      return t2;
-    })();
-    _spfunction1 = [16843776, 0, 65536, 16843780, 16842756, 66564, 4, 65536, 1024, 16843776, 16843780, 1024, 16778244, 16842756, 16777216, 4, 1028, 16778240, 16778240, 66560, 66560, 16842752, 16842752, 16778244, 65540, 16777220, 16777220, 65540, 0, 1028, 66564, 16777216, 65536, 16843780, 4, 16842752, 16843776, 16777216, 16777216, 1024, 16842756, 65536, 66560, 16777220, 1024, 4, 16778244, 66564, 16843780, 65540, 16842752, 16778244, 16777220, 1028, 66564, 16843776, 1028, 16778240, 16778240, 0, 65540, 66560, 0, 16842756];
-    _spfunction2 = [-2146402272, -2147450880, 32768, 1081376, 1048576, 32, -2146435040, -2147450848, -2147483616, -2146402272, -2146402304, -2147483648, -2147450880, 1048576, 32, -2146435040, 1081344, 1048608, -2147450848, 0, -2147483648, 32768, 1081376, -2146435072, 1048608, -2147483616, 0, 1081344, 32800, -2146402304, -2146435072, 32800, 0, 1081376, -2146435040, 1048576, -2147450848, -2146435072, -2146402304, 32768, -2146435072, -2147450880, 32, -2146402272, 1081376, 32, 32768, -2147483648, 32800, -2146402304, 1048576, -2147483616, 1048608, -2147450848, -2147483616, 1048608, 1081344, 0, -2147450880, 32800, -2147483648, -2146435040, -2146402272, 1081344];
-    _spfunction3 = [520, 134349312, 0, 134348808, 134218240, 0, 131592, 134218240, 131080, 134217736, 134217736, 131072, 134349320, 131080, 134348800, 520, 134217728, 8, 134349312, 512, 131584, 134348800, 134348808, 131592, 134218248, 131584, 131072, 134218248, 8, 134349320, 512, 134217728, 134349312, 134217728, 131080, 520, 131072, 134349312, 134218240, 0, 512, 131080, 134349320, 134218240, 134217736, 512, 0, 134348808, 134218248, 131072, 134217728, 134349320, 8, 131592, 131584, 134217736, 134348800, 134218248, 520, 134348800, 131592, 8, 134348808, 131584];
-    _spfunction4 = [8396801, 8321, 8321, 128, 8396928, 8388737, 8388609, 8193, 0, 8396800, 8396800, 8396929, 129, 0, 8388736, 8388609, 1, 8192, 8388608, 8396801, 128, 8388608, 8193, 8320, 8388737, 1, 8320, 8388736, 8192, 8396928, 8396929, 129, 8388736, 8388609, 8396800, 8396929, 129, 0, 0, 8396800, 8320, 8388736, 8388737, 1, 8396801, 8321, 8321, 128, 8396929, 129, 1, 8192, 8388609, 8193, 8396928, 8388737, 8193, 8320, 8388608, 8396801, 128, 8388608, 8192, 8396928];
-    _spfunction5 = [256, 34078976, 34078720, 1107296512, 524288, 256, 1073741824, 34078720, 1074266368, 524288, 33554688, 1074266368, 1107296512, 1107820544, 524544, 1073741824, 33554432, 1074266112, 1074266112, 0, 1073742080, 1107820800, 1107820800, 33554688, 1107820544, 1073742080, 0, 1107296256, 34078976, 33554432, 1107296256, 524544, 524288, 1107296512, 256, 33554432, 1073741824, 34078720, 1107296512, 1074266368, 33554688, 1073741824, 1107820544, 34078976, 1074266368, 256, 33554432, 1107820544, 1107820800, 524544, 1107296256, 1107820800, 34078720, 0, 1074266112, 1107296256, 524544, 33554688, 1073742080, 524288, 0, 1074266112, 34078976, 1073742080];
-    _spfunction6 = [536870928, 541065216, 16384, 541081616, 541065216, 16, 541081616, 4194304, 536887296, 4210704, 4194304, 536870928, 4194320, 536887296, 536870912, 16400, 0, 4194320, 536887312, 16384, 4210688, 536887312, 16, 541065232, 541065232, 0, 4210704, 541081600, 16400, 4210688, 541081600, 536870912, 536887296, 16, 541065232, 4210688, 541081616, 4194304, 16400, 536870928, 4194304, 536887296, 536870912, 16400, 536870928, 541081616, 4210688, 541065216, 4210704, 541081600, 0, 541065232, 16, 16384, 541065216, 4210704, 16384, 4194320, 536887312, 0, 541081600, 536870912, 4194320, 536887312];
-    _spfunction7 = [2097152, 69206018, 67110914, 0, 2048, 67110914, 2099202, 69208064, 69208066, 2097152, 0, 67108866, 2, 67108864, 69206018, 2050, 67110912, 2099202, 2097154, 67110912, 67108866, 69206016, 69208064, 2097154, 69206016, 2048, 2050, 69208066, 2099200, 2, 67108864, 2099200, 67108864, 2099200, 2097152, 67110914, 67110914, 69206018, 69206018, 2, 2097154, 67108864, 67110912, 2097152, 69208064, 2050, 2099202, 69208064, 2050, 67108866, 69208066, 69206016, 2099200, 0, 2, 69208066, 0, 2099202, 69206016, 2048, 67108866, 67110912, 2048, 2097154];
-    _spfunction8 = [268439616, 4096, 262144, 268701760, 268435456, 268439616, 64, 268435456, 262208, 268697600, 268701760, 266240, 268701696, 266304, 4096, 64, 268697600, 268435520, 268439552, 4160, 266240, 262208, 268697664, 268701696, 4160, 0, 0, 268697664, 268435520, 268439552, 266304, 262144, 266304, 262144, 268701696, 4096, 64, 268697664, 4096, 266304, 268439552, 64, 268435520, 268697600, 268697664, 268435456, 262144, 268439616, 0, 268701760, 262208, 268435520, 268697600, 268439552, 268439616, 0, 268701760, 266240, 266240, 4160, 4160, 262208, 268435456, 268701696];
-  }
-});
-
-// src/sources/xuper-sign.js
-function compress(state2, block, off) {
-  const m = new Array(16);
-  for (let j = 0; j < 16; j++) {
-    const p = off + j * 4;
-    m[j] = (block[p] | block[p + 1] << 8 | block[p + 2] << 16 | block[p + 3] << 24) >>> 0;
-  }
-  let [a, b, c, d] = state2;
-  for (let i = 0; i < 64; i++) {
-    let f;
-    if (i < 16) f = b & c | ~b & d;
-    else if (i < 32) f = d & b | ~d & c;
-    else if (i < 48) f = b ^ c ^ d;
-    else f = c ^ (b | ~d);
-    const sum = f + a + K[i] + m[G[i]] >>> 0;
-    a = d;
-    d = c;
-    c = b;
-    b = b + rotl(sum, S[i]) >>> 0;
-  }
-  state2[0] = state2[0] + a >>> 0;
-  state2[1] = state2[1] + b >>> 0;
-  state2[2] = state2[2] + c >>> 0;
-  state2[3] = state2[3] + d >>> 0;
-}
-function digestHex(bytes) {
-  const state2 = [1732584193, 4023233417, 2562383102, 271733878];
-  const len = bytes.length;
-  const padLen = (56 - (len + 1) % 64 + 64) % 64;
-  const total = new Uint8Array(len + 1 + padLen + 8);
-  total.set(bytes, 0);
-  total[len] = 128;
-  const low = len % 536870912 * 8;
-  const high = Math.floor(len / 536870912);
-  for (let i = 0; i < 4; i++) {
-    total[len + 1 + padLen + i] = low >>> 8 * i & 255;
-    total[len + 5 + padLen + i] = high >>> 8 * i & 255;
-  }
-  for (let off = 0; off < total.length; off += 64) compress(state2, total, off);
-  let out = "";
-  for (const w of state2) for (let i = 0; i < 4; i++) out += (w >>> 8 * i & 255).toString(16).padStart(2, "0");
-  return out;
-}
-function signO3(token, startMomentMs) {
-  const head2 = new TextEncoder().encode(
-    `token=${token}&sign2_method=sign_o3&instance=0&start_moment=${startMomentMs}`
-  );
-  const msg = new Uint8Array(head2.length + SALT.length);
-  msg.set(head2, 0);
-  msg.set(SALT, head2.length);
-  return digestHex(msg);
-}
-function tokenOf(authBase) {
-  const m = TOKEN.exec(typeof authBase === "string" ? authBase : "");
-  return m ? m[1] : "";
-}
-function authorityOf(url) {
-  const m = URL_AUTHORITY.exec(typeof url === "string" ? url : "");
-  if (!m) return "";
-  const at = m[1].lastIndexOf("@");
-  return normalize(at >= 0 ? m[1].slice(at + 1) : m[1]);
-}
-function buildSignContext(license, cdns, builtAtMs) {
-  const built = Number.isFinite(builtAtMs) ? { b: Math.trunc(builtAtMs / 1e3) } : {};
-  const encode = (list, withToken) => JSON.stringify({
-    l: license,
-    c: list.map((d) => withToken ? { h: d.cflHost, a: d.authBase, t: tokenOf(d.authBase) } : { h: d.cflHost, a: d.authBase }),
-    ...built
-  });
-  const full = encode(cdns, true);
-  if (full.length <= MAX_CONTEXT_CHARS) return { context: full, kept: cdns };
-  for (let n = cdns.length; n >= 1; n--) {
-    const kept = cdns.slice(0, n);
-    const context = encode(kept, false);
-    if (context.length <= MAX_CONTEXT_CHARS) return { context, kept };
-  }
-  return null;
-}
-function readContext(context) {
-  let ctx;
-  try {
-    ctx = JSON.parse(context);
-  } catch (_) {
-    ctx = null;
-  }
-  const ok = ctx && typeof ctx === "object" && typeof ctx.l === "string" && Array.isArray(ctx.c) && ctx.c.length > 0 && ctx.c.every((d) => d && typeof d.h === "string" && typeof d.a === "string");
-  if (!ok) throw new Error("live signContext no legible");
-  return ctx;
-}
-function signRequest({ url, context }, nowMs) {
-  const ctx = readContext(context);
-  const want = authorityOf(url);
-  const cdn = ctx.c.find((d) => normalize(d.h) === want) || ctx.c[0];
-  const token = typeof cdn.t === "string" && HEX32.test(cdn.t) ? cdn.t : tokenOf(cdn.a);
-  if (token === "") throw new Error("entrada de CDN de vivo sin token");
-  const moment = Math.trunc(nowMs);
-  return {
-    headers: {
-      "Content-Auth": `${cdn.a}&sign2_method=sign_o3&instance=0&start_moment=${moment}&sign2=${signO3(token, moment)}`,
-      "Content-License": ctx.l,
-      "User-Agent": LIVE_USER_AGENT,
-      App: LIVE_APP,
-      "App-Version": LIVE_APP_VERSION,
-      "X-Buffer": LIVE_X_BUFFER
-    }
+function localizedRowTitle(row2, english) {
+  if (!english) return row2.title;
+  const fixed = {
+    magis_recent_peliculas: "Recently added \xB7 Movies",
+    magis_new_series: "Series with new episodes",
+    magis_top_peliculas: "Top rated movies",
+    magis_top_series: "Top rated series",
+    magis_new_peliculas: "In theaters"
   };
-}
-var LIVE_USER_AGENT, LIVE_APP, LIVE_APP_VERSION, LIVE_X_BUFFER, K, S, ROUND1, G, SALT, rotl, MAX_CONTEXT_CHARS, TOKEN, HEX32, URL_AUTHORITY, normalize;
-var init_xuper_sign = __esm({
-  "src/sources/xuper-sign.js"() {
-    LIVE_USER_AGENT = "Ranger/4.9.4-17294ac0";
-    LIVE_APP = "com.android.msandroid";
-    LIVE_APP_VERSION = "49902";
-    LIVE_X_BUFFER = "0";
-    K = [
-      3614090360,
-      3905402710,
-      606105819,
-      3250441966,
-      4118548399,
-      1200080426,
-      2821735955,
-      4249261313,
-      1770035416,
-      2336552879,
-      4294925233,
-      2304563134,
-      1804603682,
-      4254626195,
-      2792965006,
-      1236535329,
-      4129170786,
-      3225465664,
-      643717713,
-      3921069994,
-      3593408605,
-      38016083,
-      3634488961,
-      3889429448,
-      568446438,
-      3275163606,
-      4107603335,
-      1163531501,
-      2850285829,
-      4243563512,
-      1735328473,
-      2368359562,
-      4294588738,
-      2272392833,
-      1839030562,
-      4259657740,
-      2763975236,
-      1272893353,
-      4139469664,
-      3200236656,
-      681279174,
-      3936430074,
-      3564056709,
-      76029189,
-      // [42] tweaked
-      3654602809,
-      3871185381,
-      530742520,
-      3299628645,
-      // [45] tweaked
-      4096336452,
-      1126891415,
-      2878612391,
-      4237533241,
-      1700485571,
-      2399980690,
-      4293706877,
-      2240044497,
-      // [54] tweaked
-      1873313359,
-      4264355552,
-      2734768916,
-      1309151649,
-      4149444226,
-      3174756917,
-      765973179,
-      3951481745
-      // [62] tweaked
-    ];
-    S = [
-      7,
-      12,
-      17,
-      22,
-      7,
-      12,
-      17,
-      22,
-      7,
-      12,
-      17,
-      22,
-      7,
-      12,
-      17,
-      22,
-      5,
-      9,
-      14,
-      20,
-      5,
-      9,
-      14,
-      20,
-      5,
-      9,
-      14,
-      20,
-      5,
-      9,
-      14,
-      20,
-      4,
-      11,
-      16,
-      23,
-      4,
-      11,
-      16,
-      23,
-      4,
-      11,
-      16,
-      23,
-      4,
-      11,
-      16,
-      23,
-      6,
-      10,
-      15,
-      21,
-      6,
-      10,
-      15,
-      21,
-      6,
-      10,
-      15,
-      21,
-      6,
-      10,
-      15,
-      21
-    ];
-    ROUND1 = [10, 11, 12, 13, 14, 15, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5];
-    G = Array.from({ length: 64 }, (_, i) => i < 16 ? ROUND1[i] : i < 32 ? (5 * i + 1) % 16 : i < 48 ? (3 * i + 5) % 16 : 7 * i % 16);
-    SALT = new Uint8Array([
-      115,
-      97,
-      108,
-      116,
-      51,
-      51,
-      51,
-      51,
-      61,
-      52,
-      152,
-      13,
-      10,
-      21,
-      50,
-      201,
-      195,
-      130,
-      23,
-      8,
-      192
-    ]);
-    rotl = (x, n) => (x << n | x >>> 32 - n) >>> 0;
-    MAX_CONTEXT_CHARS = 4096;
-    TOKEN = /token=([0-9A-Fa-f]{32})/;
-    HEX32 = /^[0-9A-Fa-f]{32}$/;
-    URL_AUTHORITY = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#]*)/;
-    normalize = (authority) => String(authority).toLowerCase().replace(/:80$/, "");
+  if (Object.hasOwn(fixed, row2.id)) return fixed[row2.id];
+  const root = rootOfRow(row2.id);
+  if (root !== null && row2.id.startsWith(`magis_g_${root}_`)) {
+    const key = row2.id.slice(`magis_g_${root}_`.length);
+    if (Object.hasOwn(GENRES_EN, key)) return `${GENRES_EN[key]} \xB7 ${byRoot[root].en}`;
   }
-});
-
-// src/sources/adult.js
-function isAdultTitle(title) {
-  const t2 = String(title == null ? "" : title).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  return ADULT_RE.test(t2);
-}
-var ADULT_RE;
-var init_adult = __esm({
-  "src/sources/adult.js"() {
-    ADULT_RE = /adult|xxx|porn|erotic|erotik|hentai|playboy|hustler|brazzers|\+ ?18(?!\d)|(?:^|\D)18 ?\+|(?:^|[^a-z])sex(?:y|o)?(?![a-z])/;
-  }
-});
-
-// src/seeds.js
-function word(v) {
-  const s = typeof v === "number" ? Number.isFinite(v) ? String(Math.round(v)) : "?" : str2(v);
-  return WORD.test(s) ? s : "?";
-}
-function log3(line, report) {
-  try {
-    if (report && kino.log && typeof kino.log.report === "function") kino.log.report(line);
-    else kino.log(line);
-  } catch (_) {
-  }
-}
-function readState() {
-  const s = getJson(STATE_KEY);
-  return isObj3(s) ? s : {};
-}
-function writeState(patch) {
-  const s = { ...readState(), ...patch };
-  setJson(STATE_KEY, s);
-  return s;
-}
-function manualBudget(st, now) {
-  if (manCount(st, now) >= MANUAL_PER_HOUR) return { why: "cap", ms: toNextHour(now) };
-  if (hourCount(st, now) >= AUTO_PER_HOUR - 1) return { why: "reserve", ms: toNextHour(now) };
-  const at = isObj3(st.man) ? saneAt(st.man.at, now) : 0;
-  return at > 0 && now - at < MANUAL_GAP_MS ? { why: "soon", ms: MANUAL_GAP_MS - (now - at) } : null;
-}
-function backoff(st, now) {
-  const b = st.back;
-  if (!isObj3(b)) return null;
-  const until = Number(b.until) || 0;
-  return until > now && until - now <= MAX_BACK_MS ? { until, why: str2(b.why), n: Number(b.n) || 1 } : null;
-}
-function readSeed() {
-  const s = getJson(SEED_KEY);
-  if (!isObj3(s) || s.v !== 1) return null;
-  const sn = str2(s.sn), userId = str2(s.userId), userToken = str2(s.userToken);
-  const gotAt = Number(s.gotAt), lifeMs = Number(s.lifeMs);
-  if (!sn || !userId || !userToken || !(gotAt > 0) || !(lifeMs > 0)) return null;
-  return { sn, userId, userToken, gotAt, lifeMs };
-}
-function leftOf(s, now) {
-  const got = saneAt(s.gotAt, now);
-  return got === 0 ? Infinity : s.lifeMs - Math.max(0, now - got);
-}
-function held(now = Date.now()) {
-  const s = readSeed();
-  return s && leftOf(s, now) >= MIN_USE_MS ? s : null;
-}
-function needOf() {
-  const n = readState().need;
-  return n === "geo" || n === "mint" || n === "dead" ? n : null;
-}
-function foreignLease(now) {
-  const l = getJson(LEASE_KEY);
-  if (!isObj3(l) || str2(l.id) === myId()) return false;
-  const at = saneAt(l.at, now);
-  return at > 0 && now - at < LEASE_MS;
-}
-async function takeLease(now, replacing) {
-  if (!foreignLease(now)) {
-    setJson(LEASE_KEY, { id: myId(), at: now }, { ttlMs: LEASE_MS });
-    const back = getJson(LEASE_KEY);
-    if (isObj3(back) && str2(back.id) === myId()) return { ok: true };
-  }
-  for (let waited = 0; waited < LEASE_WAIT_MS; waited += LEASE_STEP_MS) {
-    await sleep(LEASE_STEP_MS);
-    const h2 = held();
-    if (h2 && !same(h2, replacing)) return { seed: h2 };
-    if (!foreignLease(Date.now())) break;
-  }
-  const h = held();
-  return h && !same(h, replacing) ? { seed: h } : {};
-}
-function dropLease() {
-  const l = getJson(LEASE_KEY);
-  if (isObj3(l) && str2(l.id) === myId()) remove(LEASE_KEY);
-}
-async function joined(replacing) {
-  const r = await inflight;
-  const h = held();
-  if (h && !same(h, replacing)) return { seed: h };
-  return r && r.seed ? { seed: null, why: "bad", min: 0 } : r;
-}
-async function ask(mode, replacing = null) {
-  if (inflight) return joined(replacing);
-  const now = Date.now();
-  const manual = mode === "manual";
-  if (!manual && !ASKING_CALLS.has(callName())) return skip("call");
-  const st = readState();
-  const back = backoff(st, now);
-  if (back) {
-    const bypass = manual && back.why === "503" && !(now - (saneAt(st.manualAt, now) || 0) < MANUAL_503_GAP_MS);
-    if (!bypass) return skip(back.why, back.until - now);
-  }
-  if (manual) {
-    const m = manualBudget(st, now);
-    if (m) return skip(m.why, m.ms);
-  } else {
-    if (callCount() >= PER_CALL) return skip("call_cap");
-    if (hourCount(st, now) >= AUTO_PER_HOUR) return skip("cap", toNextHour(now));
-  }
-  if (remaining() < GET_MIN_MS) return skip("time");
-  const lease = await takeLease(now, replacing);
-  if (lease.seed) return { seed: lease.seed };
-  if (!lease.ok) return skip("lease");
-  if (inflight) return joined(replacing);
-  let timeoutMs;
-  try {
-    timeoutMs = timeoutFor(GET_MS);
-  } catch (_) {
-    dropLease();
-    return skip("time");
-  }
-  bumpCall();
-  if (manual) writeState({ manualAt: now });
-  const fresh = manual || readState().fresh === true;
-  const flight = (async () => {
-    let r;
-    try {
-      r = await fetchSeed(timeoutMs, fresh);
-    } catch (_) {
-      r = { ok: false, status: "network" };
-    }
-    dropLease();
-    return landed(r, manual, fresh);
-  })();
-  inflight = flight;
-  try {
-    return await flight;
-  } finally {
-    if (inflight === flight) inflight = null;
-  }
-}
-function landed(r, manual, fresh) {
-  const now = Date.now();
-  const st = readState();
-  if (r && r.ok) {
-    setJson(SEED_KEY, {
-      v: 1,
-      sn: r.seed.sn,
-      userId: r.seed.userId,
-      userToken: r.seed.userToken,
-      gotAt: now,
-      lifeMs: r.lifeMs,
-      expiresAt: r.expiresAt || 0,
-      ...r.seed.mintedAt ? { mintedAt: r.seed.mintedAt } : {}
-    }, { ttlMs: r.lifeMs });
-    writeState({ back: null, n503: 0, lastOkAt: now, fresh: false, ...counted(st, now, manual) });
-    log3("seed:get ok life_min=" + Math.round(r.lifeMs / MIN) + (manual ? " manual=1" : "") + (fresh ? " fresh=1" : ""), true);
-    const s = readSeed();
-    return s ? { seed: s } : { seed: null, why: "bad", min: 0 };
-  }
-  const status2 = r ? r.status : "network";
-  let back = null;
-  let patch = {};
-  let why5;
-  if (status2 === 401 || status2 === "nobearer") {
-    why5 = "nobearer";
-  } else if (status2 === 429) {
-    why5 = "429";
-    const until = Math.min(hourWin(now) + H + Math.floor(Math.random() * JITTER_429_MS), now + MAX_429_MS);
-    back = { until, why: why5, n: 1 };
-    patch = counted(st, now, manual);
-  } else if (status2 === 503) {
-    why5 = "503";
-    const n = (Number(st.n503) || 0) + 1;
-    back = { until: now + BACKOFF_503_MIN[Math.min(n, BACKOFF_503_MIN.length) - 1] * MIN, why: why5, n };
-    patch = { n503: n };
-  } else {
-    why5 = status2 === "network" ? "net" : "bad";
-    back = { until: now + BACKOFF_SHORT_MS, why: why5, n: 1 };
-    patch = counted(st, now, manual);
-  }
-  writeState({ ...patch, ...back ? { back } : {} });
-  const min = back ? Math.ceil((back.until - now) / MIN) : 0;
-  log3("seed:get fail status=" + word(status2) + (min ? " back_min=" + min : "") + (manual ? " manual=1" : "") + (fresh ? " fresh=1" : ""), true);
-  return { seed: null, why: why5, min };
-}
-function atEnd(h) {
-  if (endingNow(h)) return true;
-  const now = Date.now();
-  const got = saneAt(h.gotAt, now);
-  if (got === 0 || !(leftOf(h, now) < RENEW_LEFT_MS) || now - got < RENEW_EVERY_MS) return false;
-  if (!ASKING_CALLS.has(callName())) return false;
-  const last = saneAt(readState().renewAt, now);
-  if (last > 0 && now - last < RENEW_EVERY_MS) return false;
-  writeState({ renewAt: now });
-  ending = { seq: callSeq(), gotAt: h.gotAt };
-  log3("seed:renew left_min=" + Math.max(0, Math.floor(leftOf(h, now) / MIN)));
-  return true;
-}
-function need(reason) {
-  const st = readState();
-  if (st.need !== reason) writeState({ need: reason, needAt: Date.now() });
-  const h = held();
-  if (h && !endingNow(h)) return Promise.resolve({ seed: h });
-  return once("seeds:get:" + gen, async () => {
-    const cur = held();
-    if (cur && !endingNow(cur)) return { seed: cur };
-    const r = await ask("auto", cur);
-    if (r.seed) return r;
-    const kept = held();
-    return kept && same(kept, cur) ? { seed: kept } : r;
-  });
-}
-function drop(s, why5) {
-  const cur = readSeed();
-  if (!same(cur, s)) return false;
-  remove(SEED_KEY);
-  gen++;
-  const st = readState();
-  const doa = st.okGot !== s.gotAt;
-  if (doa) writeState({ doa: (Number(st.doa) || 0) + 1 });
-  if (why5 === "geo") writeState({ fresh: true });
-  log3("seed:drop why=" + word(why5) + " doa=" + (doa ? 1 : 0), doa);
-  return true;
-}
-function seedOk(s) {
-  const st = readState();
-  if (st.okGot !== s.gotAt) writeState({ okGot: s.gotAt });
-}
-function ownOk() {
-  if (readState().need) {
-    writeState({ need: null, needAt: null });
-    log3("seed:need clear");
-  }
-  const h = readSeed();
-  if (endingNow(h)) {
-    remove(SEED_KEY);
-    gen++;
-    log3("seed:end why=own");
-  }
-}
-function status(ownHeld, now = Date.now()) {
-  const h = held(now);
-  const st = readState();
-  const back = backoff(st, now);
-  const minTo = (until) => Math.max(1, Math.ceil((until - now) / MIN));
-  let wait = null;
-  if (back && (back.why === "503" || back.why === "429")) wait = { why: back.why, min: minTo(back.until) };
-  else if (hourCount(st, now) >= AUTO_PER_HOUR) wait = { why: "cap", min: minTo(hourWin(now) + H) };
-  const left2 = h ? leftOf(h, now) : 0;
-  return {
-    kind: h ? "seed" : ownHeld ? "own" : "none",
-    leftMin: h ? Number.isFinite(left2) ? Math.max(0, Math.floor(left2 / MIN)) : null : 0,
-    geo: st.need === "geo",
-    wait
-  };
-}
-async function manualChange() {
-  const h = held();
-  if (!h) return { result: "noseed" };
-  const r = await ask("manual", h);
-  if (r.seed && !same(r.seed, h)) return { result: "ok" };
-  switch (r.why) {
-    case "429":
-    case "cap":
-      return { result: "hour", min: r.min || 1 };
-    case "reserve":
-      return { result: "used", min: r.min || 1 };
-    case "soon":
-      return { result: "soon", min: r.min || 1 };
-    case "nobearer":
-      return { result: "nobearer" };
-    case "net":
-    case "time":
-      return { result: "offline" };
-    default:
-      return { result: "busy" };
-  }
-}
-function noSeedText(reason, r) {
-  const en6 = E2();
-  const why5 = r && r.why;
-  if (why5 === "call") return null;
-  if (why5 === "call_cap" || why5 === "bad") {
-    return en6 ? "The backup sessions did not work either right now. Try again in a while." : "Las sesiones de respaldo tampoco funcionaron ahora. Vuelve a intentar en un rato.";
-  }
-  const p = reason === "geo" ? en6 ? "Xuper blocks your region" : "Xuper bloquea tu zona" : en6 ? "Xuper does not open a session on this device" : "Xuper no abre una sesi\xF3n en este aparato";
-  switch (why5) {
-    case "503":
-      return en6 ? `${p} and there are no free backup sessions right now. Try again in a few minutes.` : `${p} y ahora no hay sesiones de respaldo libres. Vuelve a intentar en unos minutos.`;
-    case "429":
-    case "cap": {
-      const n = Math.max(1, Number(r.min) || 1);
-      return en6 ? `${p} and this hour's backup sessions are used up. Try again in ${n} min.` : `${p} y ya se usaron las sesiones de respaldo de esta hora. Vuelve a intentar en ${n} min.`;
-    }
-    case "nobearer":
-      return en6 ? `${p}. Open the Xuper screen to reconnect and use a backup session.` : `${p}. Abre la pantalla de Xuper para reconectarte y usar una sesi\xF3n de respaldo.`;
-    case "net":
-      return en6 ? `${p} and a backup session could not be requested. Check your connection and try again.` : `${p} y no se pudo pedir una sesi\xF3n de respaldo. Revisa tu conexi\xF3n e int\xE9ntalo de nuevo.`;
-    default:
-      return en6 ? `${p}. Try again in a few seconds.` : `${p}. Vuelve a intentar en unos segundos.`;
-  }
-}
-var SEED_KEY, STATE_KEY, LEASE_KEY, MIN, H, MIN_USE_MS, RENEW_LEFT_MS, RENEW_EVERY_MS, AUTO_PER_HOUR, MANUAL_PER_HOUR, MANUAL_GAP_MS, PER_CALL, GET_MS, GET_MIN_MS, LEASE_MS, LEASE_WAIT_MS, LEASE_STEP_MS, BACKOFF_503_MIN, BACKOFF_SHORT_MS, MANUAL_503_GAP_MS, JITTER_429_MS, MAX_429_MS, MAX_BACK_MS, ASKING_CALLS, str2, isObj3, sleep, E2, WORD, hourWin, hourCount, manCount, counted, toNextHour, same, perCall, callCount, bumpCall, gen, ending, inflight, runtimeId, myId, skip, endingNow;
-var init_seeds = __esm({
-  "src/seeds.js"() {
-    init_api();
-    init_store();
-    init_flight();
-    init_liveGate();
-    init_config();
-    SEED_KEY = "o2:xseed";
-    STATE_KEY = "o2:xseedSt";
-    LEASE_KEY = "o2:xseedLease";
-    MIN = 6e4;
-    H = 60 * MIN;
-    MIN_USE_MS = 2 * MIN;
-    RENEW_LEFT_MS = 30 * MIN;
-    RENEW_EVERY_MS = 30 * MIN;
-    AUTO_PER_HOUR = 3;
-    MANUAL_PER_HOUR = 2;
-    MANUAL_GAP_MS = 10 * MIN;
-    PER_CALL = 2;
-    GET_MS = 5e3;
-    GET_MIN_MS = 3e3;
-    LEASE_MS = 15e3;
-    LEASE_WAIT_MS = 3e3;
-    LEASE_STEP_MS = 250;
-    BACKOFF_503_MIN = [2, 4, 8, 16, 30];
-    BACKOFF_SHORT_MS = MIN;
-    MANUAL_503_GAP_MS = 15e3;
-    JITTER_429_MS = 12e4;
-    MAX_429_MS = 62 * MIN;
-    MAX_BACK_MS = 63 * MIN;
-    ASKING_CALLS = /* @__PURE__ */ new Set(["resolve", "liveCategories", "liveChannels"]);
-    str2 = (v) => typeof v === "string" ? v : v === null || v === void 0 ? "" : String(v);
-    isObj3 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-    sleep = (ms) => typeof kino !== "undefined" && kino && typeof kino.sleep === "function" ? kino.sleep(ms) : Promise.resolve();
-    E2 = () => lang() === "en";
-    WORD = /^[A-Za-z0-9_-]{1,24}$/;
-    hourWin = (now) => now - now % H;
-    hourCount = (st, now) => isObj3(st.hour) && st.hour.win === hourWin(now) ? Number(st.hour.n) || 0 : 0;
-    manCount = (st, now) => isObj3(st.man) && st.man.win === hourWin(now) ? Number(st.man.n) || 0 : 0;
-    counted = (st, now, manual) => ({
-      hour: { win: hourWin(now), n: hourCount(st, now) + 1 },
-      ...manual ? { man: { win: hourWin(now), n: manCount(st, now) + 1, at: now } } : {}
-    });
-    toNextHour = (now) => hourWin(now) + H - now;
-    same = (a, b) => !!a && !!b && a.gotAt === b.gotAt && a.userToken === b.userToken;
-    perCall = { seq: -1, n: 0 };
-    callCount = () => perCall.seq === callSeq() ? perCall.n : 0;
-    bumpCall = () => {
-      perCall = { seq: callSeq(), n: callCount() + 1 };
-    };
-    gen = 0;
-    ending = { seq: -1, gotAt: 0 };
-    inflight = null;
-    runtimeId = "";
-    myId = () => runtimeId || (runtimeId = Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
-    skip = (why5, ms) => {
-      log3("seed:skip why=" + word(why5) + (ms > 0 ? " min=" + Math.ceil(ms / MIN) : ""));
-      return { seed: null, why: why5, min: ms > 0 ? Math.ceil(ms / MIN) : 0 };
-    };
-    endingNow = (h) => !!h && ending.seq === callSeq() && ending.gotAt === h.gotAt;
-  }
-});
-
-// src/sources/xuper.js
-var xuper_exports = {};
-__export(xuper_exports, {
-  CFG_KEY: () => CFG_KEY,
-  PART_KEY: () => PART_KEY,
-  SESS_KEY: () => SESS_KEY,
-  SN_KEY: () => SN_KEY,
-  _resetSession: () => _resetSession,
-  chapterList: () => chapterList,
-  default: () => xuper_default,
-  mintAnonymous: () => mintAnonymous,
-  openBlob: () => openBlob,
-  portalCodeOf: () => portalCodeOf,
-  portalReady: () => portalReady,
-  portalRequest: () => portalRequest,
-  resolveVod: () => resolveVod,
-  searchVod: () => searchVod,
-  sessionStatus: () => sessionStatus
-});
-function rhex(n) {
-  try {
-    if (typeof kino !== "undefined" && kino.crypto && typeof kino.crypto.randomBytes === "function") return String(kino.crypto.randomBytes(n, "hex"));
-  } catch (_) {
-  }
-  return randomHex(n);
-}
-function randomMac() {
-  return rhex(6).match(/../g).join(":");
-}
-function fingerprint() {
-  return {
-    ...FINGERPRINT_FIXED,
-    androidId: rhex(8),
-    cpuId: rhex(8),
-    serialNumber: rhex(8),
-    etheMac: randomMac(),
-    gatewayMac: randomMac(),
-    wifiMac: randomMac()
-  };
-}
-function activateBean(snToken) {
-  return { snToken, authVersion: "", authCode: "", preCode: "", macAddr: FIXED_MAC, reserve1: "", openNum: 4, channel: "default", matadata: "", signdata: "" };
-}
-function codeOf(e) {
-  const c = e instanceof PortalError ? e.code : e && typeof e.code === "string" ? e.code : e && e.name || "error";
-  return WORD2.test(str3(c)) ? str3(c) : "?";
-}
-function log4(line) {
-  try {
-    kino.log(line);
-  } catch (_) {
-  }
-}
-function _resetSession() {
-  state.sn = "";
-  state.own = null;
-  state.epoch++;
-  state.preferredHost = null;
-  state.nextSlotAt = 0;
-  state.sharedSeq = -1;
-  state.ownGeoSeq = -1;
-  state.ownFailSeq = -1;
-}
-function deviceDict(sn) {
-  return { ...DEVICE_FIXED, apkVersion: APK_VERSION, sysVersion: SPKG_VER, appId: APP_ID, sn: str3(sn) };
-}
-function hostOrder() {
-  if (!state.preferredHost) return HOSTS.slice();
-  return [state.preferredHost, ...HOSTS.filter((h) => h !== state.preferredHost)];
-}
-async function fetchBackendCfg(wantedMs) {
-  const d = await authed("GET", "/xuper/config", void 0, timeoutFor(wantedMs));
-  const magisKey = str3(d && d.magisKey).trim();
-  if (blank3(magisKey)) return null;
-  return { magisKey, email: str3(d && (d.email || d.username)).trim(), password: str3(d && d.password), at: Date.now() };
-}
-function getConfig() {
-  return once("xuper:cfg", loadConfig);
-}
-function storedCfg(now) {
-  const stored = getJson(CFG_KEY);
-  if (!isObj4(stored) || !notBlank(stored.magisKey)) return null;
-  const at = Number(stored.at) || 0;
-  const age = saneAt(at, now) ? Math.max(0, now - at) : at > now ? CFG_FRESH_MS : Infinity;
-  return age < CFG_MAX_STALE_MS ? { cfg: stored, age } : null;
-}
-async function loadConfig() {
-  if (notMemberActive()) throw kino.error("unavailable", "Xuper: not a Kino group member", { userMessage: notMemberText() });
-  const now = Date.now();
-  const last = storedCfg(now);
-  if (last && last.age < CFG_FRESH_MS) return last.cfg;
-  const failAt = last ? saneAt(last.cfg.failAt, now) : 0;
-  if (last && failAt > 0 && now - failAt < CFG_RETRY_MS) return last.cfg;
-  try {
-    const fresh = await fetchBackendCfg(last ? 3e3 : 8e3);
-    if (fresh) {
-      setJson(CFG_KEY, fresh, { ttlMs: CFG_MAX_STALE_MS });
-      return fresh;
-    }
-  } catch (e) {
-    if (isNotMember(e)) throw e;
-  }
-  if (last) {
-    setJson(CFG_KEY, { ...last.cfg, failAt: now }, { ttlMs: Math.max(6e4, CFG_MAX_STALE_MS - last.age) });
-    return last.cfg;
-  }
-  throw new Error(lang() === "en" ? "xuper: no secret from the backend (activate Xuper)" : "xuper: sin secret del backend (activa Xuper)");
-}
-function openBlob(wireHex, keyHex) {
-  const c = typeof kino !== "undefined" && kino ? kino.crypto : null;
-  if (c && typeof c.decrypt === "function") {
-    try {
-      const b642 = typeof c.convert === "function" ? String(c.convert(wireHex, "hex", "utf8")) : hexToAscii(wireHex);
-      const plain = c.decrypt("des-ede3-ecb", { key: keyHex, keyEncoding: "hex", data: b642, inputEncoding: "base64", outputEncoding: "utf8" });
-      if (typeof plain === "string") return plain;
-    } catch (_) {
-    }
-  }
-  return decryptBlob(wireHex, keyHex);
-}
-async function portalCall(path, bean = {}, opts = {}) {
-  const cfg = opts.cfg || await getConfig();
-  const { baseFields = true, userId = "", userToken = "", sn = "", timeoutMs = REQUEST_TIMEOUT_MS } = opts;
-  const body = {
-    ...baseFields ? { portalCode: PORTAL_CODE, userId, userToken } : {},
-    ...bean,
-    ...deviceDict(sn)
-  };
-  const wire = encryptBody(JSON.stringify(body), cfg.magisKey);
-  const headers = { apk: APP_ID, apkVer: APK_VER_HEADER, spkgVer: SPKG_VER, "User-Agent": USER_AGENT, "Content-Type": CONTENT_TYPE };
-  const slot2 = Math.max(Date.now(), state.nextSlotAt);
-  state.nextSlotAt = slot2 + RATE_LIMIT_MS;
-  if (slot2 > Date.now()) await sleep2(slot2 - Date.now());
-  let lastError = null;
-  const order = hostOrder();
-  for (let i = 0; i < order.length; i++) {
-    const host = order[i];
-    try {
-      const res = await liveFetch(`https://${host}/api/portalCore/${path}`, {
-        method: "POST",
-        headers,
-        body: wire,
-        cookies: false,
-        timeoutMs
-      });
-      if (!res || !res.ok) {
-        lastError = new Error("http " + (res && res.status));
-        continue;
-      }
-      const answer = JSON.parse(res.text());
-      if (!isObj4(answer)) {
-        lastError = new Error("respuesta no es objeto");
-        continue;
-      }
-      state.preferredHost = host;
-      const rc = answer.returnCode;
-      const code = rc === void 0 || rc === null ? "" : String(rc);
-      if (code !== "" && code !== "0") {
-        const em = typeof answer.errorMessage === "string" ? answer.errorMessage : "";
-        throw new PortalError(code, em || code, path);
-      }
-      if (typeof answer.data === "string" && answer.data !== "") {
-        const inner = JSON.parse(openBlob(answer.data, cfg.magisKey));
-        if (!isObj4(inner)) throw new Error("datos no son objeto");
-        return inner;
-      }
-      if (isObj4(answer.data)) return answer.data;
-      return answer;
-    } catch (e) {
-      if (e instanceof PortalError) throw e;
-      lastError = e;
-    }
-  }
-  throw lastError || new Error("portal no contactable");
-}
-function knownSn() {
-  if (blank3(state.sn)) {
-    const s = getJson(SN_KEY);
-    const sn = isObj4(s) ? str3(s.sn).toLowerCase() : "";
-    if (SN_RE.test(sn)) state.sn = sn;
-  }
-  return state.sn;
-}
-function storedOwn(sn) {
-  const s = getJson(SESS_KEY);
-  return isObj4(s) && str3(s.sn) === sn && notBlank(s.userToken) ? { sn, userId: str3(s.userId), userToken: str3(s.userToken), seq: -1 } : null;
-}
-function hasOwnSession() {
-  const sn = knownSn();
-  return !!sn && (state.own && state.own.sn === sn || !!storedOwn(sn));
-}
-function keepOwn(sn, a) {
-  state.own = { sn, userId: str3(a.userId), userToken: str3(a.userToken), seq: callSeq() };
-  setJson(SESS_KEY, { sn, userId: state.own.userId, userToken: state.own.userToken, at: Date.now() });
-  return state.own;
-}
-function forgetOwn(token) {
-  if (!state.own || state.own.userToken !== token) return;
-  state.own = null;
-  remove(SESS_KEY);
-  state.epoch++;
-}
-async function activateOwn(sn) {
-  const a = await portalCall("v8/active", activateBean(""), { baseFields: false, sn });
-  if (blank3(a && a.userToken)) throw new PortalError("active_sin_token", "activaci\xF3n sin userToken", "v8/active");
-  log4("xsess: activate ok");
-  return keepOwn(sn, a);
-}
-async function mintOwn() {
-  const j = await portalCall("v3/snToken", fingerprint(), { baseFields: false, sn: "" });
-  if (blank3(j && j.snToken)) throw new PortalError("snToken_failed", "el portal no devolvi\xF3 snToken", "v3/snToken");
-  const snToken = str3(j.snToken);
-  const sn = snFrom(j, snToken);
-  state.sn = sn;
-  if (SN_RE.test(sn)) setJson(SN_KEY, { sn, at: Date.now() });
-  const a = await portalCall("v8/active", activateBean(snToken), { baseFields: false, sn });
-  if (blank3(a && a.userToken)) throw new PortalError("active_sin_token", "activaci\xF3n sin userToken", "v8/active");
-  log4("xsess: mint ok");
-  return keepOwn(sn, a);
-}
-async function openOwn() {
-  const sn = knownSn();
-  if (sn && state.own && state.own.sn === sn) return state.own;
-  const stored = sn ? storedOwn(sn) : null;
-  if (stored) {
-    state.own = stored;
-    return stored;
-  }
-  if (sn) {
-    try {
-      return await activateOwn(sn);
-    } catch (e) {
-      log4("xsess: activate fail code=" + codeOf(e));
-      if (!(e instanceof PortalError && INVALID_SN.has(e.code))) throw tagged(e, "activate");
-    }
-  }
-  try {
-    return await mintOwn();
-  } catch (e) {
-    log4("xsess: mint fail code=" + codeOf(e));
-    throw tagged(e, "mint");
-  }
-}
-function fixable(e) {
-  if (!(e instanceof PortalError)) return null;
-  if (e.code === GEO) return "geo";
-  if (e.code === "snToken_failed" || e.code === "active_sin_token") return "mint";
-  if (INVALID_SN.has(e.code) && e.step === "mint") return "mint";
-  return null;
-}
-function explain(e) {
-  if (e instanceof PortalError && e.code === VERSION_REFUSED && !e.userMessage) {
-    e.userMessage = lang() === "en" ? "Xuper is not accepting connections right now. It usually comes back by itself; try again in a few minutes." : "Xuper no est\xE1 aceptando conexiones por ahora. Suele volver solo; vuelve a intentar en unos minutos.";
-  }
-  return e;
-}
-function needsAccount(e, channel = true) {
-  const en6 = lang() === "en";
-  e.userMessage = channel ? en6 ? "This channel needs a Xuper account; it cannot play with the anonymous session. Try another channel." : "Este canal necesita una cuenta de Xuper; con la sesi\xF3n an\xF3nima no se puede ver. Prueba otro canal." : en6 ? "This content needs a Xuper account; it is not available with the anonymous session." : "Este contenido necesita una cuenta de Xuper; con la sesi\xF3n an\xF3nima no est\xE1 disponible.";
-  return e;
-}
-async function viaSeed(reason, cause) {
-  const r = await need(reason);
-  if (r.seed) {
-    log4("seed:use why=" + reason);
-    return seedSession(r.seed);
-  }
-  const err = cause || new PortalError(reason === "geo" ? GEO : "no_session", "xuper: no session and no backup session");
-  const text2 = noSeedText(reason, r);
-  if (text2) err.userMessage = text2;
-  throw explain(err);
-}
-async function acquire2() {
-  const h = held();
-  if (h && (!atEnd(h) || state.ownFailSeq === callSeq())) return seedSession(h);
-  if (state.ownGeoSeq === callSeq()) return viaSeed("geo", null);
-  let own;
-  try {
-    own = await once("xuper:own:" + state.epoch, openOwn);
-  } catch (e) {
-    const why5 = fixable(e);
-    if (!why5) {
-      if (h) return seedSession(h);
-      throw explain(e);
-    }
-    state.ownFailSeq = callSeq();
-    return viaSeed(why5, e);
-  }
-  return { kind: "own", sn: own.sn, userId: own.userId, userToken: own.userToken, seq: own.seq, ending: h };
-}
-async function replaceSeed(s, e) {
-  const why5 = e.code === GEO ? "geo" : "dead";
-  drop(s, why5);
-  if (state.ownFailSeq === callSeq()) return viaSeed(needOf() || why5, e);
-  return acquire2();
-}
-async function probe(s) {
-  try {
-    await portalCall("getNextColumns", { columnCode: LIVE_ROOT, pageNum: 1, pageSize: 1, version: "" }, sessionOpts(s));
-    return "alive";
-  } catch (e) {
-    if (!(e instanceof PortalError)) return "error";
-    return e.code === GEO || SESSION_DEAD.has(e.code) ? "dead" : "alive";
-  }
-}
-function loginBean(cfg) {
-  return {
-    accountType: "2",
-    userName: cfg.email,
-    password: md5Hex(cfg.password + PASSWORD_SALT),
-    type: "1",
-    macAddr: FIXED_MAC,
-    areaCode: "",
-    verificationCode: "",
-    verificationToken: "",
-    matadata: "",
-    signdata: "",
-    channel: "default"
-  };
-}
-async function sharedRetry(step, cause) {
-  if (state.sharedSeq === callSeq()) throw needsAccount(cause);
-  state.sharedSeq = callSeq();
-  const sn = knownSn();
-  let cfg = null;
-  try {
-    cfg = await getConfig();
-  } catch (_) {
-    cfg = null;
-  }
-  if (!sn || !cfg || blank3(cfg.email) || blank3(cfg.password)) {
-    log4("xsess: shared skip");
-    throw needsAccount(cause);
-  }
-  let j;
-  try {
-    j = await portalCall("v8/login", loginBean(cfg), { baseFields: false, sn });
-  } catch (e) {
-    log4("xsess: shared login fail code=" + codeOf(e));
-    throw needsAccount(cause);
-  }
-  if (blank3(j && j.userToken)) throw needsAccount(cause);
-  try {
-    const out = await step({ kind: "shared", sn, userId: str3(j.userId), userToken: str3(j.userToken) });
-    log4("xsess: shared ok");
-    return out;
-  } catch (e) {
-    log4("xsess: shared fail code=" + codeOf(e));
-    throw e instanceof PortalError ? needsAccount(e) : e;
-  }
-}
-async function withSession(step, opts = {}) {
-  let s = await acquire2();
-  let renewed = false;
-  for (let round = 0; ; round++) {
-    try {
-      const out = await step(s);
-      if (s.kind === "own") ownOk();
-      else if (s.kind === "seed") seedOk(s);
-      return out;
-    } catch (e) {
-      if (!(e instanceof PortalError) || round >= 4) throw explain(e);
-      const account2 = e.code === NEEDS_ACCOUNT;
-      const liveAccount = account2 && !!opts.liveOpen && e.path === "v4/startPlayLive";
-      if (s.kind === "own") {
-        if (e.code === GEO) {
-          state.ownGeoSeq = state.ownFailSeq = callSeq();
-          s = await viaSeed("geo", e);
-          continue;
-        }
-        if (!SESSION_DEAD.has(e.code)) {
-          const h = s.ending ? held() : null;
-          if (h) {
-            s = seedSession(h);
-            continue;
-          }
-          throw explain(e);
-        }
-        if (!renewed && s.seq !== callSeq()) {
-          renewed = true;
-          log4("xsess: renew code=" + codeOf(e));
-          forgetOwn(s.userToken);
-          s = await acquire2();
-          continue;
-        }
-        if (liveAccount) return sharedRetry(step, e);
-        if (account2) {
-          const v = await probe(s);
-          if (v === "alive") throw needsAccount(e, false);
-          if (v === "error") throw explain(e);
-        }
-        state.ownFailSeq = callSeq();
-        s = await viaSeed("dead", e);
-        continue;
-      }
-      if (s.kind === "seed") {
-        if (account2) {
-          const v = await probe(s);
-          if (v === "alive") {
-            seedOk(s);
-            if (liveAccount) return sharedRetry(step, e);
-            throw needsAccount(e, false);
-          }
-          if (v === "error") throw explain(e);
-        } else if (!(e.code === GEO || SESSION_DEAD.has(e.code))) throw explain(e);
-        s = await replaceSeed(s, e);
-        continue;
-      }
-      throw explain(e);
-    }
-  }
-}
-function sessionStatus(now) {
-  return status(hasOwnSession(), now);
-}
-async function portalReady() {
-  try {
-    return !!await currentBearer() && !!storedCfg(Date.now());
-  } catch (_) {
-    return false;
-  }
-}
-async function mintAnonymous({ requestMs, validateColumn }) {
-  try {
-    const last = storedCfg(Date.now());
-    if (!last) return { ok: false, why: "nokey" };
-    const cfg = last.cfg;
-    const mint = await portalCall("v3/snToken", fingerprint(), { baseFields: false, sn: "", timeoutMs: requestMs, cfg });
-    if (blank3(mint && mint.snToken)) return { ok: false, why: "no_sntoken" };
-    const snToken = str3(mint.snToken);
-    const sn = snFrom(mint, snToken);
-    const act = await portalCall("v8/active", activateBean(snToken), { baseFields: false, sn, timeoutMs: requestMs, cfg });
-    if (blank3(act && act.userToken) || blank3(act && act.userId)) return { ok: false, why: "no_token" };
-    const col = await portalCall(
-      "getNextColumns",
-      { columnCode: validateColumn, pageNum: 1, pageSize: 1, version: "" },
-      { baseFields: true, userId: str3(act.userId), userToken: str3(act.userToken), sn, timeoutMs: requestMs, cfg }
-    );
-    return { ok: true, sn, act, col };
-  } catch (e) {
-    return { ok: false, why: e instanceof PortalError ? "portal" : "error", code: codeOf(e) };
-  }
-}
-function logoOf(c) {
-  for (const k of ["logo", "icon", "pic", "poster", "image", "cover", "verImg", "horImg"]) {
-    const v = c && c[k];
-    if (typeof v === "string" && /^https?:\/\//.test(v)) return v;
-  }
-  return "";
-}
-function bareHost(mainAddr) {
-  let s = str3(mainAddr);
-  if (s.startsWith("https://")) s = s.slice(8);
-  if (s.startsWith("http://")) s = s.slice(7);
-  const slash = s.indexOf("/");
-  return slash >= 0 ? s.slice(0, slash) : s;
-}
-function isCfl(url) {
-  return str3(url).slice(str3(url).lastIndexOf("?") + 1).split("&").some((p) => p.trim() === "sign_type=cfl");
-}
-function signalFrom(play) {
-  let firstLicense = null;
-  const list = isObj4(play) && Array.isArray(play.liveAddressList) ? play.liveAddressList : [];
-  for (const a of list) {
-    if (!isObj4(a)) continue;
-    const license = str3(a.license);
-    const playCode = str3(a.playCode);
-    if (firstLicense === null) firstLicense = license;
-    if (notBlank(playCode) && notBlank(license)) return { playCode, license };
-  }
-  return firstLicense === null ? null : { playCode: "", license: firstLicense };
-}
-function liveCdns(slb) {
-  const out = [];
-  const cdnList = isObj4(slb) && Array.isArray(slb.cdn_list) ? slb.cdn_list : [];
-  for (const cdn of cdnList) {
-    if (!isObj4(cdn) || str3(cdn.tag) !== "live") continue;
-    const urls = Array.isArray(cdn.url_list) ? cdn.url_list : [];
-    for (const u of urls) {
-      if (!isObj4(u)) continue;
-      const url = str3(u.url);
-      if (!isCfl(url) && str3(u.sign_type) !== "cfl") continue;
-      const host = bareHost(str3(cdn.main_addr));
-      if (notBlank(host)) out.push({ cflHost: host, authBase: url });
-    }
-  }
-  return out;
-}
-function knownEmpty(ctx, columnId) {
-  const m = ctx && typeof ctx.listMeta === "function" ? ctx.listMeta(columnId) : null;
-  return !!m && m.n === 0;
-}
-async function categories(ctx) {
-  const resp = await call("getNextColumns", { columnCode: LIVE_ROOT, pageNum: 1, pageSize: CATEGORIES_PAGE_SIZE, version: "" });
-  const columns = isObj4(resp) && Array.isArray(resp.recommendList) ? resp.recommendList : [];
-  const full = [];
-  const empties = [];
-  for (const c of columns) {
-    if (!isObj4(c)) continue;
-    const id = intOrNull(c.columnId);
-    if (id === null || id <= 0) continue;
-    const raw = str3(c.name);
-    if (blank3(raw)) continue;
-    const title = raw === ALL_CHANNELS ? { es: "Todos", en: "All channels" } : raw;
-    const cat = { id: String(id), title };
-    if (isAdultTitle(raw)) cat.adult = true;
-    (knownEmpty(ctx, cat.id) ? empties : full).push(cat);
-  }
-  return full.concat(empties);
-}
-function parts() {
-  const p = getJson(PART_KEY);
-  return isObj4(p) ? p : {};
-}
-function resumePoint(id, ctx) {
-  const p = parts()[id];
-  if (!isObj4(p)) return null;
-  const at = saneAt(p.at);
-  const page = Number(p.page), n = Number(p.n);
-  if (!at || Date.now() - at > PART_MAX_AGE_MS || !(page >= 2 && page <= LIST_MAX_PAGES) || !(n > 0)) return null;
-  const stored = ctx && typeof ctx.storedList === "function" && typeof ctx.rawIdOf === "function" ? ctx.storedList(id) : null;
-  if (!Array.isArray(stored) || stored.length !== n) return null;
-  const out = [];
-  for (const it of stored) {
-    const code = str3(ctx.rawIdOf(it));
-    if (blank3(code)) return null;
-    const ch = { id: code, title: str3(it && it.title) };
-    if (it.logo) ch.logo = str3(it.logo);
-    out.push(ch);
-  }
-  return { page, out };
-}
-function setPart(id, entry) {
-  const p = parts();
-  if (entry) p[id] = entry;
-  else if (id in p) delete p[id];
-  else return;
-  const ids = Object.keys(p).sort((a, b) => (Number(p[b] && p[b].at) || 0) - (Number(p[a] && p[a].at) || 0));
-  for (const k of ids.slice(PART_MAX_COLUMNS)) delete p[k];
-  if (Object.keys(p).length) setJson(PART_KEY, p, { ttlMs: PART_MAX_AGE_MS });
-  else remove(PART_KEY);
-}
-function keepPart(id, page, out, ctx, e) {
-  if (!out.length || !ctx || typeof ctx.putList !== "function") return e;
-  const stored = typeof ctx.storedList === "function" ? ctx.storedList(id) : null;
-  if (Array.isArray(stored) && stored.length > out.length) return e;
-  try {
-    const r = ctx.putList(id, out, { partial: true });
-    const n = r && Array.isArray(r.items) ? r.items.length : 0;
-    if (n > 0) {
-      setPart(id, { page, n, at: Date.now() });
-      if (e && typeof e === "object") {
-        try {
-          e.partial = true;
-        } catch (_) {
-        }
-      }
-      log4("xuper: column " + id + " cut at page " + page + ", " + n + " channels kept");
-    }
-  } catch (_) {
-  }
-  return e;
-}
-async function channels(categoryId, ctx) {
-  const id = String(Number(categoryId));
-  if (!/^\d+$/.test(id) || Number(id) <= 0) return [];
-  const resume = resumePoint(id, ctx);
-  const out = resume ? resume.out : [];
-  const seen = new Set(out.map((c) => c.id));
-  const first2 = resume ? resume.page : 1;
-  for (let page = first2; page <= LIST_MAX_PAGES; page++) {
-    let list;
-    try {
-      const resp = await call("v6/getLiveData", { columnId: Number(id), pageNum: page, pageSize: LIST_PAGE_SIZE, dataVersion: "", expireTimeStr: "" });
-      list = isObj4(resp) && Array.isArray(resp.channelList) ? resp.channelList : [];
-    } catch (e) {
-      if (page === 1) throw e;
-      if (e && (OWN_LIMITS.has(e.code) || e.limited === true)) throw keepPart(id, page, out, ctx, e);
-      if (!(e instanceof PortalError)) {
-        if (resume) throw keepPart(id, page, out, ctx, e);
-        const stored = ctx && typeof ctx.storedList === "function" ? ctx.storedList(categoryId) : null;
-        if (stored && stored.length > out.length) throw e;
-      }
-      break;
-    }
-    for (const c of list) {
-      if (!isObj4(c)) continue;
-      const code = str3(c.channelCode);
-      const title = str3(c.name);
-      if (blank3(code) || blank3(title) || seen.has(code)) continue;
-      seen.add(code);
-      const ch = { id: code, title };
-      const logo = logoOf(c);
-      if (logo) ch.logo = logo;
-      out.push(ch);
-    }
-    if (list.length < LIST_PAGE_SIZE) break;
-  }
-  if (resume || isObj4(parts()[id])) setPart(id, null);
-  return out;
-}
-async function resolve(channelId) {
-  const code = str3(channelId);
-  if (blank3(code)) throw new Error("xuper: canal vac\xEDo");
-  const { signal, slb } = await withSession(async (s) => {
-    const play = await portalCall("v4/startPlayLive", { channelCode: code, columnId: 0, type: "1" }, sessionOpts(s));
-    const signal2 = signalFrom(play);
-    if (!signal2) throw new Error("xuper: el canal no dio direcci\xF3n de se\xF1al");
-    if (blank3(signal2.license)) throw new Error("xuper: el canal no dio licencia");
-    return { signal: signal2, slb: await portalCall("v14/getSlbInfo", slbBean([code]), sessionOpts(s)) };
-  }, { liveOpen: true });
-  const all = liveCdns(slb);
-  if (all.length === 0) throw new Error("xuper: sin servidor de vivo (CDN)");
-  const withToken = all.filter((d) => tokenOf(d.authBase) !== "");
-  if (withToken.length === 0) throw new Error("xuper: el servidor de vivo no trae token");
-  const ALT = /^[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$/;
-  const cdns = withToken.filter((d) => ALT.test(d.cflHost));
-  if (cdns.length === 0) throw new Error("xuper: direcci\xF3n de CDN inv\xE1lida");
-  const built = buildSignContext(signal.license, cdns, Date.now());
-  if (!built) throw new Error("xuper: datos de se\xF1al demasiado largos");
-  const primary = built.kept[0].cflHost;
-  const playCode = notBlank(signal.playCode) ? signal.playCode : code;
-  const url = `http://${primary}/live/${playCode}.m3u8`;
-  const { headers } = signRequest({ url, context: built.context }, Date.now());
-  return { url, mime: "application/vnd.apple.mpegurl", headers };
-}
-function normTitle(s) {
-  return str3(s).toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
-function titleTokens(s) {
-  const n = normTitle(s);
-  return n === "" ? [] : n.split(" ");
-}
-function withScheme(mainAddr) {
-  const clean = str3(mainAddr).replace(/\/+$/, "");
-  return clean.startsWith("http://") || clean.startsWith("https://") ? clean : `https://${clean}`;
-}
-function rankedMedia(play) {
-  const episode = isObj4(play) && Array.isArray(play.episodeList) ? play.episodeList.find(isObj4) : null;
-  if (!episode) return [];
-  const out = [];
-  for (const tm of Array.isArray(episode.totalMovieList) ? episode.totalMovieList : []) {
-    if (!isObj4(tm)) continue;
-    for (const m of Array.isArray(tm.movieList) ? tm.movieList : []) {
-      if (isObj4(m) && notBlank(m.contentId)) out.push(m);
-    }
-  }
-  return out.map((m, i) => ({ m, i, s: mediaScore(m) })).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.m);
-}
-function licenseOf(m) {
-  const first2 = isObj4(m) && Array.isArray(m.licenseList) ? m.licenseList.find(isObj4) : null;
-  return first2 ? str3(first2.license) : "";
-}
-function vodCdns(slb) {
-  const out = [];
-  const list = isObj4(slb) && Array.isArray(slb.cdn_list) ? slb.cdn_list : [];
-  for (const cdn of list) {
-    if (!isObj4(cdn) || str3(cdn.tag) !== "vod") continue;
-    for (const u of Array.isArray(cdn.url_list) ? cdn.url_list : []) {
-      if (!isObj4(u)) continue;
-      const url = str3(u.url);
-      if ((isCfl(url) || str3(u.sign_type) === "cfl") && str3(u.tag) === "free") {
-        const bases = [withScheme(str3(cdn.main_addr))];
-        const spare = str3(cdn.spared_addr).trim();
-        if (notBlank(spare) && !bases.includes(withScheme(spare))) bases.push(withScheme(spare));
-        out.push({ bases, auth: url });
-        break;
-      }
-    }
-  }
-  return out;
-}
-function readSubtitles(play) {
-  const episode = isObj4(play) && Array.isArray(play.episodeList) ? play.episodeList.find(isObj4) : null;
-  const out = [];
-  for (const sub of isObj4(episode) && Array.isArray(episode.subtitleList) ? episode.subtitleList : []) {
-    if (!isObj4(sub)) continue;
-    const file = Array.isArray(sub.file) ? sub.file.find(isObj4) : null;
-    if (!file) continue;
-    const url = str3(file.url);
-    if (blank3(url)) continue;
-    const s = { url, lang: str3(sub.language) };
-    const ft = str3(file.fileType).toLowerCase();
-    if (ft === "vtt" || ft === "srt") s.format = ft;
-    out.push(s);
-    if (out.length >= MAX_SUBTITLES) break;
-  }
-  return out;
-}
-function expiresInSeconds(auth, nowMs) {
-  const m = EXPIRED_RE.exec(str3(auth));
-  if (!m) return null;
-  const left2 = Number(m[1]) - Math.floor(nowMs / 1e3) - AUTH_MARGIN_S;
-  if (!Number.isFinite(left2)) return null;
-  return Math.min(EXPIRES_MAX_S, Math.max(EXPIRES_MIN_S, left2));
-}
-function searchFlatten(resp) {
-  const out = [];
-  if (isObj4(resp)) {
-    eachObj(resp.searchItemList, (group) => eachObj(group.itemList, (x) => out.push(x)));
-    if (out.length === 0) eachObj(Array.isArray(resp.assetList) ? resp.assetList : resp.list, (x) => out.push(x));
-  }
-  return out;
-}
-function slimHit(raw) {
-  if (!isObj4(raw)) return null;
-  const c = str3(raw.contentId).trim();
-  if (c === "") return null;
-  const name = [raw.name, raw.viewPoint, raw.alias].map(str3).find((s) => s.trim() !== "") ?? "";
-  if (name === "") return null;
-  const programType = str3(raw.programType).trim();
-  const legacyType = str3(raw.type).trim();
-  const type = programType !== "" ? programType : legacyType !== "" ? legacyType : "movie";
-  return { contentId: c, name, type };
-}
-function titleMatchScore(query, title) {
-  const nq = normTitle(query), nt = normTitle(title);
-  if (nq === "" || nt === "") return 0;
-  if (nq === nt) return 1;
-  const qs2 = new Set(titleTokens(query)), ts = new Set(titleTokens(title));
-  if (qs2.size === 0 || ts.size === 0) return 0;
-  let inter = 0;
-  for (const t2 of qs2) if (ts.has(t2)) inter++;
-  const union = (/* @__PURE__ */ new Set([...qs2, ...ts])).size;
-  const jac = inter / union;
-  const subset = [...qs2].every((t2) => ts.has(t2));
-  return subset ? 0.8 + 0.2 * jac : jac;
-}
-async function searchVod(title) {
-  const q = str3(title).trim();
-  if (q === "") return null;
-  const resp = await call("v3/searchByName", {
-    value: q,
-    type: "0",
-    columnId: "",
-    filter: "",
-    pageNum: 1,
-    pageSize: SEARCH_PAGE_SIZE
-  });
-  const hits = [];
+  return row2.title;
+}
+function genreOfRow(rowId) {
+  const root = rootOfRow(rowId);
+  if (root === null) return null;
+  return rowId === `magis_g_${root}_documentary` ? "documentales" : root;
+}
+var cmp2 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+var byScore = (a, b) => cmp2(b.score ?? -1, a.score ?? -1) || cmp2(a.title, b.title) || cmp2(a.id, b.id);
+var plain = (text2) => text2.toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").trim();
+function distinctBy(list, key) {
   const seen = /* @__PURE__ */ new Set();
-  for (const raw of searchFlatten(resp)) {
-    const hit = slimHit(raw);
-    if (!hit || seen.has(hit.contentId)) continue;
-    seen.add(hit.contentId);
-    hits.push(hit);
-  }
-  if (hits.length === 0) return null;
-  let best = null, bestScore = -1;
-  for (const h of hits) {
-    const score = titleMatchScore(q, h.name);
-    const better = score > bestScore + 1e-9 || Math.abs(score - bestScore) <= 1e-9 && best && isSeriesType(best.type) && !isSeriesType(h.type);
-    if (better) {
-      best = h;
-      bestScore = score;
-    }
-  }
-  if (typeof globalThis !== "undefined" && globalThis.__XUPER_DEBUG__ && typeof kino !== "undefined" && kino.log) {
-    kino.log("searchVod hits: " + JSON.stringify(hits.slice(0, 10)));
-    kino.log("searchVod best score=" + bestScore.toFixed(3) + " -> " + JSON.stringify(best));
-  }
-  if (!best || bestScore < VOD_MATCH_THRESHOLD) return null;
-  return { contentId: best.contentId, type: best.type, name: best.name };
-}
-async function chapterList(seriesId) {
-  const id = str3(seriesId).trim();
-  if (id === "") throw new Error("xuper VOD: empty series id");
-  const resp = await call("v4/getItemData", { contentId: id, type: "0", sortType: "0", language: "en", macAddr: FIXED_MAC });
-  const data = isObj4(resp) ? resp.assetData : null;
-  if (!isObj4(data)) throw new Error("xuper VOD: chapter list without data");
-  return data;
-}
-function portalCodeOf(e) {
-  return e instanceof PortalError ? str3(e.code) : "";
-}
-async function resolveVod(contentId, type, seriesContentId = "") {
-  const id = str3(contentId).trim();
-  if (id === "") throw new Error("xuper VOD: empty contentId");
-  const series = str3(seriesContentId).trim();
-  const { play, tracks, best, license, slb } = await withSession(async (s) => {
-    const play2 = await portalCall("v10/startPlayVOD", {
-      contentId: id,
-      seriesContentId: series,
-      startTime: 0,
-      type: "1",
-      columnId: 0,
-      authType: ""
-    }, sessionOpts(s));
-    const tracks2 = rankedMedia(play2);
-    const best2 = tracks2[0];
-    if (!best2) {
-      throw new Error("xuper VOD: no playable media" + (isSeriesType(type) && !series ? " (a series needs its chapter)" : ""));
-    }
-    const license2 = licenseOf(best2);
-    if (blank3(license2)) throw new Error("xuper VOD: sin licenseList");
-    return { play: play2, tracks: tracks2, best: best2, license: license2, slb: await portalCall("v14/getSlbInfo", slbBean([LIVE_ROOT]), sessionOpts(s)) };
+  return list.filter((x) => {
+    const k = key(x);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
   });
-  const cdns = vodCdns(slb);
-  if (cdns.length === 0) throw new Error("xuper VOD: sin CDN de vod con token libre");
-  const copies = [];
-  const seenUrl = /* @__PURE__ */ new Set();
-  const seenTrack = /* @__PURE__ */ new Set();
-  for (const track of tracks) {
-    const tid = str3(track.contentId).trim();
-    const tlicense = track === best ? license : licenseOf(track);
-    if (track !== best && (blank3(tid) || blank3(tlicense) || seenTrack.has(tid))) continue;
-    seenTrack.add(tid);
-    const ext = str3(track.videoFormat).toLowerCase() === "ts" ? "ts" : "mp4";
-    const mime = ext === "ts" ? "video/mp2t" : "video/mp4";
-    for (const cdn of cdns) {
-      for (const base of cdn.bases) {
-        const url = `${base}/vod/${tid}_media.${ext}`;
-        if (seenUrl.has(url)) continue;
-        seenUrl.add(url);
-        copies.push({
-          url,
-          mime,
-          headers: {
-            "Content-Auth": cdn.auth,
-            // querystring tal cual: VOD no se re-firma
-            "Content-License": tlicense,
-            "User-Agent": UA_CDN,
-            App: APP_ID,
-            "App-Version": APK_VERSION
-          }
-        });
+}
+var row = (id, title, items) => ({ id, title, shown: items.slice(0, MAX_ROW_SIZE), all: items });
+var genresOf = (item) => distinctBy(item.genres.map((g) => GENRES.get(g.trim())).filter((g) => g !== void 0), (g) => g[0]);
+var newestFirst = (items) => items.some((i) => i.shelvedAtMs > 0) ? [...items].sort((a, b) => b.shelvedAtMs - a.shelvedAtMs) : items;
+var playable = (section) => distinctBy(section.items.filter((i) => i.type !== TRAILER), (i) => i.id);
+function yearSections(sections) {
+  const out = [];
+  for (const s of sections) {
+    const m = YEAR_SECTION.exec(s.name.trim());
+    if (m) out.push({ year: Number(m[1]), suffix: plain(m[2]), section: s });
+  }
+  return out.sort((a, b) => b.year - a.year);
+}
+function plainYearSection(sections) {
+  for (const y of yearSections(sections)) {
+    if (y.suffix !== "") continue;
+    const items = playable(y.section);
+    if (items.length > 0) return items;
+  }
+  return null;
+}
+function recentMoviesRow(sectionsOf) {
+  const items = plainYearSection(sectionsOf.peliculas);
+  return items && row("magis_recent_peliculas", "Reci\xE9n agregadas \xB7 Pel\xEDculas", newestFirst(items));
+}
+function updatedSeriesRow(sectionsOf) {
+  const items = plainYearSection(sectionsOf.series);
+  return items && row("magis_new_series", "Series con cap\xEDtulos nuevos", newestFirst(items));
+}
+function cinemaRow(sectionsOf) {
+  for (const y of yearSections(sectionsOf.peliculas)) {
+    if (!y.suffix.includes("teatral")) continue;
+    const items = playable(y.section);
+    if (items.length > 0) return row("magis_new_peliculas", "Estrenos de cine", items);
+  }
+  return null;
+}
+function topRatedRows(byKind) {
+  const out = [];
+  for (const root of FEATURED) {
+    const ranked = [...byKind[root]].sort(byScore);
+    if (ranked.length === 0) continue;
+    out.push({
+      id: `magis_top_${root}`,
+      title: `${byRoot[root].label} mejor valoradas`,
+      shown: ranked.slice(0, MAX_ROW_SIZE),
+      all: ranked
+    });
+  }
+  return out;
+}
+function genreRows(byKind) {
+  const perKind = KINDS.map(({ root }) => {
+    const members = /* @__PURE__ */ new Map();
+    const labels = /* @__PURE__ */ new Map();
+    for (const item of byKind[root]) {
+      for (const [key, label] of genresOf(item)) {
+        if (!members.has(key)) members.set(key, []);
+        members.get(key).push(item);
+        labels.set(key, label);
+      }
+    }
+    const groups = [];
+    for (const [key, items] of members) {
+      if (items.length >= MIN_GENRE_SIZE) groups.push({ root, key, label: labels.get(key), items });
+    }
+    return groups.sort((a, b) => b.items.length - a.items.length || cmp2(a.label, b.label));
+  });
+  const ordered = [];
+  const longest = Math.max(0, ...perKind.map((g) => g.length));
+  for (let i = 0; i < longest; i++) for (const groups of perKind) if (groups[i]) ordered.push(groups[i]);
+  const seen = /* @__PURE__ */ new Set();
+  return ordered.map((g) => {
+    const shown = [...g.items].sort((a, b) => (seen.has(a.id) ? 1 : 0) - (seen.has(b.id) ? 1 : 0) || byScore(a, b)).slice(0, MAX_ROW_SIZE);
+    for (const i of shown) seen.add(i.id);
+    return {
+      id: `magis_g_${g.root}_${g.key}`,
+      title: `${g.label} \xB7 ${byRoot[g.root].label}`,
+      shown,
+      all: [...g.items].sort(byScore)
+    };
+  });
+}
+function classify(roots) {
+  const sectionsOf = Object.fromEntries(KINDS.map((k) => [k.root, roots[k.root] || []]));
+  const kindOf = /* @__PURE__ */ new Map();
+  for (const root of PRECEDENCE) {
+    for (const section of sectionsOf[root]) {
+      for (const item of section.items) {
+        if (item.type !== TRAILER && !kindOf.has(item.id)) kindOf.set(item.id, [root, item]);
       }
     }
   }
-  if (copies.length === 0) throw new Error("xuper VOD: no se pudo armar ninguna URL de stream");
-  const [first2, ...rest] = copies;
-  const alternatives = rest.slice(0, MAX_ALTERNATIVES);
-  const subtitles = readSubtitles(play);
-  const expires = expiresInSeconds(first2.headers["Content-Auth"], Date.now());
-  return {
-    url: first2.url,
-    mime: first2.mime,
-    headers: first2.headers,
-    ...subtitles.length > 0 ? { subtitles } : {},
-    ...alternatives.length > 0 ? { alternatives } : {},
-    ...expires !== null ? { expiresInSeconds: expires } : {}
-  };
+  const byKind = Object.fromEntries(KINDS.map((k) => [k.root, []]));
+  for (const [root, item] of kindOf.values()) byKind[root].push(item);
+  return [recentMoviesRow(sectionsOf), updatedSeriesRow(sectionsOf)].filter(Boolean).concat(topRatedRows(byKind), [cinemaRow(sectionsOf)].filter(Boolean), genreRows(byKind));
 }
-var HOSTS, APP_ID, APK_VERSION, PORTAL_CODE, SPKG_VER, APK_VER_HEADER, USER_AGENT, CONTENT_TYPE, SNTOKEN_SALT, PASSWORD_SALT, FIXED_MAC, LIVE_ROOT, REQUEST_TIMEOUT_MS, RATE_LIMIT_MS, LIST_PAGE_SIZE, LIST_MAX_PAGES, CATEGORIES_PAGE_SIZE, DEVICE_FIXED, FINGERPRINT_FIXED, str3, blank3, notBlank, isObj4, sleep2, snFrom, WORD2, state, PortalError, CFG_KEY, SN_KEY, SESS_KEY, H_MS, CFG_FRESH_MS, CFG_MAX_STALE_MS, CFG_RETRY_MS, SN_RE, GEO, INVALID_SN, SESSION_DEAD, NEEDS_ACCOUNT, VERSION_REFUSED, tagged, seedSession, sessionOpts, call, portalRequest, ALL_CHANNELS, INT3, intOrNull, slbBean, PART_KEY, PART_MAX_AGE_MS, PART_MAX_COLUMNS, OWN_LIMITS, UA_CDN, SEARCH_PAGE_SIZE, MAX_ALTERNATIVES, MAX_SUBTITLES, AUTH_MARGIN_S, EXPIRES_MIN_S, EXPIRES_MAX_S, EXPIRED_RE, VOD_MATCH_THRESHOLD, mediaScore, eachObj, SERIES_TYPES, isSeriesType, xuper, xuper_default;
-var init_xuper = __esm({
-  "src/sources/xuper.js"() {
-    init_liveGate();
-    init_xuper_crypto();
-    init_xuper_sign();
-    init_api();
-    init_store();
-    init_flight();
-    init_config();
-    init_adult();
-    init_seeds();
-    HOSTS = ["osuhk.m3x8o50te.com", "oogoy.f30c96w8.com"];
-    APP_ID = "com.android.msandroid";
-    APK_VERSION = "49902";
-    PORTAL_CODE = "masnew";
-    SPKG_VER = "2025-08-07 05:40:11_36_16_";
-    APK_VER_HEADER = "43404";
-    USER_AGENT = "okhttp/3.12.12";
-    CONTENT_TYPE = "application/json;charset=utf-8";
-    SNTOKEN_SALT = "ntFT65w6itH!lHCPw7D=@qnsFC5adD28";
-    PASSWORD_SALT = "cloudstream";
-    FIXED_MAC = "02:00:00:00:00:00";
-    LIVE_ROOT = "masnew_live";
-    REQUEST_TIMEOUT_MS = 2e4;
-    RATE_LIMIT_MS = 400;
-    LIST_PAGE_SIZE = 250;
-    LIST_MAX_PAGES = 20;
-    CATEGORIES_PAGE_SIZE = 200;
-    DEVICE_FIXED = {
-      loginType: "2",
-      appLanguage: "en",
-      hardwareInfo: "ranchu",
-      model: "sdk_gphone64_arm64",
-      product: "sdk_gphone64_arm64",
-      cpu: "arm64-v8a",
-      B29: "",
-      reserve1: "",
-      deviceToken: "",
-      drmId: "",
-      sdkVer: 36
-    };
-    FINGERPRINT_FIXED = {
-      board: "goldfish_arm64",
-      brand: "google",
-      cpuAbi: "arm64-v8a",
-      device: "emu64a",
-      diskInfo: "8GB",
-      display: "sdk_gphone64_arm64",
-      fingerprint: "google/sdk_gphone64_arm64/emu64a:14/UE1A.230829.036/11228894:user/release-keys",
-      hardware: "ranchu",
-      host: "abfarm",
-      manufacturer: "Google",
-      ramSize: "4GB",
-      romSize: "8GB",
-      tags: "release-keys",
-      verId: ""
-    };
-    str3 = (v) => typeof v === "string" ? v : v === null || v === void 0 ? "" : String(v);
-    blank3 = (v) => str3(v).trim() === "";
-    notBlank = (v) => str3(v).trim() !== "";
-    isObj4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-    sleep2 = (ms) => ms > 0 && typeof kino !== "undefined" && kino.sleep ? kino.sleep(ms) : Promise.resolve();
-    snFrom = (j, snToken) => (blank3(j.sn) ? md5Hex(snToken + SNTOKEN_SALT) : str3(j.sn)).toLowerCase();
-    WORD2 = /^[A-Za-z0-9_-]{1,24}$/;
-    state = { sn: "", own: null, epoch: 0, preferredHost: null, nextSlotAt: 0, sharedSeq: -1, ownGeoSeq: -1, ownFailSeq: -1 };
-    PortalError = class extends Error {
-      constructor(code, message, path) {
-        super(message || code);
-        this.name = "PortalError";
-        this.code = code;
-        this.path = path || "";
-      }
-    };
-    CFG_KEY = "o2:xcfg";
-    SN_KEY = "o2:xsn";
-    SESS_KEY = "o2:xsess";
-    H_MS = 60 * 60 * 1e3;
-    CFG_FRESH_MS = 1 * H_MS;
-    CFG_MAX_STALE_MS = 7 * 24 * H_MS;
-    CFG_RETRY_MS = 10 * 60 * 1e3;
-    SN_RE = /^[0-9a-z]{8,64}$/;
-    GEO = "portal100024";
-    INVALID_SN = /* @__PURE__ */ new Set(["aaa100080", "aaa100082"]);
-    SESSION_DEAD = /* @__PURE__ */ new Set(["aaa100027", "aaa100028", "aaa100083"]);
-    NEEDS_ACCOUNT = "aaa100028";
-    VERSION_REFUSED = "portal200001";
-    tagged = (e, step) => {
-      if (e && typeof e === "object" && !e.step) {
-        try {
-          e.step = step;
-        } catch (_) {
-        }
-      }
-      return e;
-    };
-    seedSession = (s) => ({ kind: "seed", sn: s.sn, userId: s.userId, userToken: s.userToken, gotAt: s.gotAt });
-    sessionOpts = (s) => ({ baseFields: true, userId: s.userId, userToken: s.userToken, sn: s.sn });
-    call = (path, bean, opts) => withSession((s) => portalCall(path, bean, sessionOpts(s)), opts);
-    portalRequest = call;
-    ALL_CHANNELS = "ChannelList";
-    INT3 = /^[+-]?\d+$/;
-    intOrNull = (v) => {
-      const t2 = str3(v);
-      return INT3.test(t2) ? Number(t2) : null;
-    };
-    slbBean = (liveCodes) => ({
-      hasPay: "0",
-      userIdentity: "1",
-      type: "merge",
-      appVer: APK_VERSION,
-      lang: "es",
-      encMediaSupported: 1,
-      liveCodeList: [...liveCodes],
-      appParams: "",
-      reserve1: FIXED_MAC,
-      pipFlag: "0"
-    });
-    PART_KEY = "o2:xpart";
-    PART_MAX_AGE_MS = 6 * H_MS;
-    PART_MAX_COLUMNS = 4;
-    OWN_LIMITS = /* @__PURE__ */ new Set(["deadline", "budget", "invalid_request"]);
-    UA_CDN = "Ranger/4.9.4-17294ac0";
-    SEARCH_PAGE_SIZE = 20;
-    MAX_ALTERNATIVES = 8;
-    MAX_SUBTITLES = 30;
-    AUTH_MARGIN_S = 300;
-    EXPIRES_MIN_S = 30;
-    EXPIRES_MAX_S = 86400;
-    EXPIRED_RE = /expired=(\d+)/;
-    VOD_MATCH_THRESHOLD = 0.6;
-    mediaScore = (m) => (str3(m.encodeFormat).toLowerCase() === "h264" ? 0 : 2) + (str3(m.videoFormat).toLowerCase() === "mp4" ? 0 : 1);
-    eachObj = (list, f) => {
-      if (Array.isArray(list)) {
-        for (const x of list) if (isObj4(x)) f(x);
-      }
-    };
-    SERIES_TYPES = /* @__PURE__ */ new Set(["series", "tv", "variety", "anime", "0"]);
-    isSeriesType = (t2) => SERIES_TYPES.has(str3(t2).toLowerCase());
-    xuper = {
-      id: "xuper",
-      name: "Xuper",
-      genre: "otros",
-      categories,
-      channels,
-      resolve
-    };
-    xuper_default = xuper;
-  }
-});
-
-// src/catalog.js
-init_api();
 
 // src/legacy.js
 var MAGIS_PREFIX = "magis1";
 var LIVE_PREFIX = "xlive1:";
 var SERIES = /* @__PURE__ */ new Set(["teleplay", "series", "variety"]);
+var isSeries = (programType) => SERIES.has(programType);
 var INT = /^[+-]?\d+$/;
 var CHANNEL_CODE = /^[A-Za-z0-9._~-]{1,128}$/;
 var ITEM_ID = /^[A-Za-z0-9._~-]{1,128}$/;
@@ -3256,6 +1130,82 @@ function migrate(input, liveIdOf) {
   }
 }
 
+// src/vod/homeTree.js
+var PORTAL_OFFSET_MS = 8 * 36e5;
+var asText = (v) => v === null || v === void 0 ? "" : typeof v === "string" ? v : String(v);
+var isBlank = (s) => typeof s !== "string" || s.trim() === "";
+var nonBlank = (v) => {
+  const s = asText(v);
+  return s.trim() === "" ? null : s;
+};
+var INT2 = /^[+-]?\d+$/;
+function intOrNull(v) {
+  if (v === null || v === void 0) return null;
+  const s = String(v);
+  if (!INT2.test(s)) return null;
+  const n = Number(s);
+  return n >= -2147483648 && n <= 2147483647 ? n : null;
+}
+var DEC = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+function numberOrNull(v) {
+  if (v === null || v === void 0) return null;
+  const s = String(v);
+  return DEC.test(s) ? Number(s) : null;
+}
+function parseShelveTime(text2) {
+  const raw = typeof text2 === "string" ? text2.trim() : "";
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2}) (\d{1,2}):(\d{1,2}):(\d{1,2})$/.exec(raw);
+  if (!m) return 0;
+  const [y, mo, d, h, mi, s] = m.slice(1).map(Number);
+  const t2 = Date.UTC(y, mo - 1, d, h, mi, s);
+  const back = new Date(t2);
+  if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d || back.getUTCHours() !== h || back.getUTCMinutes() !== mi || back.getUTCSeconds() !== s) return 0;
+  return t2 - PORTAL_OFFSET_MS;
+}
+function imageOf(asset, fileType) {
+  if (!Array.isArray(asset.posterList)) return null;
+  for (const p of asset.posterList) {
+    if (p && p.fileType === fileType && !isBlank(p.fileUrl)) return p.fileUrl;
+  }
+  return null;
+}
+function itemFrom(a) {
+  if (a === null || typeof a !== "object") return null;
+  const id = nonBlank(a.contentId);
+  if (id === null) return null;
+  const type = nonBlank(a.programType) ?? "movie";
+  const tags = asText(a.tags).split(",").map((t2) => t2.trim()).filter((t2) => t2 !== "");
+  return {
+    id,
+    title: asText(a.name),
+    poster: imageOf(a, "icon") ?? nonBlank(a.posterUrl),
+    backdrop: imageOf(a, "poster"),
+    durationS: intOrNull(a.duration) ?? 0,
+    type,
+    genres: tags,
+    score: numberOrNull(a.score),
+    description: asText(a.description),
+    shelvedAtMs: parseShelveTime(asText(a.shelveTime))
+  };
+}
+function parseTree(response) {
+  const columns = response && Array.isArray(response.recommendList) ? response.recommendList : [];
+  const sections = [];
+  for (const c of columns) {
+    if (c === null || typeof c !== "object") continue;
+    const name = nonBlank(c.name);
+    if (name === null) continue;
+    const items = [];
+    if (Array.isArray(c.assetList)) for (const a of c.assetList) {
+      const it = itemFrom(a);
+      if (it) items.push(it);
+    }
+    sections.push({ name, items });
+  }
+  return sections;
+}
+var refOf = (item) => encodeMagis({ contentId: item.id, programType: item.type, episode: 0 });
+
 // src/titleClean.js
 var B = "(?<![\\p{L}\\p{N}_])";
 var E = "(?![\\p{L}\\p{N}_])";
@@ -3332,6 +1282,2565 @@ function collapseSeasons(items, read) {
   });
 }
 
+// src/flight.js
+var flights = /* @__PURE__ */ new Map();
+var seq = 0;
+var startedAt = 0;
+function beginCall() {
+  flights.clear();
+  seq++;
+  startedAt = Date.now();
+}
+function once(key, fn, opts) {
+  const force = !!(opts && opts.force);
+  let p = force ? void 0 : flights.get(key);
+  if (!p) {
+    p = Promise.resolve().then(fn);
+    flights.set(key, p);
+  }
+  return p;
+}
+function inFlight(key) {
+  return flights.has(key);
+}
+function callStartedAt() {
+  return startedAt || Date.now();
+}
+var CLOCK_SKEW_MS = 60 * 1e3;
+function saneAt(at, now) {
+  const n = Number(at) || 0;
+  return n > (now === void 0 ? Date.now() : now) + CLOCK_SKEW_MS ? 0 : n;
+}
+function callSeq() {
+  return seq;
+}
+var purpose = { seq: -1, name: "" };
+function callFor(name) {
+  purpose = { seq, name: String(name || "") };
+}
+function callName() {
+  return purpose.seq === seq ? purpose.name : "";
+}
+
+// src/liveGate.js
+var MAX_IN_FLIGHT = 5;
+var MAX_PER_HOST = 4;
+var CALL_BUDGET_MS = 16e3;
+var MIN_TIMEOUT_MS = 1e3;
+var MAX_STARTED = 50;
+var DEFAULT_TIMEOUT_MS = 1e4;
+var gate = null;
+function current() {
+  const seq2 = callSeq();
+  if (!gate || gate.seq !== seq2) {
+    gate = { seq: seq2, deadline: callStartedAt() + CALL_BUDGET_MS, soft: 0, strict: false, maxTimeoutMs: 0, inFlight: 0, hosts: /* @__PURE__ */ new Map(), waiters: [], peak: 0, started: 0 };
+  }
+  return gate;
+}
+function deadlineError() {
+  const e = new Error("live: past this call's deadline, request not started");
+  e.code = "deadline";
+  return e;
+}
+function budgetError() {
+  const e = new Error("live: this call's request budget is spent, request not started");
+  e.code = "budget";
+  return e;
+}
+var limit = (g) => g.soft > 0 ? Math.min(g.soft, g.deadline) : g.deadline;
+var startFloor = (g) => g.soft > 0 && g.strict ? MIN_TIMEOUT_MS : 0;
+async function within(ms, fn, opts) {
+  const g = current();
+  const before = g.soft, beforeStrict = g.strict;
+  g.soft = Math.min(g.deadline, Date.now() + Math.max(0, ms));
+  g.strict = !!(opts && opts.strict);
+  try {
+    return await fn();
+  } finally {
+    if (current() === g) {
+      g.soft = before;
+      g.strict = beforeStrict;
+    }
+  }
+}
+function tighten(opts) {
+  const g = current();
+  const o = opts || {};
+  if (Number.isFinite(o.deadline)) g.deadline = Math.min(g.deadline, o.deadline);
+  if (o.maxTimeoutMs > 0) g.maxTimeoutMs = g.maxTimeoutMs > 0 ? Math.min(g.maxTimeoutMs, o.maxTimeoutMs) : o.maxTimeoutMs;
+}
+function deadline() {
+  return limit(current());
+}
+function remaining() {
+  return limit(current()) - Date.now();
+}
+function startedInCall() {
+  return current().started;
+}
+function inStrictBudget() {
+  const g = current();
+  return g.soft > 0 && g.strict;
+}
+function timeoutFor(wantedMs) {
+  const g = current();
+  const left = limit(g) - Date.now();
+  if (left <= 0 || left < startFloor(g)) throw deadlineError();
+  const want = wantedMs > 0 ? wantedMs : DEFAULT_TIMEOUT_MS;
+  const cap = g.maxTimeoutMs > 0 ? Math.min(want, g.maxTimeoutMs) : want;
+  return Math.max(Math.min(MIN_TIMEOUT_MS, cap), Math.min(left, cap));
+}
+function hostOf(url) {
+  const m = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?(\[[^\]]*\]|[^:/?#]*)/i.exec(String(url == null ? "" : url));
+  return m ? m[1].toLowerCase() : "";
+}
+var fits = (g, host) => g.inFlight < MAX_IN_FLIGHT && (g.hosts.get(host) || 0) < MAX_PER_HOST;
+function take(g, host) {
+  g.inFlight++;
+  g.hosts.set(host, (g.hosts.get(host) || 0) + 1);
+  g.peak = Math.max(g.peak, g.inFlight);
+}
+function acquire(g, host) {
+  if (fits(g, host)) {
+    take(g, host);
+    return Promise.resolve();
+  }
+  return new Promise((resolve4) => g.waiters.push({ host, resolve: resolve4 }));
+}
+function release(g, host) {
+  g.inFlight--;
+  const n = (g.hosts.get(host) || 1) - 1;
+  if (n > 0) g.hosts.set(host, n);
+  else g.hosts.delete(host);
+  for (let i = 0; i < g.waiters.length && g.inFlight < MAX_IN_FLIGHT; ) {
+    const w = g.waiters[i];
+    if (fits(g, w.host)) {
+      g.waiters.splice(i, 1);
+      take(g, w.host);
+      w.resolve();
+    } else i++;
+  }
+}
+async function liveFetch(url, init) {
+  const g = current();
+  if (Date.now() >= limit(g) - startFloor(g)) throw deadlineError();
+  if (g.started >= MAX_STARTED) throw budgetError();
+  const host = hostOf(url);
+  await acquire(g, host);
+  try {
+    const wanted = init && init.timeoutMs > 0 ? init.timeoutMs : DEFAULT_TIMEOUT_MS;
+    const timeoutMs = timeoutFor(wanted);
+    if (g.started >= MAX_STARTED) throw budgetError();
+    g.started++;
+    try {
+      return await kino.fetch(url, { ...init || {}, timeoutMs });
+    } catch (e) {
+      throw timeoutMs < wanted ? limitedTimeout(e) : e;
+    }
+  } finally {
+    release(g, host);
+  }
+}
+function limitedTimeout(e) {
+  if (!e || e.code !== "timeout") return e;
+  try {
+    e.limited = true;
+  } catch (_) {
+  }
+  if (e.limited === true) return e;
+  return Object.assign(new Error(String(e.message || "timeout")), { code: "timeout", limited: true });
+}
+
+// src/sources/xuper-crypto.js
+var _enc = new TextEncoder();
+var _dec = new TextDecoder("utf-8", { fatal: false });
+function utf8Bytes(str7) {
+  return _enc.encode(str7);
+}
+function bytesToUtf8(bytes) {
+  return _dec.decode(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+}
+function hexToBytes(hex) {
+  if (typeof hex !== "string" || hex.length % 2 !== 0) throw new Error("hex inv\xE1lido");
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    const b = parseInt(hex.substr(i * 2, 2), 16);
+    if (Number.isNaN(b)) throw new Error("hex inv\xE1lido");
+    out[i] = b;
+  }
+  return out;
+}
+function bytesToHex(bytes) {
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, "0");
+  return out;
+}
+function asciiToHex(str7) {
+  let out = "";
+  for (let i = 0; i < str7.length; i++) out += (str7.charCodeAt(i) & 255).toString(16).padStart(2, "0");
+  return out;
+}
+function hexToAscii(hex) {
+  if (typeof hex !== "string" || hex.length % 2 !== 0) throw new Error("hex inv\xE1lido");
+  let out = "";
+  for (let i = 0; i < hex.length; i += 2) {
+    const code = parseInt(hex.substr(i, 2), 16);
+    if (Number.isNaN(code)) throw new Error("hex inv\xE1lido");
+    out += String.fromCharCode(code);
+  }
+  return out;
+}
+var B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function bytesToBase64(bytes) {
+  let out = "";
+  const len = bytes.length;
+  for (let i = 0; i < len; i += 3) {
+    const b0 = bytes[i];
+    const b1 = i + 1 < len ? bytes[i + 1] : 0;
+    const b2 = i + 2 < len ? bytes[i + 2] : 0;
+    out += B64_ALPHABET[b0 >> 2];
+    out += B64_ALPHABET[(b0 & 3) << 4 | b1 >> 4];
+    out += i + 1 < len ? B64_ALPHABET[(b1 & 15) << 2 | b2 >> 6] : "=";
+    out += i + 2 < len ? B64_ALPHABET[b2 & 63] : "=";
+  }
+  return out;
+}
+var B64_LOOKUP = (() => {
+  const t2 = new Int16Array(256).fill(-1);
+  for (let i = 0; i < B64_ALPHABET.length; i++) t2[B64_ALPHABET.charCodeAt(i)] = i;
+  return t2;
+})();
+function base64ToBytes(b642) {
+  let clean = "";
+  for (let i = 0; i < b642.length; i++) {
+    const c = b642.charCodeAt(i);
+    if (c === 61) break;
+    if (c === 10 || c === 13 || c === 32 || c === 9) continue;
+    if (B64_LOOKUP[c] < 0) throw new Error("base64 inv\xE1lido");
+    clean += b642[i];
+  }
+  const outLen = clean.length * 6 >> 3;
+  const out = new Uint8Array(outLen);
+  let acc = 0, bits = 0, o = 0;
+  for (let i = 0; i < clean.length; i++) {
+    acc = acc << 6 | B64_LOOKUP[clean.charCodeAt(i)];
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out[o++] = acc >> bits & 255;
+    }
+  }
+  return out;
+}
+function md5Bytes(bytes) {
+  const rotl2 = (x, c) => x << c | x >>> 32 - c;
+  const S2 = [
+    7,
+    12,
+    17,
+    22,
+    7,
+    12,
+    17,
+    22,
+    7,
+    12,
+    17,
+    22,
+    7,
+    12,
+    17,
+    22,
+    5,
+    9,
+    14,
+    20,
+    5,
+    9,
+    14,
+    20,
+    5,
+    9,
+    14,
+    20,
+    5,
+    9,
+    14,
+    20,
+    4,
+    11,
+    16,
+    23,
+    4,
+    11,
+    16,
+    23,
+    4,
+    11,
+    16,
+    23,
+    4,
+    11,
+    16,
+    23,
+    6,
+    10,
+    15,
+    21,
+    6,
+    10,
+    15,
+    21,
+    6,
+    10,
+    15,
+    21,
+    6,
+    10,
+    15,
+    21
+  ];
+  const K3 = [
+    3614090360,
+    3905402710,
+    606105819,
+    3250441966,
+    4118548399,
+    1200080426,
+    2821735955,
+    4249261313,
+    1770035416,
+    2336552879,
+    4294925233,
+    2304563134,
+    1804603682,
+    4254626195,
+    2792965006,
+    1236535329,
+    4129170786,
+    3225465664,
+    643717713,
+    3921069994,
+    3593408605,
+    38016083,
+    3634488961,
+    3889429448,
+    568446438,
+    3275163606,
+    4107603335,
+    1163531501,
+    2850285829,
+    4243563512,
+    1735328473,
+    2368359562,
+    4294588738,
+    2272392833,
+    1839030562,
+    4259657740,
+    2763975236,
+    1272893353,
+    4139469664,
+    3200236656,
+    681279174,
+    3936430074,
+    3572445317,
+    76029189,
+    3654602809,
+    3873151461,
+    530742520,
+    3299628645,
+    4096336452,
+    1126891415,
+    2878612391,
+    4237533241,
+    1700485571,
+    2399980690,
+    4293915773,
+    2240044497,
+    1873313359,
+    4264355552,
+    2734768916,
+    1309151649,
+    4149444226,
+    3174756917,
+    718787259,
+    3951481745
+  ];
+  const len = bytes.length;
+  const withOne = len + 1;
+  const padLen = (56 - withOne % 64 + 64) % 64;
+  const total = withOne + padLen + 8;
+  const msg = new Uint8Array(total);
+  msg.set(bytes, 0);
+  msg[len] = 128;
+  const bitLenLo = len * 8 >>> 0;
+  const bitLenHi = Math.floor(len / 536870912) >>> 0;
+  for (let i = 0; i < 4; i++) msg[total - 8 + i] = bitLenLo >>> 8 * i & 255;
+  for (let i = 0; i < 4; i++) msg[total - 4 + i] = bitLenHi >>> 8 * i & 255;
+  let a0 = 1732584193, b0 = 4023233417, c0 = 2562383102, d0 = 271733878;
+  const M3 = new Int32Array(16);
+  for (let off = 0; off < total; off += 64) {
+    for (let j = 0; j < 16; j++) {
+      const p = off + j * 4;
+      M3[j] = msg[p] | msg[p + 1] << 8 | msg[p + 2] << 16 | msg[p + 3] << 24;
+    }
+    let A = a0, B3 = b0, C = c0, D3 = d0;
+    for (let i = 0; i < 64; i++) {
+      let f, g;
+      if (i < 16) {
+        f = B3 & C | ~B3 & D3;
+        g = i;
+      } else if (i < 32) {
+        f = D3 & B3 | ~D3 & C;
+        g = 5 * i + 1 & 15;
+      } else if (i < 48) {
+        f = B3 ^ C ^ D3;
+        g = 3 * i + 5 & 15;
+      } else {
+        f = C ^ (B3 | ~D3);
+        g = 7 * i & 15;
+      }
+      const tmp = D3;
+      D3 = C;
+      C = B3;
+      const sum = A + f + K3[i] + M3[g] | 0;
+      B3 = B3 + rotl2(sum, S2[i]) | 0;
+      A = tmp;
+    }
+    a0 = a0 + A | 0;
+    b0 = b0 + B3 | 0;
+    c0 = c0 + C | 0;
+    d0 = d0 + D3 | 0;
+  }
+  const out = new Uint8Array(16);
+  const words = [a0, b0, c0, d0];
+  for (let w = 0; w < 4; w++) for (let i = 0; i < 4; i++) out[w * 4 + i] = words[w] >>> 8 * i & 255;
+  return out;
+}
+function md5Hex(input) {
+  const bytes = typeof input === "string" ? utf8Bytes(input) : input;
+  return bytesToHex(md5Bytes(bytes));
+}
+var _spfunction1 = [16843776, 0, 65536, 16843780, 16842756, 66564, 4, 65536, 1024, 16843776, 16843780, 1024, 16778244, 16842756, 16777216, 4, 1028, 16778240, 16778240, 66560, 66560, 16842752, 16842752, 16778244, 65540, 16777220, 16777220, 65540, 0, 1028, 66564, 16777216, 65536, 16843780, 4, 16842752, 16843776, 16777216, 16777216, 1024, 16842756, 65536, 66560, 16777220, 1024, 4, 16778244, 66564, 16843780, 65540, 16842752, 16778244, 16777220, 1028, 66564, 16843776, 1028, 16778240, 16778240, 0, 65540, 66560, 0, 16842756];
+var _spfunction2 = [-2146402272, -2147450880, 32768, 1081376, 1048576, 32, -2146435040, -2147450848, -2147483616, -2146402272, -2146402304, -2147483648, -2147450880, 1048576, 32, -2146435040, 1081344, 1048608, -2147450848, 0, -2147483648, 32768, 1081376, -2146435072, 1048608, -2147483616, 0, 1081344, 32800, -2146402304, -2146435072, 32800, 0, 1081376, -2146435040, 1048576, -2147450848, -2146435072, -2146402304, 32768, -2146435072, -2147450880, 32, -2146402272, 1081376, 32, 32768, -2147483648, 32800, -2146402304, 1048576, -2147483616, 1048608, -2147450848, -2147483616, 1048608, 1081344, 0, -2147450880, 32800, -2147483648, -2146435040, -2146402272, 1081344];
+var _spfunction3 = [520, 134349312, 0, 134348808, 134218240, 0, 131592, 134218240, 131080, 134217736, 134217736, 131072, 134349320, 131080, 134348800, 520, 134217728, 8, 134349312, 512, 131584, 134348800, 134348808, 131592, 134218248, 131584, 131072, 134218248, 8, 134349320, 512, 134217728, 134349312, 134217728, 131080, 520, 131072, 134349312, 134218240, 0, 512, 131080, 134349320, 134218240, 134217736, 512, 0, 134348808, 134218248, 131072, 134217728, 134349320, 8, 131592, 131584, 134217736, 134348800, 134218248, 520, 134348800, 131592, 8, 134348808, 131584];
+var _spfunction4 = [8396801, 8321, 8321, 128, 8396928, 8388737, 8388609, 8193, 0, 8396800, 8396800, 8396929, 129, 0, 8388736, 8388609, 1, 8192, 8388608, 8396801, 128, 8388608, 8193, 8320, 8388737, 1, 8320, 8388736, 8192, 8396928, 8396929, 129, 8388736, 8388609, 8396800, 8396929, 129, 0, 0, 8396800, 8320, 8388736, 8388737, 1, 8396801, 8321, 8321, 128, 8396929, 129, 1, 8192, 8388609, 8193, 8396928, 8388737, 8193, 8320, 8388608, 8396801, 128, 8388608, 8192, 8396928];
+var _spfunction5 = [256, 34078976, 34078720, 1107296512, 524288, 256, 1073741824, 34078720, 1074266368, 524288, 33554688, 1074266368, 1107296512, 1107820544, 524544, 1073741824, 33554432, 1074266112, 1074266112, 0, 1073742080, 1107820800, 1107820800, 33554688, 1107820544, 1073742080, 0, 1107296256, 34078976, 33554432, 1107296256, 524544, 524288, 1107296512, 256, 33554432, 1073741824, 34078720, 1107296512, 1074266368, 33554688, 1073741824, 1107820544, 34078976, 1074266368, 256, 33554432, 1107820544, 1107820800, 524544, 1107296256, 1107820800, 34078720, 0, 1074266112, 1107296256, 524544, 33554688, 1073742080, 524288, 0, 1074266112, 34078976, 1073742080];
+var _spfunction6 = [536870928, 541065216, 16384, 541081616, 541065216, 16, 541081616, 4194304, 536887296, 4210704, 4194304, 536870928, 4194320, 536887296, 536870912, 16400, 0, 4194320, 536887312, 16384, 4210688, 536887312, 16, 541065232, 541065232, 0, 4210704, 541081600, 16400, 4210688, 541081600, 536870912, 536887296, 16, 541065232, 4210688, 541081616, 4194304, 16400, 536870928, 4194304, 536887296, 536870912, 16400, 536870928, 541081616, 4210688, 541065216, 4210704, 541081600, 0, 541065232, 16, 16384, 541065216, 4210704, 16384, 4194320, 536887312, 0, 541081600, 536870912, 4194320, 536887312];
+var _spfunction7 = [2097152, 69206018, 67110914, 0, 2048, 67110914, 2099202, 69208064, 69208066, 2097152, 0, 67108866, 2, 67108864, 69206018, 2050, 67110912, 2099202, 2097154, 67110912, 67108866, 69206016, 69208064, 2097154, 69206016, 2048, 2050, 69208066, 2099200, 2, 67108864, 2099200, 67108864, 2099200, 2097152, 67110914, 67110914, 69206018, 69206018, 2, 2097154, 67108864, 67110912, 2097152, 69208064, 2050, 2099202, 69208064, 2050, 67108866, 69208066, 69206016, 2099200, 0, 2, 69208066, 0, 2099202, 69206016, 2048, 67108866, 67110912, 2048, 2097154];
+var _spfunction8 = [268439616, 4096, 262144, 268701760, 268435456, 268439616, 64, 268435456, 262208, 268697600, 268701760, 266240, 268701696, 266304, 4096, 64, 268697600, 268435520, 268439552, 4160, 266240, 262208, 268697664, 268701696, 4160, 0, 0, 268697664, 268435520, 268439552, 266304, 262144, 266304, 262144, 268701696, 4096, 64, 268697664, 4096, 266304, 268439552, 64, 268435520, 268697600, 268697664, 268435456, 262144, 268439616, 0, 268701760, 262208, 268435520, 268697600, 268439552, 268439616, 0, 268701760, 266240, 266240, 4160, 4160, 262208, 268435456, 268701696];
+function desCreateKeys(key) {
+  const pc2bytes0 = [0, 4, 536870912, 536870916, 65536, 65540, 536936448, 536936452, 512, 516, 536871424, 536871428, 66048, 66052, 536936960, 536936964];
+  const pc2bytes1 = [0, 1, 1048576, 1048577, 67108864, 67108865, 68157440, 68157441, 256, 257, 1048832, 1048833, 67109120, 67109121, 68157696, 68157697];
+  const pc2bytes2 = [0, 8, 2048, 2056, 16777216, 16777224, 16779264, 16779272, 0, 8, 2048, 2056, 16777216, 16777224, 16779264, 16779272];
+  const pc2bytes3 = [0, 2097152, 134217728, 136314880, 8192, 2105344, 134225920, 136323072, 131072, 2228224, 134348800, 136445952, 139264, 2236416, 134356992, 136454144];
+  const pc2bytes4 = [0, 262144, 16, 262160, 0, 262144, 16, 262160, 4096, 266240, 4112, 266256, 4096, 266240, 4112, 266256];
+  const pc2bytes5 = [0, 1024, 32, 1056, 0, 1024, 32, 1056, 33554432, 33555456, 33554464, 33555488, 33554432, 33555456, 33554464, 33555488];
+  const pc2bytes6 = [0, 268435456, 524288, 268959744, 2, 268435458, 524290, 268959746, 0, 268435456, 524288, 268959744, 2, 268435458, 524290, 268959746];
+  const pc2bytes7 = [0, 65536, 2048, 67584, 536870912, 536936448, 536872960, 536938496, 131072, 196608, 133120, 198656, 537001984, 537067520, 537004032, 537069568];
+  const pc2bytes8 = [0, 262144, 0, 262144, 2, 262146, 2, 262146, 33554432, 33816576, 33554432, 33816576, 33554434, 33816578, 33554434, 33816578];
+  const pc2bytes9 = [0, 268435456, 8, 268435464, 0, 268435456, 8, 268435464, 1024, 268436480, 1032, 268436488, 1024, 268436480, 1032, 268436488];
+  const pc2bytes10 = [0, 32, 0, 32, 1048576, 1048608, 1048576, 1048608, 8192, 8224, 8192, 8224, 1056768, 1056800, 1056768, 1056800];
+  const pc2bytes11 = [0, 16777216, 512, 16777728, 2097152, 18874368, 2097664, 18874880, 67108864, 83886080, 67109376, 83886592, 69206016, 85983232, 69206528, 85983744];
+  const pc2bytes12 = [0, 4096, 134217728, 134221824, 524288, 528384, 134742016, 134746112, 16, 4112, 134217744, 134221840, 524304, 528400, 134742032, 134746128];
+  const pc2bytes13 = [0, 4, 256, 260, 0, 4, 256, 260, 1, 5, 257, 261, 1, 5, 257, 261];
+  const iterations = key.length > 8 ? 3 : 1;
+  const keys2 = new Array(32 * iterations);
+  const shifts = [0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0];
+  let m = 0, n = 0;
+  for (let j = 0; j < iterations; j++) {
+    let left = key[m++] << 24 | key[m++] << 16 | key[m++] << 8 | key[m++];
+    let right = key[m++] << 24 | key[m++] << 16 | key[m++] << 8 | key[m++];
+    let temp = (left >>> 4 ^ right) & 252645135;
+    right ^= temp;
+    left ^= temp << 4;
+    temp = (right >>> -16 ^ left) & 65535;
+    left ^= temp;
+    right ^= temp << -16;
+    temp = (left >>> 2 ^ right) & 858993459;
+    right ^= temp;
+    left ^= temp << 2;
+    temp = (right >>> -16 ^ left) & 65535;
+    left ^= temp;
+    right ^= temp << -16;
+    temp = (left >>> 1 ^ right) & 1431655765;
+    right ^= temp;
+    left ^= temp << 1;
+    temp = (right >>> 8 ^ left) & 16711935;
+    left ^= temp;
+    right ^= temp << 8;
+    temp = (left >>> 1 ^ right) & 1431655765;
+    right ^= temp;
+    left ^= temp << 1;
+    temp = left << 8 | right >>> 20 & 240;
+    left = right << 24 | right << 8 & 16711680 | right >>> 8 & 65280 | right >>> 24 & 240;
+    right = temp;
+    for (let i = 0; i < shifts.length; i++) {
+      if (shifts[i]) {
+        left = left << 2 | left >>> 26;
+        right = right << 2 | right >>> 26;
+      } else {
+        left = left << 1 | left >>> 27;
+        right = right << 1 | right >>> 27;
+      }
+      left &= -15;
+      right &= -15;
+      const lefttemp = pc2bytes0[left >>> 28 & 15] | pc2bytes1[left >>> 24 & 15] | pc2bytes2[left >>> 20 & 15] | pc2bytes3[left >>> 16 & 15] | pc2bytes4[left >>> 12 & 15] | pc2bytes5[left >>> 8 & 15] | pc2bytes6[left >>> 4 & 15];
+      const righttemp = pc2bytes7[right >>> 28 & 15] | pc2bytes8[right >>> 24 & 15] | pc2bytes9[right >>> 20 & 15] | pc2bytes10[right >>> 16 & 15] | pc2bytes11[right >>> 12 & 15] | pc2bytes12[right >>> 8 & 15] | pc2bytes13[right >>> 4 & 15];
+      temp = (righttemp >>> 16 ^ lefttemp) & 65535;
+      keys2[n++] = lefttemp ^ temp;
+      keys2[n++] = righttemp ^ temp << 16;
+    }
+  }
+  return keys2;
+}
+function desCrypt(keys2, bytes, encrypt) {
+  const iterations = keys2.length === 32 ? 3 : 9;
+  let looping;
+  if (keys2.length === 32) looping = encrypt ? [0, 32, 2] : [30, -2, -2];
+  else looping = encrypt ? [0, 32, 2, 62, 30, -2, 64, 96, 2] : [94, 62, -2, 32, 64, 2, 30, -2, -2];
+  const out = new Uint8Array(bytes.length);
+  let o = 0;
+  for (let pos = 0; pos < bytes.length; pos += 8) {
+    let left = bytes[pos] << 24 | bytes[pos + 1] << 16 | bytes[pos + 2] << 8 | bytes[pos + 3];
+    let right = bytes[pos + 4] << 24 | bytes[pos + 5] << 16 | bytes[pos + 6] << 8 | bytes[pos + 7];
+    let temp = (left >>> 4 ^ right) & 252645135;
+    right ^= temp;
+    left ^= temp << 4;
+    temp = (left >>> 16 ^ right) & 65535;
+    right ^= temp;
+    left ^= temp << 16;
+    temp = (right >>> 2 ^ left) & 858993459;
+    left ^= temp;
+    right ^= temp << 2;
+    temp = (right >>> 8 ^ left) & 16711935;
+    left ^= temp;
+    right ^= temp << 8;
+    temp = (left >>> 1 ^ right) & 1431655765;
+    right ^= temp;
+    left ^= temp << 1;
+    left = left << 1 | left >>> 31;
+    right = right << 1 | right >>> 31;
+    for (let j = 0; j < iterations; j += 3) {
+      const endloop = looping[j + 1];
+      const loopinc = looping[j + 2];
+      for (let i = looping[j]; i !== endloop; i += loopinc) {
+        const right1 = right ^ keys2[i];
+        const right2 = (right >>> 4 | right << 28) ^ keys2[i + 1];
+        temp = left;
+        left = right;
+        right = temp ^ (_spfunction2[right1 >>> 24 & 63] | _spfunction4[right1 >>> 16 & 63] | _spfunction6[right1 >>> 8 & 63] | _spfunction8[right1 & 63] | _spfunction1[right2 >>> 24 & 63] | _spfunction3[right2 >>> 16 & 63] | _spfunction5[right2 >>> 8 & 63] | _spfunction7[right2 & 63]);
+      }
+      temp = left;
+      left = right;
+      right = temp;
+    }
+    left = left >>> 1 | left << 31;
+    right = right >>> 1 | right << 31;
+    temp = (left >>> 1 ^ right) & 1431655765;
+    right ^= temp;
+    left ^= temp << 1;
+    temp = (right >>> 8 ^ left) & 16711935;
+    left ^= temp;
+    right ^= temp << 8;
+    temp = (right >>> 2 ^ left) & 858993459;
+    left ^= temp;
+    right ^= temp << 2;
+    temp = (left >>> 16 ^ right) & 65535;
+    right ^= temp;
+    left ^= temp << 16;
+    temp = (left >>> 4 ^ right) & 252645135;
+    right ^= temp;
+    left ^= temp << 4;
+    out[o++] = left >>> 24 & 255;
+    out[o++] = left >>> 16 & 255;
+    out[o++] = left >>> 8 & 255;
+    out[o++] = left & 255;
+    out[o++] = right >>> 24 & 255;
+    out[o++] = right >>> 16 & 255;
+    out[o++] = right >>> 8 & 255;
+    out[o++] = right & 255;
+  }
+  return out;
+}
+function pkcs7Pad(bytes) {
+  const pad = 8 - bytes.length % 8;
+  const out = new Uint8Array(bytes.length + pad);
+  out.set(bytes, 0);
+  for (let i = bytes.length; i < out.length; i++) out[i] = pad;
+  return out;
+}
+function pkcs7Unpad(bytes) {
+  if (bytes.length === 0 || bytes.length % 8 !== 0) throw new Error("bloque 3DES inv\xE1lido");
+  const pad = bytes[bytes.length - 1];
+  if (pad < 1 || pad > 8 || pad > bytes.length) throw new Error("padding pkcs7 inv\xE1lido");
+  for (let i = bytes.length - pad; i < bytes.length; i++) if (bytes[i] !== pad) throw new Error("padding pkcs7 inv\xE1lido");
+  return bytes.subarray(0, bytes.length - pad);
+}
+function tripleDesEncryptBytes(keyBytes, dataBytes) {
+  const keys2 = desCreateKeys(keyBytes);
+  return desCrypt(keys2, pkcs7Pad(dataBytes), true);
+}
+function tripleDesDecryptBytes(keyBytes, dataBytes) {
+  const keys2 = desCreateKeys(keyBytes);
+  return pkcs7Unpad(desCrypt(keys2, dataBytes, false));
+}
+function encryptBody(plain2, keyHex) {
+  const key = hexToBytes(keyHex);
+  const cipher = tripleDesEncryptBytes(key, utf8Bytes(plain2));
+  const b642 = bytesToBase64(cipher);
+  return asciiToHex(b642);
+}
+function decryptBlob(wireHex, keyHex) {
+  const key = hexToBytes(keyHex);
+  const b642 = hexToAscii(wireHex);
+  const cipher = base64ToBytes(b642);
+  const plain2 = tripleDesDecryptBytes(key, cipher);
+  return bytesToUtf8(plain2);
+}
+function randomHex(nBytes) {
+  let out = "";
+  for (let i = 0; i < nBytes; i++) out += Math.floor(Math.random() * 256).toString(16).padStart(2, "0");
+  return out;
+}
+
+// src/sources/xuper-sign.js
+var LIVE_USER_AGENT = "Ranger/4.9.4-17294ac0";
+var LIVE_APP = "com.android.msandroid";
+var LIVE_APP_VERSION = "49902";
+var LIVE_X_BUFFER = "0";
+var K = [
+  3614090360,
+  3905402710,
+  606105819,
+  3250441966,
+  4118548399,
+  1200080426,
+  2821735955,
+  4249261313,
+  1770035416,
+  2336552879,
+  4294925233,
+  2304563134,
+  1804603682,
+  4254626195,
+  2792965006,
+  1236535329,
+  4129170786,
+  3225465664,
+  643717713,
+  3921069994,
+  3593408605,
+  38016083,
+  3634488961,
+  3889429448,
+  568446438,
+  3275163606,
+  4107603335,
+  1163531501,
+  2850285829,
+  4243563512,
+  1735328473,
+  2368359562,
+  4294588738,
+  2272392833,
+  1839030562,
+  4259657740,
+  2763975236,
+  1272893353,
+  4139469664,
+  3200236656,
+  681279174,
+  3936430074,
+  3564056709,
+  76029189,
+  // [42] tweaked
+  3654602809,
+  3871185381,
+  530742520,
+  3299628645,
+  // [45] tweaked
+  4096336452,
+  1126891415,
+  2878612391,
+  4237533241,
+  1700485571,
+  2399980690,
+  4293706877,
+  2240044497,
+  // [54] tweaked
+  1873313359,
+  4264355552,
+  2734768916,
+  1309151649,
+  4149444226,
+  3174756917,
+  765973179,
+  3951481745
+  // [62] tweaked
+];
+var S = [
+  7,
+  12,
+  17,
+  22,
+  7,
+  12,
+  17,
+  22,
+  7,
+  12,
+  17,
+  22,
+  7,
+  12,
+  17,
+  22,
+  5,
+  9,
+  14,
+  20,
+  5,
+  9,
+  14,
+  20,
+  5,
+  9,
+  14,
+  20,
+  5,
+  9,
+  14,
+  20,
+  4,
+  11,
+  16,
+  23,
+  4,
+  11,
+  16,
+  23,
+  4,
+  11,
+  16,
+  23,
+  4,
+  11,
+  16,
+  23,
+  6,
+  10,
+  15,
+  21,
+  6,
+  10,
+  15,
+  21,
+  6,
+  10,
+  15,
+  21,
+  6,
+  10,
+  15,
+  21
+];
+var ROUND1 = [10, 11, 12, 13, 14, 15, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5];
+var G = Array.from({ length: 64 }, (_, i) => i < 16 ? ROUND1[i] : i < 32 ? (5 * i + 1) % 16 : i < 48 ? (3 * i + 5) % 16 : 7 * i % 16);
+var SALT = new Uint8Array([
+  115,
+  97,
+  108,
+  116,
+  51,
+  51,
+  51,
+  51,
+  61,
+  52,
+  152,
+  13,
+  10,
+  21,
+  50,
+  201,
+  195,
+  130,
+  23,
+  8,
+  192
+]);
+var rotl = (x, n) => (x << n | x >>> 32 - n) >>> 0;
+function compress(state2, block, off) {
+  const m = new Array(16);
+  for (let j = 0; j < 16; j++) {
+    const p = off + j * 4;
+    m[j] = (block[p] | block[p + 1] << 8 | block[p + 2] << 16 | block[p + 3] << 24) >>> 0;
+  }
+  let [a, b, c, d] = state2;
+  for (let i = 0; i < 64; i++) {
+    let f;
+    if (i < 16) f = b & c | ~b & d;
+    else if (i < 32) f = d & b | ~d & c;
+    else if (i < 48) f = b ^ c ^ d;
+    else f = c ^ (b | ~d);
+    const sum = f + a + K[i] + m[G[i]] >>> 0;
+    a = d;
+    d = c;
+    c = b;
+    b = b + rotl(sum, S[i]) >>> 0;
+  }
+  state2[0] = state2[0] + a >>> 0;
+  state2[1] = state2[1] + b >>> 0;
+  state2[2] = state2[2] + c >>> 0;
+  state2[3] = state2[3] + d >>> 0;
+}
+function digestHex(bytes) {
+  const state2 = [1732584193, 4023233417, 2562383102, 271733878];
+  const len = bytes.length;
+  const padLen = (56 - (len + 1) % 64 + 64) % 64;
+  const total = new Uint8Array(len + 1 + padLen + 8);
+  total.set(bytes, 0);
+  total[len] = 128;
+  const low = len % 536870912 * 8;
+  const high = Math.floor(len / 536870912);
+  for (let i = 0; i < 4; i++) {
+    total[len + 1 + padLen + i] = low >>> 8 * i & 255;
+    total[len + 5 + padLen + i] = high >>> 8 * i & 255;
+  }
+  for (let off = 0; off < total.length; off += 64) compress(state2, total, off);
+  let out = "";
+  for (const w of state2) for (let i = 0; i < 4; i++) out += (w >>> 8 * i & 255).toString(16).padStart(2, "0");
+  return out;
+}
+function signO3(token, startMomentMs) {
+  const head2 = new TextEncoder().encode(
+    `token=${token}&sign2_method=sign_o3&instance=0&start_moment=${startMomentMs}`
+  );
+  const msg = new Uint8Array(head2.length + SALT.length);
+  msg.set(head2, 0);
+  msg.set(SALT, head2.length);
+  return digestHex(msg);
+}
+var MAX_CONTEXT_CHARS = 4096;
+var TOKEN = /token=([0-9A-Fa-f]{32})/;
+var HEX32 = /^[0-9A-Fa-f]{32}$/;
+var URL_AUTHORITY = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#]*)/;
+function tokenOf(authBase) {
+  const m = TOKEN.exec(typeof authBase === "string" ? authBase : "");
+  return m ? m[1] : "";
+}
+var normalize = (authority) => String(authority).toLowerCase().replace(/:80$/, "");
+function authorityOf(url) {
+  const m = URL_AUTHORITY.exec(typeof url === "string" ? url : "");
+  if (!m) return "";
+  const at = m[1].lastIndexOf("@");
+  return normalize(at >= 0 ? m[1].slice(at + 1) : m[1]);
+}
+function buildSignContext(license, cdns, builtAtMs) {
+  const built = Number.isFinite(builtAtMs) ? { b: Math.trunc(builtAtMs / 1e3) } : {};
+  const encode = (list, withToken) => JSON.stringify({
+    l: license,
+    c: list.map((d) => withToken ? { h: d.cflHost, a: d.authBase, t: tokenOf(d.authBase) } : { h: d.cflHost, a: d.authBase }),
+    ...built
+  });
+  const full = encode(cdns, true);
+  if (full.length <= MAX_CONTEXT_CHARS) return { context: full, kept: cdns };
+  for (let n = cdns.length; n >= 1; n--) {
+    const kept = cdns.slice(0, n);
+    const context = encode(kept, false);
+    if (context.length <= MAX_CONTEXT_CHARS) return { context, kept };
+  }
+  return null;
+}
+function readContext(context) {
+  let ctx;
+  try {
+    ctx = JSON.parse(context);
+  } catch (_) {
+    ctx = null;
+  }
+  const ok = ctx && typeof ctx === "object" && typeof ctx.l === "string" && Array.isArray(ctx.c) && ctx.c.length > 0 && ctx.c.every((d) => d && typeof d.h === "string" && typeof d.a === "string");
+  if (!ok) throw new Error("live signContext no legible");
+  return ctx;
+}
+function signRequest({ url, context }, nowMs) {
+  const ctx = readContext(context);
+  const want = authorityOf(url);
+  const cdn = ctx.c.find((d) => normalize(d.h) === want) || ctx.c[0];
+  const token = typeof cdn.t === "string" && HEX32.test(cdn.t) ? cdn.t : tokenOf(cdn.a);
+  if (token === "") throw new Error("entrada de CDN de vivo sin token");
+  const moment = Math.trunc(nowMs);
+  return {
+    headers: {
+      "Content-Auth": `${cdn.a}&sign2_method=sign_o3&instance=0&start_moment=${moment}&sign2=${signO3(token, moment)}`,
+      "Content-License": ctx.l,
+      "User-Agent": LIVE_USER_AGENT,
+      App: LIVE_APP,
+      "App-Version": LIVE_APP_VERSION,
+      "X-Buffer": LIVE_X_BUFFER
+    }
+  };
+}
+
+// src/sources/adult.js
+var ADULT_RE = /adult|xxx|porn|erotic|erotik|hentai|playboy|hustler|brazzers|\+ ?18(?!\d)|(?:^|\D)18 ?\+|(?:^|[^a-z])sex(?:y|o)?(?![a-z])/;
+function isAdultTitle(title) {
+  const t2 = String(title == null ? "" : title).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return ADULT_RE.test(t2);
+}
+
+// src/seeds.js
+var SEED_KEY = "o2:xseed";
+var STATE_KEY = "o2:xseedSt";
+var LEASE_KEY = "o2:xseedLease";
+var MIN = 6e4;
+var H = 60 * MIN;
+var MIN_USE_MS = 2 * MIN;
+var RENEW_LEFT_MS = 30 * MIN;
+var RENEW_EVERY_MS = 30 * MIN;
+var AUTO_PER_HOUR = 3;
+var MANUAL_PER_HOUR = 2;
+var MANUAL_GAP_MS = 10 * MIN;
+var PER_CALL = 2;
+var GET_MS = 5e3;
+var GET_MIN_MS = 3e3;
+var LEASE_MS = 15e3;
+var LEASE_WAIT_MS = 3e3;
+var LEASE_STEP_MS = 250;
+var BACKOFF_503_MIN = [2, 4, 8, 16, 30];
+var BACKOFF_SHORT_MS = MIN;
+var MANUAL_503_GAP_MS = 15e3;
+var JITTER_429_MS = 12e4;
+var MAX_429_MS = 62 * MIN;
+var MAX_BACK_MS = 63 * MIN;
+var ASKING_CALLS = /* @__PURE__ */ new Set(["resolve", "liveCategories", "liveChannels"]);
+var str2 = (v) => typeof v === "string" ? v : v === null || v === void 0 ? "" : String(v);
+var isObj2 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+var sleep = (ms) => typeof kino !== "undefined" && kino && typeof kino.sleep === "function" ? kino.sleep(ms) : Promise.resolve();
+var E2 = () => lang() === "en";
+var WORD = /^[A-Za-z0-9_-]{1,24}$/;
+function word(v) {
+  const s = typeof v === "number" ? Number.isFinite(v) ? String(Math.round(v)) : "?" : str2(v);
+  return WORD.test(s) ? s : "?";
+}
+function log3(line, report) {
+  try {
+    if (report && kino.log && typeof kino.log.report === "function") kino.log.report(line);
+    else kino.log(line);
+  } catch (_) {
+  }
+}
+function readState() {
+  const s = getJson(STATE_KEY);
+  return isObj2(s) ? s : {};
+}
+function writeState(patch) {
+  const s = { ...readState(), ...patch };
+  setJson(STATE_KEY, s);
+  return s;
+}
+var hourWin = (now) => now - now % H;
+var hourCount = (st, now) => isObj2(st.hour) && st.hour.win === hourWin(now) ? Number(st.hour.n) || 0 : 0;
+var manCount = (st, now) => isObj2(st.man) && st.man.win === hourWin(now) ? Number(st.man.n) || 0 : 0;
+var counted = (st, now, manual) => ({
+  hour: { win: hourWin(now), n: hourCount(st, now) + 1 },
+  ...manual ? { man: { win: hourWin(now), n: manCount(st, now) + 1, at: now } } : {}
+});
+var toNextHour = (now) => hourWin(now) + H - now;
+function manualBudget(st, now) {
+  if (manCount(st, now) >= MANUAL_PER_HOUR) return { why: "cap", ms: toNextHour(now) };
+  if (hourCount(st, now) >= AUTO_PER_HOUR - 1) return { why: "reserve", ms: toNextHour(now) };
+  const at = isObj2(st.man) ? saneAt(st.man.at, now) : 0;
+  return at > 0 && now - at < MANUAL_GAP_MS ? { why: "soon", ms: MANUAL_GAP_MS - (now - at) } : null;
+}
+function backoff(st, now) {
+  const b = st.back;
+  if (!isObj2(b)) return null;
+  const until = Number(b.until) || 0;
+  return until > now && until - now <= MAX_BACK_MS ? { until, why: str2(b.why), n: Number(b.n) || 1 } : null;
+}
+function readSeed() {
+  const s = getJson(SEED_KEY);
+  if (!isObj2(s) || s.v !== 1) return null;
+  const sn = str2(s.sn), userId = str2(s.userId), userToken = str2(s.userToken);
+  const gotAt = Number(s.gotAt), lifeMs = Number(s.lifeMs);
+  if (!sn || !userId || !userToken || !(gotAt > 0) || !(lifeMs > 0)) return null;
+  return { sn, userId, userToken, gotAt, lifeMs };
+}
+function leftOf(s, now) {
+  const got = saneAt(s.gotAt, now);
+  return got === 0 ? Infinity : s.lifeMs - Math.max(0, now - got);
+}
+function held(now = Date.now()) {
+  const s = readSeed();
+  return s && leftOf(s, now) >= MIN_USE_MS ? s : null;
+}
+var same = (a, b) => !!a && !!b && a.gotAt === b.gotAt && a.userToken === b.userToken;
+function needOf() {
+  const n = readState().need;
+  return n === "geo" || n === "mint" || n === "dead" ? n : null;
+}
+var perCall = { seq: -1, n: 0 };
+var callCount = () => perCall.seq === callSeq() ? perCall.n : 0;
+var bumpCall = () => {
+  perCall = { seq: callSeq(), n: callCount() + 1 };
+};
+var gen = 0;
+var ending = { seq: -1, gotAt: 0 };
+var inflight = null;
+var runtimeId = "";
+var myId = () => runtimeId || (runtimeId = Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+function foreignLease(now) {
+  const l = getJson(LEASE_KEY);
+  if (!isObj2(l) || str2(l.id) === myId()) return false;
+  const at = saneAt(l.at, now);
+  return at > 0 && now - at < LEASE_MS;
+}
+async function takeLease(now, replacing) {
+  if (!foreignLease(now)) {
+    setJson(LEASE_KEY, { id: myId(), at: now }, { ttlMs: LEASE_MS });
+    const back = getJson(LEASE_KEY);
+    if (isObj2(back) && str2(back.id) === myId()) return { ok: true };
+  }
+  for (let waited = 0; waited < LEASE_WAIT_MS; waited += LEASE_STEP_MS) {
+    await sleep(LEASE_STEP_MS);
+    const h2 = held();
+    if (h2 && !same(h2, replacing)) return { seed: h2 };
+    if (!foreignLease(Date.now())) break;
+  }
+  const h = held();
+  return h && !same(h, replacing) ? { seed: h } : {};
+}
+function dropLease() {
+  const l = getJson(LEASE_KEY);
+  if (isObj2(l) && str2(l.id) === myId()) remove(LEASE_KEY);
+}
+var skip = (why4, ms) => {
+  log3("seed:skip why=" + word(why4) + (ms > 0 ? " min=" + Math.ceil(ms / MIN) : ""));
+  return { seed: null, why: why4, min: ms > 0 ? Math.ceil(ms / MIN) : 0 };
+};
+async function joined(replacing) {
+  const r = await inflight;
+  const h = held();
+  if (h && !same(h, replacing)) return { seed: h };
+  return r && r.seed ? { seed: null, why: "bad", min: 0 } : r;
+}
+async function ask(mode, replacing = null) {
+  if (inflight) return joined(replacing);
+  const now = Date.now();
+  const manual = mode === "manual";
+  if (!manual && !ASKING_CALLS.has(callName())) return skip("call");
+  const st = readState();
+  const back = backoff(st, now);
+  if (back) {
+    const bypass = manual && back.why === "503" && !(now - (saneAt(st.manualAt, now) || 0) < MANUAL_503_GAP_MS);
+    if (!bypass) return skip(back.why, back.until - now);
+  }
+  if (manual) {
+    const m = manualBudget(st, now);
+    if (m) return skip(m.why, m.ms);
+  } else {
+    if (callCount() >= PER_CALL) return skip("call_cap");
+    if (hourCount(st, now) >= AUTO_PER_HOUR) return skip("cap", toNextHour(now));
+  }
+  if (remaining() < GET_MIN_MS) return skip("time");
+  const lease = await takeLease(now, replacing);
+  if (lease.seed) return { seed: lease.seed };
+  if (!lease.ok) return skip("lease");
+  if (inflight) return joined(replacing);
+  let timeoutMs;
+  try {
+    timeoutMs = timeoutFor(GET_MS);
+  } catch (_) {
+    dropLease();
+    return skip("time");
+  }
+  bumpCall();
+  if (manual) writeState({ manualAt: now });
+  const fresh = manual || readState().fresh === true;
+  const flight = (async () => {
+    let r;
+    try {
+      r = await fetchSeed(timeoutMs, fresh);
+    } catch (_) {
+      r = { ok: false, status: "network" };
+    }
+    dropLease();
+    return landed(r, manual, fresh);
+  })();
+  inflight = flight;
+  try {
+    return await flight;
+  } finally {
+    if (inflight === flight) inflight = null;
+  }
+}
+function landed(r, manual, fresh) {
+  const now = Date.now();
+  const st = readState();
+  if (r && r.ok) {
+    setJson(SEED_KEY, {
+      v: 1,
+      sn: r.seed.sn,
+      userId: r.seed.userId,
+      userToken: r.seed.userToken,
+      gotAt: now,
+      lifeMs: r.lifeMs,
+      expiresAt: r.expiresAt || 0,
+      ...r.seed.mintedAt ? { mintedAt: r.seed.mintedAt } : {}
+    }, { ttlMs: r.lifeMs });
+    writeState({ back: null, n503: 0, lastOkAt: now, fresh: false, ...counted(st, now, manual) });
+    log3("seed:get ok life_min=" + Math.round(r.lifeMs / MIN) + (manual ? " manual=1" : "") + (fresh ? " fresh=1" : ""), true);
+    const s = readSeed();
+    return s ? { seed: s } : { seed: null, why: "bad", min: 0 };
+  }
+  const status2 = r ? r.status : "network";
+  let back = null;
+  let patch = {};
+  let why4;
+  if (status2 === 401 || status2 === "nobearer") {
+    why4 = "nobearer";
+  } else if (status2 === 429) {
+    why4 = "429";
+    const until = Math.min(hourWin(now) + H + Math.floor(Math.random() * JITTER_429_MS), now + MAX_429_MS);
+    back = { until, why: why4, n: 1 };
+    patch = counted(st, now, manual);
+  } else if (status2 === 503) {
+    why4 = "503";
+    const n = (Number(st.n503) || 0) + 1;
+    back = { until: now + BACKOFF_503_MIN[Math.min(n, BACKOFF_503_MIN.length) - 1] * MIN, why: why4, n };
+    patch = { n503: n };
+  } else {
+    why4 = status2 === "network" ? "net" : "bad";
+    back = { until: now + BACKOFF_SHORT_MS, why: why4, n: 1 };
+    patch = counted(st, now, manual);
+  }
+  writeState({ ...patch, ...back ? { back } : {} });
+  const min = back ? Math.ceil((back.until - now) / MIN) : 0;
+  log3("seed:get fail status=" + word(status2) + (min ? " back_min=" + min : "") + (manual ? " manual=1" : "") + (fresh ? " fresh=1" : ""), true);
+  return { seed: null, why: why4, min };
+}
+var endingNow = (h) => !!h && ending.seq === callSeq() && ending.gotAt === h.gotAt;
+function atEnd(h) {
+  if (endingNow(h)) return true;
+  const now = Date.now();
+  const got = saneAt(h.gotAt, now);
+  if (got === 0 || !(leftOf(h, now) < RENEW_LEFT_MS) || now - got < RENEW_EVERY_MS) return false;
+  if (!ASKING_CALLS.has(callName())) return false;
+  const last = saneAt(readState().renewAt, now);
+  if (last > 0 && now - last < RENEW_EVERY_MS) return false;
+  writeState({ renewAt: now });
+  ending = { seq: callSeq(), gotAt: h.gotAt };
+  log3("seed:renew left_min=" + Math.max(0, Math.floor(leftOf(h, now) / MIN)));
+  return true;
+}
+function need(reason) {
+  const st = readState();
+  if (st.need !== reason) writeState({ need: reason, needAt: Date.now() });
+  const h = held();
+  if (h && !endingNow(h)) return Promise.resolve({ seed: h });
+  return once("seeds:get:" + gen, async () => {
+    const cur = held();
+    if (cur && !endingNow(cur)) return { seed: cur };
+    const r = await ask("auto", cur);
+    if (r.seed) return r;
+    const kept = held();
+    return kept && same(kept, cur) ? { seed: kept } : r;
+  });
+}
+function drop(s, why4) {
+  const cur = readSeed();
+  if (!same(cur, s)) return false;
+  remove(SEED_KEY);
+  gen++;
+  const st = readState();
+  const doa = st.okGot !== s.gotAt;
+  if (doa) writeState({ doa: (Number(st.doa) || 0) + 1 });
+  if (why4 === "geo") writeState({ fresh: true });
+  log3("seed:drop why=" + word(why4) + " doa=" + (doa ? 1 : 0), doa);
+  return true;
+}
+function seedOk(s) {
+  const st = readState();
+  if (st.okGot !== s.gotAt) writeState({ okGot: s.gotAt });
+}
+function ownOk() {
+  if (readState().need) {
+    writeState({ need: null, needAt: null });
+    log3("seed:need clear");
+  }
+  const h = readSeed();
+  if (endingNow(h)) {
+    remove(SEED_KEY);
+    gen++;
+    log3("seed:end why=own");
+  }
+}
+function status(ownHeld, now = Date.now()) {
+  const h = held(now);
+  const st = readState();
+  const back = backoff(st, now);
+  const minTo = (until) => Math.max(1, Math.ceil((until - now) / MIN));
+  let wait = null;
+  if (back && (back.why === "503" || back.why === "429")) wait = { why: back.why, min: minTo(back.until) };
+  else if (hourCount(st, now) >= AUTO_PER_HOUR) wait = { why: "cap", min: minTo(hourWin(now) + H) };
+  const left = h ? leftOf(h, now) : 0;
+  return {
+    kind: h ? "seed" : ownHeld ? "own" : "none",
+    leftMin: h ? Number.isFinite(left) ? Math.max(0, Math.floor(left / MIN)) : null : 0,
+    geo: st.need === "geo",
+    wait
+  };
+}
+async function manualChange() {
+  const h = held();
+  if (!h) return { result: "noseed" };
+  const r = await ask("manual", h);
+  if (r.seed && !same(r.seed, h)) return { result: "ok" };
+  switch (r.why) {
+    case "429":
+    case "cap":
+      return { result: "hour", min: r.min || 1 };
+    case "reserve":
+      return { result: "used", min: r.min || 1 };
+    case "soon":
+      return { result: "soon", min: r.min || 1 };
+    case "nobearer":
+      return { result: "nobearer" };
+    case "net":
+    case "time":
+      return { result: "offline" };
+    default:
+      return { result: "busy" };
+  }
+}
+function noSeedText(reason, r) {
+  const en6 = E2();
+  const why4 = r && r.why;
+  if (why4 === "call") return null;
+  if (why4 === "call_cap" || why4 === "bad") {
+    return en6 ? "The backup sessions did not work either right now. Try again in a while." : "Las sesiones de respaldo tampoco funcionaron ahora. Vuelve a intentar en un rato.";
+  }
+  const p = reason === "geo" ? en6 ? "Xuper blocks your region" : "Xuper bloquea tu zona" : en6 ? "Xuper does not open a session on this device" : "Xuper no abre una sesi\xF3n en este aparato";
+  switch (why4) {
+    case "503":
+      return en6 ? `${p} and there are no free backup sessions right now. Try again in a few minutes.` : `${p} y ahora no hay sesiones de respaldo libres. Vuelve a intentar en unos minutos.`;
+    case "429":
+    case "cap": {
+      const n = Math.max(1, Number(r.min) || 1);
+      return en6 ? `${p} and this hour's backup sessions are used up. Try again in ${n} min.` : `${p} y ya se usaron las sesiones de respaldo de esta hora. Vuelve a intentar en ${n} min.`;
+    }
+    case "nobearer":
+      return en6 ? `${p}. Open the Xuper screen to reconnect and use a backup session.` : `${p}. Abre la pantalla de Xuper para reconectarte y usar una sesi\xF3n de respaldo.`;
+    case "net":
+      return en6 ? `${p} and a backup session could not be requested. Check your connection and try again.` : `${p} y no se pudo pedir una sesi\xF3n de respaldo. Revisa tu conexi\xF3n e int\xE9ntalo de nuevo.`;
+    default:
+      return en6 ? `${p}. Try again in a few seconds.` : `${p}. Vuelve a intentar en unos segundos.`;
+  }
+}
+
+// src/sources/xuper.js
+var HOSTS = ["osuhk.m3x8o50te.com", "oogoy.f30c96w8.com"];
+var APP_ID = "com.android.msandroid";
+var APK_VERSION = "49902";
+var PORTAL_CODE = "masnew";
+var SPKG_VER = "2025-08-07 05:40:11_36_16_";
+var APK_VER_HEADER = "43404";
+var USER_AGENT = "okhttp/3.12.12";
+var CONTENT_TYPE = "application/json;charset=utf-8";
+var SNTOKEN_SALT = "ntFT65w6itH!lHCPw7D=@qnsFC5adD28";
+var PASSWORD_SALT = "cloudstream";
+var FIXED_MAC = "02:00:00:00:00:00";
+var LIVE_ROOT = "masnew_live";
+var REQUEST_TIMEOUT_MS = 2e4;
+var RATE_LIMIT_MS = 400;
+var LIST_PAGE_SIZE = 250;
+var LIST_MAX_PAGES = 20;
+var CATEGORIES_PAGE_SIZE = 200;
+var DEVICE_FIXED = {
+  loginType: "2",
+  appLanguage: "en",
+  hardwareInfo: "ranchu",
+  model: "sdk_gphone64_arm64",
+  product: "sdk_gphone64_arm64",
+  cpu: "arm64-v8a",
+  B29: "",
+  reserve1: "",
+  deviceToken: "",
+  drmId: "",
+  sdkVer: 36
+};
+var FINGERPRINT_FIXED = {
+  board: "goldfish_arm64",
+  brand: "google",
+  cpuAbi: "arm64-v8a",
+  device: "emu64a",
+  diskInfo: "8GB",
+  display: "sdk_gphone64_arm64",
+  fingerprint: "google/sdk_gphone64_arm64/emu64a:14/UE1A.230829.036/11228894:user/release-keys",
+  hardware: "ranchu",
+  host: "abfarm",
+  manufacturer: "Google",
+  ramSize: "4GB",
+  romSize: "8GB",
+  tags: "release-keys",
+  verId: ""
+};
+var str3 = (v) => typeof v === "string" ? v : v === null || v === void 0 ? "" : String(v);
+var blank2 = (v) => str3(v).trim() === "";
+var notBlank = (v) => str3(v).trim() !== "";
+var isObj3 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+var sleep2 = (ms) => ms > 0 && typeof kino !== "undefined" && kino.sleep ? kino.sleep(ms) : Promise.resolve();
+function rhex(n) {
+  try {
+    if (typeof kino !== "undefined" && kino.crypto && typeof kino.crypto.randomBytes === "function") return String(kino.crypto.randomBytes(n, "hex"));
+  } catch (_) {
+  }
+  return randomHex(n);
+}
+function randomMac() {
+  return rhex(6).match(/../g).join(":");
+}
+function fingerprint() {
+  return {
+    ...FINGERPRINT_FIXED,
+    androidId: rhex(8),
+    cpuId: rhex(8),
+    serialNumber: rhex(8),
+    etheMac: randomMac(),
+    gatewayMac: randomMac(),
+    wifiMac: randomMac()
+  };
+}
+function activateBean(snToken) {
+  return { snToken, authVersion: "", authCode: "", preCode: "", macAddr: FIXED_MAC, reserve1: "", openNum: 4, channel: "default", matadata: "", signdata: "" };
+}
+var snFrom = (j, snToken) => (blank2(j.sn) ? md5Hex(snToken + SNTOKEN_SALT) : str3(j.sn)).toLowerCase();
+var WORD2 = /^[A-Za-z0-9_-]{1,24}$/;
+function codeOf(e) {
+  const c = e instanceof PortalError ? e.code : e && typeof e.code === "string" ? e.code : e && e.name || "error";
+  return WORD2.test(str3(c)) ? str3(c) : "?";
+}
+function log4(line) {
+  try {
+    kino.log(line);
+  } catch (_) {
+  }
+}
+var state = { sn: "", own: null, epoch: 0, preferredHost: null, nextSlotAt: 0, sharedSeq: -1, ownGeoSeq: -1, ownFailSeq: -1 };
+var PortalError = class extends Error {
+  constructor(code, message, path) {
+    super(message || code);
+    this.name = "PortalError";
+    this.code = code;
+    this.path = path || "";
+  }
+};
+function deviceDict(sn) {
+  return { ...DEVICE_FIXED, apkVersion: APK_VERSION, sysVersion: SPKG_VER, appId: APP_ID, sn: str3(sn) };
+}
+function hostOrder() {
+  if (!state.preferredHost) return HOSTS.slice();
+  return [state.preferredHost, ...HOSTS.filter((h) => h !== state.preferredHost)];
+}
+var CFG_KEY = "o2:xcfg";
+var SN_KEY = "o2:xsn";
+var SESS_KEY = "o2:xsess";
+var H_MS = 60 * 60 * 1e3;
+var CFG_FRESH_MS = 1 * H_MS;
+var CFG_MAX_STALE_MS = 7 * 24 * H_MS;
+var CFG_RETRY_MS = 10 * 60 * 1e3;
+async function fetchBackendCfg(wantedMs) {
+  const d = await authed("GET", "/xuper/config", void 0, timeoutFor(wantedMs));
+  const magisKey = str3(d && d.magisKey).trim();
+  if (blank2(magisKey)) return null;
+  return { magisKey, email: str3(d && (d.email || d.username)).trim(), password: str3(d && d.password), at: Date.now() };
+}
+function getConfig() {
+  return once("xuper:cfg", loadConfig);
+}
+function storedCfg(now) {
+  const stored = getJson(CFG_KEY);
+  if (!isObj3(stored) || !notBlank(stored.magisKey)) return null;
+  const at = Number(stored.at) || 0;
+  const age = saneAt(at, now) ? Math.max(0, now - at) : at > now ? CFG_FRESH_MS : Infinity;
+  return age < CFG_MAX_STALE_MS ? { cfg: stored, age } : null;
+}
+async function loadConfig() {
+  if (notMemberActive()) throw kino.error("unavailable", "Xuper: not a Kino group member", { userMessage: notMemberText() });
+  const now = Date.now();
+  const last = storedCfg(now);
+  if (last && last.age < CFG_FRESH_MS) return last.cfg;
+  const failAt = last ? saneAt(last.cfg.failAt, now) : 0;
+  if (last && failAt > 0 && now - failAt < CFG_RETRY_MS) return last.cfg;
+  try {
+    const fresh = await fetchBackendCfg(last ? 3e3 : 8e3);
+    if (fresh) {
+      setJson(CFG_KEY, fresh, { ttlMs: CFG_MAX_STALE_MS });
+      return fresh;
+    }
+  } catch (e) {
+    if (isNotMember(e)) throw e;
+  }
+  if (last) {
+    setJson(CFG_KEY, { ...last.cfg, failAt: now }, { ttlMs: Math.max(6e4, CFG_MAX_STALE_MS - last.age) });
+    return last.cfg;
+  }
+  throw new Error(lang() === "en" ? "xuper: no secret from the backend (activate Xuper)" : "xuper: sin secret del backend (activa Xuper)");
+}
+function openBlob(wireHex, keyHex) {
+  const c = typeof kino !== "undefined" && kino ? kino.crypto : null;
+  if (c && typeof c.decrypt === "function") {
+    try {
+      const b642 = typeof c.convert === "function" ? String(c.convert(wireHex, "hex", "utf8")) : hexToAscii(wireHex);
+      const plain2 = c.decrypt("des-ede3-ecb", { key: keyHex, keyEncoding: "hex", data: b642, inputEncoding: "base64", outputEncoding: "utf8" });
+      if (typeof plain2 === "string") return plain2;
+    } catch (_) {
+    }
+  }
+  return decryptBlob(wireHex, keyHex);
+}
+async function portalCall(path, bean = {}, opts = {}) {
+  const cfg = opts.cfg || await getConfig();
+  const { baseFields = true, userId = "", userToken = "", sn = "", timeoutMs = REQUEST_TIMEOUT_MS } = opts;
+  const body = {
+    ...baseFields ? { portalCode: PORTAL_CODE, userId, userToken } : {},
+    ...bean,
+    ...deviceDict(sn)
+  };
+  const wire = encryptBody(JSON.stringify(body), cfg.magisKey);
+  const headers = { apk: APP_ID, apkVer: APK_VER_HEADER, spkgVer: SPKG_VER, "User-Agent": USER_AGENT, "Content-Type": CONTENT_TYPE };
+  const slot2 = Math.max(Date.now(), state.nextSlotAt);
+  state.nextSlotAt = slot2 + RATE_LIMIT_MS;
+  if (slot2 > Date.now()) await sleep2(slot2 - Date.now());
+  let lastError = null;
+  const order = hostOrder();
+  for (let i = 0; i < order.length; i++) {
+    const host = order[i];
+    try {
+      const res = await liveFetch(`https://${host}/api/portalCore/${path}`, {
+        method: "POST",
+        headers,
+        body: wire,
+        cookies: false,
+        timeoutMs
+      });
+      if (!res || !res.ok) {
+        lastError = new Error("http " + (res && res.status));
+        continue;
+      }
+      const answer = JSON.parse(res.text());
+      if (!isObj3(answer)) {
+        lastError = new Error("respuesta no es objeto");
+        continue;
+      }
+      state.preferredHost = host;
+      const rc = answer.returnCode;
+      const code = rc === void 0 || rc === null ? "" : String(rc);
+      if (code !== "" && code !== "0") {
+        const em = typeof answer.errorMessage === "string" ? answer.errorMessage : "";
+        throw new PortalError(code, em || code, path);
+      }
+      if (typeof answer.data === "string" && answer.data !== "") {
+        const inner = JSON.parse(openBlob(answer.data, cfg.magisKey));
+        if (!isObj3(inner)) throw new Error("datos no son objeto");
+        return inner;
+      }
+      if (isObj3(answer.data)) return answer.data;
+      return answer;
+    } catch (e) {
+      if (e instanceof PortalError) throw e;
+      lastError = e;
+    }
+  }
+  throw lastError || new Error("portal no contactable");
+}
+var SN_RE = /^[0-9a-z]{8,64}$/;
+var GEO = "portal100024";
+var INVALID_SN = /* @__PURE__ */ new Set(["aaa100080", "aaa100082"]);
+var SESSION_DEAD = /* @__PURE__ */ new Set(["aaa100027", "aaa100028", "aaa100083"]);
+var NEEDS_ACCOUNT = "aaa100028";
+var VERSION_REFUSED = "portal200001";
+function knownSn() {
+  if (blank2(state.sn)) {
+    const s = getJson(SN_KEY);
+    const sn = isObj3(s) ? str3(s.sn).toLowerCase() : "";
+    if (SN_RE.test(sn)) state.sn = sn;
+  }
+  return state.sn;
+}
+function storedOwn(sn) {
+  const s = getJson(SESS_KEY);
+  return isObj3(s) && str3(s.sn) === sn && notBlank(s.userToken) ? { sn, userId: str3(s.userId), userToken: str3(s.userToken), seq: -1 } : null;
+}
+function hasOwnSession() {
+  const sn = knownSn();
+  return !!sn && (state.own && state.own.sn === sn || !!storedOwn(sn));
+}
+function keepOwn(sn, a) {
+  state.own = { sn, userId: str3(a.userId), userToken: str3(a.userToken), seq: callSeq() };
+  setJson(SESS_KEY, { sn, userId: state.own.userId, userToken: state.own.userToken, at: Date.now() });
+  return state.own;
+}
+function forgetOwn(token) {
+  if (!state.own || state.own.userToken !== token) return;
+  state.own = null;
+  remove(SESS_KEY);
+  state.epoch++;
+}
+var tagged = (e, step) => {
+  if (e && typeof e === "object" && !e.step) {
+    try {
+      e.step = step;
+    } catch (_) {
+    }
+  }
+  return e;
+};
+async function activateOwn(sn) {
+  const a = await portalCall("v8/active", activateBean(""), { baseFields: false, sn });
+  if (blank2(a && a.userToken)) throw new PortalError("active_sin_token", "activaci\xF3n sin userToken", "v8/active");
+  log4("xsess: activate ok");
+  return keepOwn(sn, a);
+}
+async function mintOwn() {
+  const j = await portalCall("v3/snToken", fingerprint(), { baseFields: false, sn: "" });
+  if (blank2(j && j.snToken)) throw new PortalError("snToken_failed", "el portal no devolvi\xF3 snToken", "v3/snToken");
+  const snToken = str3(j.snToken);
+  const sn = snFrom(j, snToken);
+  state.sn = sn;
+  if (SN_RE.test(sn)) setJson(SN_KEY, { sn, at: Date.now() });
+  const a = await portalCall("v8/active", activateBean(snToken), { baseFields: false, sn });
+  if (blank2(a && a.userToken)) throw new PortalError("active_sin_token", "activaci\xF3n sin userToken", "v8/active");
+  log4("xsess: mint ok");
+  return keepOwn(sn, a);
+}
+async function openOwn() {
+  const sn = knownSn();
+  if (sn && state.own && state.own.sn === sn) return state.own;
+  const stored = sn ? storedOwn(sn) : null;
+  if (stored) {
+    state.own = stored;
+    return stored;
+  }
+  if (sn) {
+    try {
+      return await activateOwn(sn);
+    } catch (e) {
+      log4("xsess: activate fail code=" + codeOf(e));
+      if (!(e instanceof PortalError && INVALID_SN.has(e.code))) throw tagged(e, "activate");
+    }
+  }
+  try {
+    return await mintOwn();
+  } catch (e) {
+    log4("xsess: mint fail code=" + codeOf(e));
+    throw tagged(e, "mint");
+  }
+}
+function fixable(e) {
+  if (!(e instanceof PortalError)) return null;
+  if (e.code === GEO) return "geo";
+  if (e.code === "snToken_failed" || e.code === "active_sin_token") return "mint";
+  if (INVALID_SN.has(e.code) && e.step === "mint") return "mint";
+  return null;
+}
+function explain(e) {
+  if (e instanceof PortalError && e.code === VERSION_REFUSED && !e.userMessage) {
+    e.userMessage = lang() === "en" ? "Xuper is not accepting connections right now. It usually comes back by itself; try again in a few minutes." : "Xuper no est\xE1 aceptando conexiones por ahora. Suele volver solo; vuelve a intentar en unos minutos.";
+  }
+  return e;
+}
+function needsAccount(e, channel = true) {
+  const en6 = lang() === "en";
+  e.userMessage = channel ? en6 ? "This channel needs a Xuper account; it cannot play with the anonymous session. Try another channel." : "Este canal necesita una cuenta de Xuper; con la sesi\xF3n an\xF3nima no se puede ver. Prueba otro canal." : en6 ? "This content needs a Xuper account; it is not available with the anonymous session." : "Este contenido necesita una cuenta de Xuper; con la sesi\xF3n an\xF3nima no est\xE1 disponible.";
+  return e;
+}
+var seedSession = (s) => ({ kind: "seed", sn: s.sn, userId: s.userId, userToken: s.userToken, gotAt: s.gotAt });
+var sessionOpts = (s) => ({ baseFields: true, userId: s.userId, userToken: s.userToken, sn: s.sn });
+async function viaSeed(reason, cause) {
+  const r = await need(reason);
+  if (r.seed) {
+    log4("seed:use why=" + reason);
+    return seedSession(r.seed);
+  }
+  const err = cause || new PortalError(reason === "geo" ? GEO : "no_session", "xuper: no session and no backup session");
+  const text2 = noSeedText(reason, r);
+  if (text2) err.userMessage = text2;
+  throw explain(err);
+}
+async function acquire2() {
+  const h = held();
+  if (h && (!atEnd(h) || state.ownFailSeq === callSeq())) return seedSession(h);
+  if (state.ownGeoSeq === callSeq()) return viaSeed("geo", null);
+  let own;
+  try {
+    own = await once("xuper:own:" + state.epoch, openOwn);
+  } catch (e) {
+    const why4 = fixable(e);
+    if (!why4) {
+      if (h) return seedSession(h);
+      throw explain(e);
+    }
+    state.ownFailSeq = callSeq();
+    return viaSeed(why4, e);
+  }
+  return { kind: "own", sn: own.sn, userId: own.userId, userToken: own.userToken, seq: own.seq, ending: h };
+}
+async function replaceSeed(s, e) {
+  const why4 = e.code === GEO ? "geo" : "dead";
+  drop(s, why4);
+  if (state.ownFailSeq === callSeq()) return viaSeed(needOf() || why4, e);
+  return acquire2();
+}
+async function probe(s) {
+  try {
+    await portalCall("getNextColumns", { columnCode: LIVE_ROOT, pageNum: 1, pageSize: 1, version: "" }, sessionOpts(s));
+    return "alive";
+  } catch (e) {
+    if (!(e instanceof PortalError)) return "error";
+    return e.code === GEO || SESSION_DEAD.has(e.code) ? "dead" : "alive";
+  }
+}
+function loginBean(cfg) {
+  return {
+    accountType: "2",
+    userName: cfg.email,
+    password: md5Hex(cfg.password + PASSWORD_SALT),
+    type: "1",
+    macAddr: FIXED_MAC,
+    areaCode: "",
+    verificationCode: "",
+    verificationToken: "",
+    matadata: "",
+    signdata: "",
+    channel: "default"
+  };
+}
+async function sharedRetry(step, cause) {
+  if (state.sharedSeq === callSeq()) throw needsAccount(cause);
+  state.sharedSeq = callSeq();
+  const sn = knownSn();
+  let cfg = null;
+  try {
+    cfg = await getConfig();
+  } catch (_) {
+    cfg = null;
+  }
+  if (!sn || !cfg || blank2(cfg.email) || blank2(cfg.password)) {
+    log4("xsess: shared skip");
+    throw needsAccount(cause);
+  }
+  let j;
+  try {
+    j = await portalCall("v8/login", loginBean(cfg), { baseFields: false, sn });
+  } catch (e) {
+    log4("xsess: shared login fail code=" + codeOf(e));
+    throw needsAccount(cause);
+  }
+  if (blank2(j && j.userToken)) throw needsAccount(cause);
+  try {
+    const out = await step({ kind: "shared", sn, userId: str3(j.userId), userToken: str3(j.userToken) });
+    log4("xsess: shared ok");
+    return out;
+  } catch (e) {
+    log4("xsess: shared fail code=" + codeOf(e));
+    throw e instanceof PortalError ? needsAccount(e) : e;
+  }
+}
+async function withSession(step, opts = {}) {
+  let s = await acquire2();
+  let renewed = false;
+  for (let round = 0; ; round++) {
+    try {
+      const out = await step(s);
+      if (s.kind === "own") ownOk();
+      else if (s.kind === "seed") seedOk(s);
+      return out;
+    } catch (e) {
+      if (!(e instanceof PortalError) || round >= 4) throw explain(e);
+      const account2 = e.code === NEEDS_ACCOUNT;
+      const liveAccount = account2 && !!opts.liveOpen && e.path === "v4/startPlayLive";
+      if (s.kind === "own") {
+        if (e.code === GEO) {
+          state.ownGeoSeq = state.ownFailSeq = callSeq();
+          s = await viaSeed("geo", e);
+          continue;
+        }
+        if (!SESSION_DEAD.has(e.code)) {
+          const h = s.ending ? held() : null;
+          if (h) {
+            s = seedSession(h);
+            continue;
+          }
+          throw explain(e);
+        }
+        if (!renewed && s.seq !== callSeq()) {
+          renewed = true;
+          log4("xsess: renew code=" + codeOf(e));
+          forgetOwn(s.userToken);
+          s = await acquire2();
+          continue;
+        }
+        if (liveAccount) return sharedRetry(step, e);
+        if (account2) {
+          const v = await probe(s);
+          if (v === "alive") throw needsAccount(e, false);
+          if (v === "error") throw explain(e);
+        }
+        state.ownFailSeq = callSeq();
+        s = await viaSeed("dead", e);
+        continue;
+      }
+      if (s.kind === "seed") {
+        if (account2) {
+          const v = await probe(s);
+          if (v === "alive") {
+            seedOk(s);
+            if (liveAccount) return sharedRetry(step, e);
+            throw needsAccount(e, false);
+          }
+          if (v === "error") throw explain(e);
+        } else if (!(e.code === GEO || SESSION_DEAD.has(e.code))) throw explain(e);
+        s = await replaceSeed(s, e);
+        continue;
+      }
+      throw explain(e);
+    }
+  }
+}
+var call = (path, bean, opts) => withSession((s) => portalCall(path, bean, sessionOpts(s)), opts);
+var portalRequest = call;
+function sessionStatus(now) {
+  return status(hasOwnSession(), now);
+}
+async function portalReady() {
+  try {
+    return !!await currentBearer() && !!storedCfg(Date.now());
+  } catch (_) {
+    return false;
+  }
+}
+async function mintAnonymous({ requestMs, validateColumn }) {
+  try {
+    const last = storedCfg(Date.now());
+    if (!last) return { ok: false, why: "nokey" };
+    const cfg = last.cfg;
+    const mint = await portalCall("v3/snToken", fingerprint(), { baseFields: false, sn: "", timeoutMs: requestMs, cfg });
+    if (blank2(mint && mint.snToken)) return { ok: false, why: "no_sntoken" };
+    const snToken = str3(mint.snToken);
+    const sn = snFrom(mint, snToken);
+    const act = await portalCall("v8/active", activateBean(snToken), { baseFields: false, sn, timeoutMs: requestMs, cfg });
+    if (blank2(act && act.userToken) || blank2(act && act.userId)) return { ok: false, why: "no_token" };
+    const col = await portalCall(
+      "getNextColumns",
+      { columnCode: validateColumn, pageNum: 1, pageSize: 1, version: "" },
+      { baseFields: true, userId: str3(act.userId), userToken: str3(act.userToken), sn, timeoutMs: requestMs, cfg }
+    );
+    return { ok: true, sn, act, col };
+  } catch (e) {
+    return { ok: false, why: e instanceof PortalError ? "portal" : "error", code: codeOf(e) };
+  }
+}
+var ALL_CHANNELS = "ChannelList";
+var INT3 = /^[+-]?\d+$/;
+var intOrNull2 = (v) => {
+  const t2 = str3(v);
+  return INT3.test(t2) ? Number(t2) : null;
+};
+function logoOf(c) {
+  for (const k of ["logo", "icon", "pic", "poster", "image", "cover", "verImg", "horImg"]) {
+    const v = c && c[k];
+    if (typeof v === "string" && /^https?:\/\//.test(v)) return v;
+  }
+  return "";
+}
+function bareHost(mainAddr) {
+  let s = str3(mainAddr);
+  if (s.startsWith("https://")) s = s.slice(8);
+  if (s.startsWith("http://")) s = s.slice(7);
+  const slash = s.indexOf("/");
+  return slash >= 0 ? s.slice(0, slash) : s;
+}
+function isCfl(url) {
+  return str3(url).slice(str3(url).lastIndexOf("?") + 1).split("&").some((p) => p.trim() === "sign_type=cfl");
+}
+function signalFrom(play) {
+  let firstLicense = null;
+  const list = isObj3(play) && Array.isArray(play.liveAddressList) ? play.liveAddressList : [];
+  for (const a of list) {
+    if (!isObj3(a)) continue;
+    const license = str3(a.license);
+    const playCode = str3(a.playCode);
+    if (firstLicense === null) firstLicense = license;
+    if (notBlank(playCode) && notBlank(license)) return { playCode, license };
+  }
+  return firstLicense === null ? null : { playCode: "", license: firstLicense };
+}
+function liveCdns(slb) {
+  const out = [];
+  const cdnList = isObj3(slb) && Array.isArray(slb.cdn_list) ? slb.cdn_list : [];
+  for (const cdn of cdnList) {
+    if (!isObj3(cdn) || str3(cdn.tag) !== "live") continue;
+    const urls = Array.isArray(cdn.url_list) ? cdn.url_list : [];
+    for (const u of urls) {
+      if (!isObj3(u)) continue;
+      const url = str3(u.url);
+      if (!isCfl(url) && str3(u.sign_type) !== "cfl") continue;
+      const host = bareHost(str3(cdn.main_addr));
+      if (notBlank(host)) out.push({ cflHost: host, authBase: url });
+    }
+  }
+  return out;
+}
+var slbBean = (liveCodes) => ({
+  hasPay: "0",
+  userIdentity: "1",
+  type: "merge",
+  appVer: APK_VERSION,
+  lang: "es",
+  encMediaSupported: 1,
+  liveCodeList: [...liveCodes],
+  appParams: "",
+  reserve1: FIXED_MAC,
+  pipFlag: "0"
+});
+function knownEmpty(ctx, columnId) {
+  const m = ctx && typeof ctx.listMeta === "function" ? ctx.listMeta(columnId) : null;
+  return !!m && m.n === 0;
+}
+async function categories(ctx) {
+  const resp = await call("getNextColumns", { columnCode: LIVE_ROOT, pageNum: 1, pageSize: CATEGORIES_PAGE_SIZE, version: "" });
+  const columns = isObj3(resp) && Array.isArray(resp.recommendList) ? resp.recommendList : [];
+  const full = [];
+  const empties = [];
+  for (const c of columns) {
+    if (!isObj3(c)) continue;
+    const id = intOrNull2(c.columnId);
+    if (id === null || id <= 0) continue;
+    const raw = str3(c.name);
+    if (blank2(raw)) continue;
+    const title = raw === ALL_CHANNELS ? { es: "Todos", en: "All channels" } : raw;
+    const cat = { id: String(id), title };
+    if (isAdultTitle(raw)) cat.adult = true;
+    (knownEmpty(ctx, cat.id) ? empties : full).push(cat);
+  }
+  return full.concat(empties);
+}
+var PART_KEY = "o2:xpart";
+var PART_MAX_AGE_MS = 6 * H_MS;
+var PART_MAX_COLUMNS = 4;
+var OWN_LIMITS = /* @__PURE__ */ new Set(["deadline", "budget", "invalid_request"]);
+function parts() {
+  const p = getJson(PART_KEY);
+  return isObj3(p) ? p : {};
+}
+function resumePoint(id, ctx) {
+  const p = parts()[id];
+  if (!isObj3(p)) return null;
+  const at = saneAt(p.at);
+  const page2 = Number(p.page), n = Number(p.n);
+  if (!at || Date.now() - at > PART_MAX_AGE_MS || !(page2 >= 2 && page2 <= LIST_MAX_PAGES) || !(n > 0)) return null;
+  const stored = ctx && typeof ctx.storedList === "function" && typeof ctx.rawIdOf === "function" ? ctx.storedList(id) : null;
+  if (!Array.isArray(stored) || stored.length !== n) return null;
+  const out = [];
+  for (const it of stored) {
+    const code = str3(ctx.rawIdOf(it));
+    if (blank2(code)) return null;
+    const ch = { id: code, title: str3(it && it.title) };
+    if (it.logo) ch.logo = str3(it.logo);
+    out.push(ch);
+  }
+  return { page: page2, out };
+}
+function setPart(id, entry) {
+  const p = parts();
+  if (entry) p[id] = entry;
+  else if (id in p) delete p[id];
+  else return;
+  const ids = Object.keys(p).sort((a, b) => (Number(p[b] && p[b].at) || 0) - (Number(p[a] && p[a].at) || 0));
+  for (const k of ids.slice(PART_MAX_COLUMNS)) delete p[k];
+  if (Object.keys(p).length) setJson(PART_KEY, p, { ttlMs: PART_MAX_AGE_MS });
+  else remove(PART_KEY);
+}
+function keepPart(id, page2, out, ctx, e) {
+  if (!out.length || !ctx || typeof ctx.putList !== "function") return e;
+  const stored = typeof ctx.storedList === "function" ? ctx.storedList(id) : null;
+  if (Array.isArray(stored) && stored.length > out.length) return e;
+  try {
+    const r = ctx.putList(id, out, { partial: true });
+    const n = r && Array.isArray(r.items) ? r.items.length : 0;
+    if (n > 0) {
+      setPart(id, { page: page2, n, at: Date.now() });
+      if (e && typeof e === "object") {
+        try {
+          e.partial = true;
+        } catch (_) {
+        }
+      }
+      log4("xuper: column " + id + " cut at page " + page2 + ", " + n + " channels kept");
+    }
+  } catch (_) {
+  }
+  return e;
+}
+async function channels(categoryId, ctx) {
+  const id = String(Number(categoryId));
+  if (!/^\d+$/.test(id) || Number(id) <= 0) return [];
+  const resume = resumePoint(id, ctx);
+  const out = resume ? resume.out : [];
+  const seen = new Set(out.map((c) => c.id));
+  const first = resume ? resume.page : 1;
+  for (let page2 = first; page2 <= LIST_MAX_PAGES; page2++) {
+    let list;
+    try {
+      const resp = await call("v6/getLiveData", { columnId: Number(id), pageNum: page2, pageSize: LIST_PAGE_SIZE, dataVersion: "", expireTimeStr: "" });
+      list = isObj3(resp) && Array.isArray(resp.channelList) ? resp.channelList : [];
+    } catch (e) {
+      if (page2 === 1) throw e;
+      if (e && (OWN_LIMITS.has(e.code) || e.limited === true)) throw keepPart(id, page2, out, ctx, e);
+      if (!(e instanceof PortalError)) {
+        if (resume) throw keepPart(id, page2, out, ctx, e);
+        const stored = ctx && typeof ctx.storedList === "function" ? ctx.storedList(categoryId) : null;
+        if (stored && stored.length > out.length) throw e;
+      }
+      break;
+    }
+    for (const c of list) {
+      if (!isObj3(c)) continue;
+      const code = str3(c.channelCode);
+      const title = str3(c.name);
+      if (blank2(code) || blank2(title) || seen.has(code)) continue;
+      seen.add(code);
+      const ch = { id: code, title };
+      const logo = logoOf(c);
+      if (logo) ch.logo = logo;
+      out.push(ch);
+    }
+    if (list.length < LIST_PAGE_SIZE) break;
+  }
+  if (resume || isObj3(parts()[id])) setPart(id, null);
+  return out;
+}
+async function resolve(channelId) {
+  const code = str3(channelId);
+  if (blank2(code)) throw new Error("xuper: canal vac\xEDo");
+  const { signal, slb } = await withSession(async (s) => {
+    const play = await portalCall("v4/startPlayLive", { channelCode: code, columnId: 0, type: "1" }, sessionOpts(s));
+    const signal2 = signalFrom(play);
+    if (!signal2) throw new Error("xuper: el canal no dio direcci\xF3n de se\xF1al");
+    if (blank2(signal2.license)) throw new Error("xuper: el canal no dio licencia");
+    return { signal: signal2, slb: await portalCall("v14/getSlbInfo", slbBean([code]), sessionOpts(s)) };
+  }, { liveOpen: true });
+  const all = liveCdns(slb);
+  if (all.length === 0) throw new Error("xuper: sin servidor de vivo (CDN)");
+  const withToken = all.filter((d) => tokenOf(d.authBase) !== "");
+  if (withToken.length === 0) throw new Error("xuper: el servidor de vivo no trae token");
+  const ALT = /^[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$/;
+  const cdns = withToken.filter((d) => ALT.test(d.cflHost));
+  if (cdns.length === 0) throw new Error("xuper: direcci\xF3n de CDN inv\xE1lida");
+  const built = buildSignContext(signal.license, cdns, Date.now());
+  if (!built) throw new Error("xuper: datos de se\xF1al demasiado largos");
+  const primary = built.kept[0].cflHost;
+  const playCode = notBlank(signal.playCode) ? signal.playCode : code;
+  const url = `http://${primary}/live/${playCode}.m3u8`;
+  const { headers } = signRequest({ url, context: built.context }, Date.now());
+  return { url, mime: "application/vnd.apple.mpegurl", headers };
+}
+var UA_CDN = "Ranger/4.9.4-17294ac0";
+var MAX_ALTERNATIVES = 8;
+var MAX_SUBTITLES = 30;
+var AUTH_MARGIN_S = 300;
+var EXPIRES_MIN_S = 30;
+var EXPIRES_MAX_S = 86400;
+var EXPIRED_RE = /expired=(\d+)/;
+function withScheme(mainAddr) {
+  const clean = str3(mainAddr).replace(/\/+$/, "");
+  return clean.startsWith("http://") || clean.startsWith("https://") ? clean : `https://${clean}`;
+}
+var mediaScore = (m) => (str3(m.encodeFormat).toLowerCase() === "h264" ? 0 : 2) + (str3(m.videoFormat).toLowerCase() === "mp4" ? 0 : 1);
+function rankedMedia(play) {
+  const episode = isObj3(play) && Array.isArray(play.episodeList) ? play.episodeList.find(isObj3) : null;
+  if (!episode) return [];
+  const out = [];
+  for (const tm of Array.isArray(episode.totalMovieList) ? episode.totalMovieList : []) {
+    if (!isObj3(tm)) continue;
+    for (const m of Array.isArray(tm.movieList) ? tm.movieList : []) {
+      if (isObj3(m) && notBlank(m.contentId)) out.push(m);
+    }
+  }
+  return out.map((m, i) => ({ m, i, s: mediaScore(m) })).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.m);
+}
+function licenseOf(m) {
+  const first = isObj3(m) && Array.isArray(m.licenseList) ? m.licenseList.find(isObj3) : null;
+  return first ? str3(first.license) : "";
+}
+function vodCdns(slb) {
+  const out = [];
+  const list = isObj3(slb) && Array.isArray(slb.cdn_list) ? slb.cdn_list : [];
+  for (const cdn of list) {
+    if (!isObj3(cdn) || str3(cdn.tag) !== "vod") continue;
+    for (const u of Array.isArray(cdn.url_list) ? cdn.url_list : []) {
+      if (!isObj3(u)) continue;
+      const url = str3(u.url);
+      if ((isCfl(url) || str3(u.sign_type) === "cfl") && str3(u.tag) === "free") {
+        const bases = [withScheme(str3(cdn.main_addr))];
+        const spare = str3(cdn.spared_addr).trim();
+        if (notBlank(spare) && !bases.includes(withScheme(spare))) bases.push(withScheme(spare));
+        out.push({ bases, auth: url });
+        break;
+      }
+    }
+  }
+  return out;
+}
+function readSubtitles(play) {
+  const episode = isObj3(play) && Array.isArray(play.episodeList) ? play.episodeList.find(isObj3) : null;
+  const out = [];
+  for (const sub of isObj3(episode) && Array.isArray(episode.subtitleList) ? episode.subtitleList : []) {
+    if (!isObj3(sub)) continue;
+    const file = Array.isArray(sub.file) ? sub.file.find(isObj3) : null;
+    if (!file) continue;
+    const url = str3(file.url);
+    if (blank2(url)) continue;
+    const s = { url, lang: str3(sub.language) };
+    const ft = str3(file.fileType).toLowerCase();
+    if (ft === "vtt" || ft === "srt") s.format = ft;
+    out.push(s);
+    if (out.length >= MAX_SUBTITLES) break;
+  }
+  return out;
+}
+function expiresInSeconds(auth, nowMs) {
+  const m = EXPIRED_RE.exec(str3(auth));
+  if (!m) return null;
+  const left = Number(m[1]) - Math.floor(nowMs / 1e3) - AUTH_MARGIN_S;
+  if (!Number.isFinite(left)) return null;
+  return Math.min(EXPIRES_MAX_S, Math.max(EXPIRES_MIN_S, left));
+}
+var SERIES_TYPES = /* @__PURE__ */ new Set(["series", "tv", "variety", "anime", "0"]);
+var isSeriesType = (t2) => SERIES_TYPES.has(str3(t2).toLowerCase());
+async function chapterList(seriesId) {
+  const id = str3(seriesId).trim();
+  if (id === "") throw new Error("xuper VOD: empty series id");
+  const resp = await call("v4/getItemData", { contentId: id, type: "0", sortType: "0", language: "en", macAddr: FIXED_MAC });
+  const data = isObj3(resp) ? resp.assetData : null;
+  if (!isObj3(data)) throw new Error("xuper VOD: chapter list without data");
+  return data;
+}
+function portalCodeOf(e) {
+  return e instanceof PortalError ? str3(e.code) : "";
+}
+async function resolveVod(contentId, type, seriesContentId = "") {
+  const id = str3(contentId).trim();
+  if (id === "") throw new Error("xuper VOD: empty contentId");
+  const series = str3(seriesContentId).trim();
+  const { play, tracks, best, license, slb } = await withSession(async (s) => {
+    const play2 = await portalCall("v10/startPlayVOD", {
+      contentId: id,
+      seriesContentId: series,
+      startTime: 0,
+      type: "1",
+      columnId: 0,
+      authType: ""
+    }, sessionOpts(s));
+    const tracks2 = rankedMedia(play2);
+    const best2 = tracks2[0];
+    if (!best2) {
+      throw new Error("xuper VOD: no playable media" + (isSeriesType(type) && !series ? " (a series needs its chapter)" : ""));
+    }
+    const license2 = licenseOf(best2);
+    if (blank2(license2)) throw new Error("xuper VOD: sin licenseList");
+    return { play: play2, tracks: tracks2, best: best2, license: license2, slb: await portalCall("v14/getSlbInfo", slbBean([LIVE_ROOT]), sessionOpts(s)) };
+  });
+  const cdns = vodCdns(slb);
+  if (cdns.length === 0) throw new Error("xuper VOD: sin CDN de vod con token libre");
+  const copies = [];
+  const seenUrl = /* @__PURE__ */ new Set();
+  const seenTrack = /* @__PURE__ */ new Set();
+  for (const track of tracks) {
+    const tid = str3(track.contentId).trim();
+    const tlicense = track === best ? license : licenseOf(track);
+    if (track !== best && (blank2(tid) || blank2(tlicense) || seenTrack.has(tid))) continue;
+    seenTrack.add(tid);
+    const ext = str3(track.videoFormat).toLowerCase() === "ts" ? "ts" : "mp4";
+    const mime = ext === "ts" ? "video/mp2t" : "video/mp4";
+    for (const cdn of cdns) {
+      for (const base of cdn.bases) {
+        const url = `${base}/vod/${tid}_media.${ext}`;
+        if (seenUrl.has(url)) continue;
+        seenUrl.add(url);
+        copies.push({
+          url,
+          mime,
+          headers: {
+            "Content-Auth": cdn.auth,
+            // querystring tal cual: VOD no se re-firma
+            "Content-License": tlicense,
+            "User-Agent": UA_CDN,
+            App: APP_ID,
+            "App-Version": APK_VERSION
+          }
+        });
+      }
+    }
+  }
+  if (copies.length === 0) throw new Error("xuper VOD: no se pudo armar ninguna URL de stream");
+  const [first, ...rest] = copies;
+  const alternatives = rest.slice(0, MAX_ALTERNATIVES);
+  const subtitles = readSubtitles(play);
+  const expires = expiresInSeconds(first.headers["Content-Auth"], Date.now());
+  return {
+    url: first.url,
+    mime: first.mime,
+    headers: first.headers,
+    ...subtitles.length > 0 ? { subtitles } : {},
+    ...alternatives.length > 0 ? { alternatives } : {},
+    ...expires !== null ? { expiresInSeconds: expires } : {}
+  };
+}
+var xuper = {
+  id: "xuper",
+  name: "Xuper",
+  genre: "otros",
+  categories,
+  channels,
+  resolve
+};
+var xuper_default = xuper;
+
+// src/vod/search.js
+var ITEM_ID2 = /^[A-Za-z0-9._~-]{1,128}$/;
+var MAX_OUTPUT_ITEMS = 100;
+var MAX_ALT_TITLES = 5;
+var MAX_FULL_TITLE_RETRIES = 4;
+var PAGE_SIZE = 20;
+var isObj4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+var str4 = (v) => typeof v === "string" ? v : "";
+var INT4 = /^[+-]?\d+$/;
+var intOr0 = (v) => typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : 0;
+var distinctBy2 = (list, keyOf) => {
+  const seen = /* @__PURE__ */ new Set();
+  return list.filter((x) => {
+    const k = keyOf(x);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+};
+var taggedAdult = (tags) => str4(tags).split(",").some((t2) => t2.trim().toLowerCase() === "adult");
+function wholeNumberOrNull(v) {
+  if (typeof v === "number") return Number.isInteger(v) ? v : null;
+  if (typeof v === "string" && INT4.test(v)) {
+    const n = Number(v);
+    return n >= -2147483648 && n <= 2147483647 ? n : null;
+  }
+  return null;
+}
+var withoutSeason = (name) => (typeof name === "string" ? name : "").replace(new RegExp(SEASON_SOURCE, "giu"), "").trim().toLowerCase();
+function sortSeasons(items) {
+  const slots = [];
+  items.forEach((it, i) => {
+    if (isSeries(it.p)) slots.push(i);
+  });
+  if (slots.length < 2) return items;
+  const order = /* @__PURE__ */ new Map();
+  for (const i of slots) {
+    const key = withoutSeason(items[i].t);
+    if (!order.has(key)) order.set(key, order.size);
+  }
+  const sorted = slots.map((i) => items[i]).sort((a, b) => order.get(withoutSeason(a.t)) - order.get(withoutSeason(b.t)) || seasonFromName(a.t) - seasonFromName(b.t));
+  const out = items.slice();
+  slots.forEach((i, pos) => {
+    out[i] = sorted[pos];
+  });
+  return out;
+}
+function slim(raw) {
+  if (!isObj4(raw)) return null;
+  const c = str4(raw.contentId);
+  if (c.trim() === "") return null;
+  const alias = str4(raw.alias);
+  const t2 = [raw.name, raw.viewPoint, raw.alias].map(str4).find((s) => s.trim() !== "") ?? "";
+  const out = { c, t: t2 };
+  if (alias !== t2 && alias.trim() !== "") out.a = alias;
+  const programType = str4(raw.programType).trim() === "" ? "movie" : str4(raw.programType);
+  if (programType !== "movie") out.p = programType;
+  const year = str4(raw.releaseTime).slice(0, 4);
+  if (/^[0-9]{4}$/.test(year)) out.y = year;
+  const n = wholeNumberOrNull(raw.volumnCount) ?? wholeNumberOrNull(raw.updateCount) ?? 0;
+  if (n !== 0) out.n = n;
+  if (taggedAdult(raw.tags)) out.x = 1;
+  if (Array.isArray(raw.posterList)) {
+    for (const p of raw.posterList) {
+      if (!isObj4(p)) continue;
+      const key = p.fileType === "icon" ? "m" : p.fileType === "poster" ? "b" : null;
+      const url = str4(p.fileUrl);
+      if (key !== null && url.trim() !== "" && out[key] === void 0) out[key] = url;
+    }
+  }
+  return out;
+}
+var eachObj = (list, f) => {
+  if (Array.isArray(list)) {
+    for (const x of list) if (isObj4(x)) f(x);
+  }
+};
+function flatten(response) {
+  const out = [];
+  if (isObj4(response)) {
+    eachObj(response.searchItemList, (group) => eachObj(group.itemList, (x) => out.push(x)));
+    if (out.length === 0) eachObj(Array.isArray(response.assetList) ? response.assetList : response.list, (x) => out.push(x));
+  }
+  return out;
+}
+function contextOf(query) {
+  const q = typeof query === "string" ? { q: query } : isObj4(query) ? query : {};
+  const rawType = typeof q.type === "string" ? q.type.trim() : "";
+  return {
+    q: typeof q.q === "string" ? q.q.trim() : "",
+    type: rawType === "" ? "movie" : rawType === "series" ? "tv" : rawType,
+    season: intOr0(q.season),
+    episode: intOr0(q.episode),
+    originalTitle: typeof q.originalTitle === "string" ? q.originalTitle : "",
+    altTitles: Array.isArray(q.altTitles) ? q.altTitles.filter((s) => typeof s === "string").slice(0, MAX_ALT_TITLES) : []
+  };
+}
+async function search(call4, query, isAdultId = () => false) {
+  const ctx = contextOf(query);
+  if (ctx.q === "") return [];
+  const rank = typeof kino !== "undefined" && kino ? kino.rank : null;
+  const forms2 = distinctBy2([ctx.q, ...[ctx.originalTitle, ...ctx.altTitles].filter((t2) => t2.trim() !== "")], (f) => f.trim().toLowerCase());
+  const queries = distinctBy2(forms2.map((f) => rank ? rank.shortQuery(f) : f), (f) => f.toLowerCase());
+  const seen = /* @__PURE__ */ new Set();
+  const pool = [];
+  let lastError = null;
+  async function fetchInto(qs2) {
+    for (const q of qs2) {
+      try {
+        const resp = await call4("v3/searchByName", { value: q, type: "0", columnId: "", filter: "", pageNum: 1, pageSize: PAGE_SIZE });
+        for (const it of flatten(resp).map(slim)) if (it && !seen.has(it.c)) {
+          seen.add(it.c);
+          pool.push(it);
+        }
+      } catch (e) {
+        lastError = e;
+      }
+    }
+  }
+  const titlesOf = (item) => [item.t, item.a ?? ""];
+  const ranked = () => rank ? rank.filterRelevant(rank.sortBySimilarity(pool, forms2, titlesOf), forms2, titlesOf) : pool.slice();
+  await fetchInto(queries);
+  if (pool.length === 0 && lastError !== null) throw lastError;
+  let items = ranked();
+  if (items.length === 0) {
+    const asked = new Set(queries.map((s) => s.trim().toLowerCase()));
+    const full = distinctBy2(forms2.map((f) => f.trim()).filter((f) => f !== "" && !asked.has(f.toLowerCase())), (f) => f.toLowerCase()).slice(0, MAX_FULL_TITLE_RETRIES);
+    if (full.length > 0) {
+      await fetchInto(full);
+      items = ranked();
+    }
+  }
+  if ((ctx.type === "tv" || ctx.type === "anime") && ctx.season > 0) {
+    const matching = items.filter((it) => !isSeries(it.p ?? "movie") || seasonFromName(it.t) === ctx.season);
+    if (matching.length > 0) items = matching;
+  }
+  const out = [];
+  const ordered = sortSeasons(items);
+  const listed = ctx.season > 0 ? ordered : collapseSeasons(ordered, (it) => ({ title: it.t, series: isSeries(it.p ?? "movie") }));
+  for (const it of listed) {
+    if (!ITEM_ID2.test(it.c)) continue;
+    const programType = it.p ?? "movie";
+    const series = isSeries(programType);
+    const item = {
+      id: it.c,
+      ref: encodeMagis({ contentId: it.c, programType, episode: ctx.episode }),
+      title: it.t.trim() === "" ? it.c : series ? displaySeriesTitle(it.t) : it.t,
+      kind: series ? "series" : "movie",
+      year: it.y ?? "",
+      season: series ? seasonFromName(it.t) : ctx.season,
+      episodeCount: it.n ?? 0
+    };
+    if (it.m) item.poster = it.m;
+    if (it.b) item.backdrop = it.b;
+    let adult = it.x === 1;
+    if (!adult) {
+      try {
+        adult = isAdultId(it.c) === true;
+      } catch (_) {
+        adult = false;
+      }
+    }
+    if (adult) item.adult = true;
+    out.push(item);
+    if (out.length >= MAX_OUTPUT_ITEMS) break;
+  }
+  return out;
+}
+
+// src/mnvDiag.js
+var log5 = (line) => {
+  try {
+    kino.log("[mnv] " + line);
+  } catch (_) {
+  }
+};
+var clip = (v, n) => String(v == null ? "" : v).replace(/[\r\n|]+/g, " ").trim().slice(0, n);
+var codeOf2 = (e) => clip(portalCodeOf(e) || e && (e.code || e.name) || "error", 40);
+var messageOf = (e) => clip(e && e.message, 80);
+function diagRoot(why4, root, columnCode, sections, e) {
+  try {
+    if (e) log5(`${why4} ${root} ${columnCode} FAIL code=${codeOf2(e)} msg=${messageOf(e)}`);
+    else log5(`${why4} ${root} ${columnCode} ok sections=${sections.length} items=${sections.reduce((n, s) => n + s.items.length, 0)}`);
+  } catch (_) {
+  }
+}
+function diagHome(why4, ok, total) {
+  log5(`${why4} roots ok=${ok}/${total}`);
+}
+function mnvError(kinoErr, original) {
+  try {
+    Object.defineProperty(kinoErr, "mnv", { value: `code=${codeOf2(original)} msg=${messageOf(original)}`, enumerable: false });
+  } catch (_) {
+  }
+  return kinoErr;
+}
+
+// src/vod/vod.js
+var ROOT_CODES = { peliculas: "masnew_movies", series: "masnew_series", anime: "masnew_anime", infantil: "masnew_kids" };
+var ADULT_ROOT_CODE = "masnew_adult";
+var ADULT_REF = "magis_adultos";
+var ADULT_TILE = Object.freeze({ id: ADULT_REF, title: "18+", ref: ADULT_REF, adult: true });
+var TREE_PAGE_SIZE = 60;
+var TREE_FRESH_MS = 10 * 6e4;
+var BROWSE_PAGE = 50;
+var MAX_HOME_ROWS = 20;
+var MAX_ROW_ITEMS = 60;
+var MAX_GENRES = 5;
+var MAX_CATEGORIES = 24;
+var MAX_TILE_TITLE = 40;
+var NEW_WINDOW_MS = 48 * 36e5;
+var ITEM_ID3 = /^[A-Za-z0-9._~-]{1,128}$/;
+var IMDB = /^tt\d{7,10}$/;
+var FIXED_MAC2 = "02:00:00:00:00:00";
+var _portal;
+var call2 = (path, bean) => (_portal ?? portalRequest)(path, bean);
+var lang2 = () => {
+  try {
+    return String(typeof kino !== "undefined" && kino && kino.lang || "").trim().toLowerCase();
+  } catch (_) {
+    return "";
+  }
+};
+var isEnglish = () => /^en([-_]|$)/.test(lang2());
+var isSpanish = () => lang2().startsWith("es");
+var GENRES_ES = Object.freeze({
+  "Action": "Acci\xF3n",
+  "Adventure": "Aventura",
+  "Animation": "Animaci\xF3n",
+  "Biography": "Biograf\xEDa",
+  "Comedy": "Comedia",
+  "Crime": "Crimen",
+  "Documentary": "Documental",
+  "Drama": "Drama",
+  "Family": "Familia",
+  "Fantasy": "Fantas\xEDa",
+  "History": "Historia",
+  "Horror": "Terror",
+  "Music": "M\xFAsica",
+  "Musical": "Musical",
+  "Mystery": "Misterio",
+  "Romance": "Romance",
+  "Sci-Fi": "Ciencia ficci\xF3n",
+  "Sport": "Deportes",
+  "Thriller": "Suspenso",
+  "War": "Guerra",
+  "Western": "Western",
+  "Reality-TV": "Reality",
+  "Talk-Show": "Programa de entrevistas",
+  "Game-Show": "Concurso",
+  "News": "Noticias",
+  "Film-Noir": "Cine negro",
+  "Short": "Cortometraje",
+  "Adult": "Adultos"
+});
+var genreName = (name) => isSpanish() && Object.hasOwn(GENRES_ES, name.trim()) ? GENRES_ES[name.trim()] : name;
+var oneEach = (items) => collapseSeasons(items, (i) => ({ title: i.title, series: isSeries(i.type) }));
+function projectItem(item, nowMs) {
+  if (!ITEM_ID3.test(item.id)) return null;
+  const out = {
+    id: item.id,
+    ref: refOf(item),
+    // A season's own tag ("... Español T2") is the portal's bookkeeping: the name is the series.
+    title: item.title.trim() === "" ? item.id : isSeries(item.type) ? displaySeriesTitle(item.title) : item.title,
+    kind: isSeries(item.type) ? "series" : "movie"
+  };
+  if (item.poster) out.poster = item.poster;
+  if (item.backdrop) out.backdrop = item.backdrop;
+  if (item.description.trim() !== "") out.overview = item.description;
+  if (item.genres.length > 0) out.genres = item.genres.slice(0, MAX_GENRES).map(genreName);
+  if (item.score !== null && Number.isFinite(item.score) && item.score >= 0 && item.score <= 10) out.rating = item.score;
+  const minutes = Math.trunc(item.durationS / 60);
+  if (minutes >= 1 && minutes <= 1e3) out.runtimeMinutes = minutes;
+  if (item.shelvedAtMs > 0 && nowMs - item.shelvedAtMs <= NEW_WINDOW_MS) out.badges = [isEnglish() ? "NEW" : "NUEVO"];
+  return out;
+}
+function projectRows(rows, nowMs) {
+  const out = [];
+  for (const r of rows) {
+    const items = oneEach(r.shown).map((i) => projectItem(i, nowMs)).filter((i) => i !== null).slice(0, MAX_ROW_ITEMS);
+    if (items.length === 0) continue;
+    const genre = genreOfRow(r.id);
+    const title = localizedRowTitle(r, isEnglish());
+    out.push(genre !== null ? { id: r.id, title, ref: r.id, items, genre } : { id: r.id, title, ref: r.id, items });
+  }
+  return out.slice(0, MAX_HOME_ROWS);
+}
+var trees = /* @__PURE__ */ new Map();
+var inflight2 = /* @__PURE__ */ new Map();
+var hasItems = (sections) => sections.some((s) => s.items.length > 0);
+async function fetchRoot(root, why4) {
+  const code = ROOT_CODES[root];
+  try {
+    const sections = parseTree(await call2("getNextColumns", { columnCode: code, pageNum: 1, pageSize: TREE_PAGE_SIZE, version: "" }));
+    diagRoot(why4, root, code, sections);
+    if (!hasItems(sections)) return { sections: [], error: null };
+    trees.set(root, { sections, at: Date.now() });
+    return { sections, error: null };
+  } catch (e) {
+    diagRoot(why4, root, code, null, e);
+    return { sections: [], error: e };
+  }
+}
+function rootTree(root, why4) {
+  const kept = trees.get(root);
+  if (kept && Date.now() - kept.at >= 0 && Date.now() - kept.at < TREE_FRESH_MS) return Promise.resolve({ sections: kept.sections, error: null });
+  let p = inflight2.get(root);
+  if (!p) {
+    p = fetchRoot(root, why4).finally(() => inflight2.delete(root));
+    inflight2.set(root, p);
+  }
+  return p;
+}
+var worstOf = (errors) => errors.find((e) => e && typeof e.code === "string" && /^(portal|aaa)\d+$/.test(e.code)) || errors[0];
+async function allRows(why4) {
+  const got = await Promise.all(KINDS.map((k) => rootTree(k.root, why4)));
+  const errors = got.map((g) => g.error).filter(Boolean);
+  const ok = got.length - errors.length;
+  diagHome(why4, ok, got.length);
+  if (errors.length === got.length) throw worstOf(errors);
+  return classify(Object.fromEntries(KINDS.map((k, i) => [k.root, got[i].sections])));
+}
+async function home() {
+  return projectRows(await allRows("home"), Date.now());
+}
+async function rowsOfRoot(root) {
+  const fresh = (r) => {
+    const t3 = trees.get(r);
+    return !!t3 && Date.now() - t3.at >= 0 && Date.now() - t3.at < TREE_FRESH_MS;
+  };
+  if (KINDS.every((k) => fresh(k.root))) return classify(Object.fromEntries(KINDS.map((k) => [k.root, trees.get(k.root).sections])));
+  const t2 = await rootTree(root, "browse");
+  if (t2.error) throw t2.error;
+  return classify({ [root]: t2.sections });
+}
+var INT5 = /^[+-]?\d+$/;
+function offsetOf(cursor) {
+  if (typeof cursor !== "string" || !INT5.test(cursor)) return 0;
+  const n = Number(cursor);
+  return n > 0 && n <= 2147483647 ? n : 0;
+}
+var page = (all, cursor, map = (i) => i) => {
+  const offset = offsetOf(cursor);
+  const items = all.slice(offset, offset + BROWSE_PAGE).map((i) => projectItem(i, Date.now())).filter((i) => i !== null).map(map);
+  const next = offset + BROWSE_PAGE;
+  return next < all.length ? { items, next: String(next) } : { items };
+};
+var isRowRef = (ref) => ref === ADULT_REF || rootOfRow(ref) !== null;
+var adultInflight = null;
+var adultIds = /* @__PURE__ */ new Set();
+async function fetchAdult() {
+  const sections = parseTree(await call2("getNextColumns", { columnCode: ADULT_ROOT_CODE, pageNum: 1, pageSize: TREE_PAGE_SIZE, version: "" }));
+  const seen = /* @__PURE__ */ new Set(), out = [], listed = /* @__PURE__ */ new Set();
+  for (const s of sections) for (const item of s.items) {
+    listed.add(item.id);
+    if (isSeries(item.type) || seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  if (listed.size > 0) adultIds = listed;
+  return out;
+}
+var adultMovies = () => adultInflight ?? (adultInflight = fetchAdult().finally(() => {
+  adultInflight = null;
+}));
+async function browse(ref, cursor) {
+  if (ref === ADULT_REF) return page(oneEach(await adultMovies()), cursor, (i) => ({ ...i, adult: true }));
+  const root = rootOfRow(ref);
+  const row2 = root === null ? void 0 : (await rowsOfRoot(root)).find((r) => r.id === ref);
+  if (!row2) throw kino.error("not_found", "Xuper: no se encontr\xF3 esa lista");
+  return page(oneEach(row2.all), cursor);
+}
+async function categories2() {
+  const tiles = [];
+  for (const r of await allRows("categories")) {
+    if (tiles.length >= MAX_CATEGORIES - 1) break;
+    if (r.shown.length === 0) continue;
+    const first = r.shown[0];
+    const art = first.backdrop && first.backdrop.trim() || first.poster && first.poster.trim() || null;
+    tiles.push({ id: r.id, title: localizedRowTitle(r, isEnglish()).slice(0, MAX_TILE_TITLE), ref: r.id, ...art ? { art } : {} });
+  }
+  return tiles.length ? [...tiles, { ...ADULT_TILE }] : [];
+}
+var plainWords = (text2) => String(text2).toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function rankWithin(pool, q) {
+  const words = plainWords(q).split(" ").filter((w) => w !== "");
+  const forms2 = [q];
+  const titlesOf = (item) => [item.title];
+  const rank = kino.rank;
+  const relevant = new Set(rank.filterRelevant(pool, forms2, titlesOf));
+  const hits = pool.filter((item) => relevant.has(item) || words.length > 0 && words.every((w) => plainWords(item.title).includes(w)));
+  return rank.sortBySimilarity(hits, forms2, titlesOf);
+}
+async function searchWithin(query) {
+  const q = typeof query.q === "string" ? query.q.trim() : "";
+  if (q === "") return { items: [] };
+  const within2 = query.within;
+  let pool;
+  if (within2 === ADULT_REF) pool = await adultMovies();
+  else {
+    const root = rootOfRow(within2);
+    const row2 = root === null ? void 0 : (await rowsOfRoot(root)).find((r) => r.id === within2);
+    if (!row2) return null;
+    pool = row2.all;
+  }
+  return page(oneEach(rankWithin(pool, q)), query.cursor, within2 === ADULT_REF ? (i) => ({ ...i, adult: true }) : void 0);
+}
+async function search2(query) {
+  if (query !== null && typeof query === "object" && query.within !== void 0 && query.within !== null) return searchWithin(query);
+  return search(call2, query, (id) => adultIds.has(id));
+}
+async function details(ref) {
+  const m = decodeMagis(ref);
+  if (!m || m.isSeries) return null;
+  const resp = await call2("v4/getItemData", { contentId: m.contentId, type: "0", sortType: "0", language: "en", macAddr: FIXED_MAC2 });
+  const data = resp && typeof resp === "object" && resp.assetData && typeof resp.assetData === "object" ? resp.assetData : null;
+  if (!data) return null;
+  const imdb = typeof data.keyWords === "string" ? data.keyWords.trim() : "";
+  if (IMDB.test(imdb)) return { ids: { imdb } };
+  const title = [data.name, data.viewPoint, data.alias].find((v) => typeof v === "string" && v.trim() !== "");
+  try {
+    if (title && typeof kino.meta === "function" && kino.meta.byTitle === true) {
+      const a = await kino.meta({ type: "movie", title: title.trim() });
+      const id = a && a.ids ? a.ids.tmdb : 0;
+      if (Number.isInteger(id) && id > 0) return { ids: { tmdb: id } };
+    }
+  } catch (_) {
+  }
+  return null;
+}
+
 // src/seasonRuns.js
 function parseSeasonCounts(body) {
   const o = typeof body === "string" ? safeParse(body) : body;
@@ -3354,6 +3863,132 @@ function safeParse(text2) {
     return null;
   }
 }
+function pickSeasonRun(counts, total, portalSeason) {
+  if (!Array.isArray(counts) || counts.length === 0 || !Number.isInteger(total) || total <= 0) return null;
+  const runs = [];
+  const starts = portalSeason === 1 ? [0] : counts.map((_, i) => i);
+  for (const from of starts) {
+    let sum = 0;
+    for (let i = from; i < counts.length; i++) {
+      sum += counts[i].count;
+      if (sum === total) {
+        runs.push(counts.slice(from, i + 1));
+        break;
+      }
+      if (sum > total) break;
+    }
+  }
+  return runs.length === 1 ? runs[0] : null;
+}
+
+// src/episodeEnrich.js
+var IMDB2 = /^tt\d{7,}$/;
+var INT6 = /^[+-]?\d+$/;
+var GENERIC_TITLE2 = /^(?:(?:capitulo|episodio|chapter|episode|cap|ep|e)\.?\s*#?\s*)?\d*$/;
+var TRAILING_NUMBER2 = /[\s._-]*\d+$/;
+var plainTitle2 = (s) => s.toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/\s+/g, " ").trim();
+function isGenericTitle2(s) {
+  if (typeof s !== "string") return true;
+  const t2 = plainTitle2(s);
+  if (GENERIC_TITLE2.test(t2)) return true;
+  const cut = t2.lastIndexOf("_");
+  if (cut < 0) return false;
+  const series = t2.slice(0, cut).trim();
+  const rest = t2.slice(cut + 1).trim();
+  return GENERIC_TITLE2.test(rest) || TRAILING_NUMBER2.test(rest) && rest.replace(TRAILING_NUMBER2, "").trim() === series;
+}
+var str5 = (v) => typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
+function toIntOrNull2(v) {
+  const t2 = typeof v === "string" ? v : typeof v === "number" ? String(v) : null;
+  if (t2 === null || !INT6.test(t2.trim())) return null;
+  const n = Number(t2.trim());
+  return n >= -2147483648 && n <= 2147483647 ? n || 0 : null;
+}
+function rawDetail(detail, seriesId) {
+  const d = detail && typeof detail === "object" ? detail : {};
+  const programs = Array.isArray(d.simpleProgramList) ? d.simpleProgramList : Array.isArray(d.programList) ? d.programList : [];
+  const items = programs.filter((x) => x && typeof x === "object").map((it) => ({
+    seriesNumber: typeof it.seriesNumber === "string" ? it.seriesNumber : typeof it.seriesNumber === "number" ? String(it.seriesNumber) : null,
+    contentId: str5(it.contentId || it.programContentId),
+    name: str5(it.name || it.title)
+  }));
+  const s = parseSeasonList(d.sameSeasonSeriesList, seriesId);
+  const title = [d.name, d.viewPoint, d.alias].find((v) => typeof v === "string" && v.trim() !== "") ?? "";
+  return { items, imdb: str5(d.keyWords), season: s.own, declared: toIntOrNull2(d.volumnCount), seasons: s.all, title };
+}
+async function acrossTmdbSeasons(tmdb, tvId, portalSeason, expected, deadline2) {
+  if (typeof tmdb.seriesSeasons !== "function") return null;
+  try {
+    const all = await tmdb.seriesSeasons(tvId, deadline2);
+    const run = pickSeasonRun(all, expected, portalSeason);
+    if (run === null) return null;
+    const out = [];
+    for (const s of run) {
+      const eps = await tmdb.seasonEpisodes(tvId, s.season, void 0, deadline2);
+      if (!eps || eps.length !== s.count) return null;
+      for (const e of eps) out.push({ ...e, episode: out.length + 1 });
+    }
+    return out.length === expected ? out : null;
+  } catch (_) {
+    return null;
+  }
+}
+async function enrich(raw, tmdb, deadline2) {
+  const none = { extra: /* @__PURE__ */ new Map(), series: null };
+  if (!tmdb || !raw || raw.season === null || raw.season === void 0) return none;
+  const viaImdb = IMDB2.test(raw.imdb || "");
+  let byTitle = null;
+  if (!viaImdb && typeof tmdb.seriesByTitle === "function") {
+    const clean = cleanSeriesTitle(raw.title);
+    if (clean !== "") {
+      try {
+        byTitle = await tmdb.seriesByTitle(clean, deadline2);
+      } catch (_) {
+        byTitle = null;
+      }
+    }
+  }
+  if (!viaImdb && !byTitle) return none;
+  try {
+    const series = viaImdb ? await tmdb.seriesByImdb(raw.imdb, deadline2) : byTitle;
+    if (!series) return none;
+    let fromTmdb = await tmdb.seasonEpisodes(series.tmdbId, raw.season, void 0, deadline2);
+    if (!fromTmdb) return { extra: /* @__PURE__ */ new Map(), series };
+    let acrossSeasons = false;
+    const expected = raw.declared !== null && raw.declared > 0 ? raw.declared : raw.items.length;
+    if (expected !== fromTmdb.length) {
+      const merged = fromTmdb.length < expected ? await acrossTmdbSeasons(tmdb, series.tmdbId, raw.season, expected, deadline2) : null;
+      if (merged === null) return { extra: /* @__PURE__ */ new Map(), series };
+      fromTmdb = merged;
+      acrossSeasons = true;
+    }
+    const rows = /* @__PURE__ */ new Map();
+    for (const c of fromTmdb) {
+      const row2 = {
+        still: c.still.trim() !== "" ? c.still : null,
+        title: !isGenericTitle2(c.name) ? c.name : null,
+        overview: c.overview.trim() !== "" ? c.overview : null,
+        airDate: c.airDate || null,
+        runtimeMinutes: c.runtimeMinutes > 0 ? c.runtimeMinutes : null
+      };
+      if (Object.values(row2).some((v) => v !== null)) rows.set(c.episode, row2);
+    }
+    const missing = new Set([...rows].filter(([, r]) => r.overview === null).map(([n]) => n));
+    if (missing.size === 0 || acrossSeasons) return { extra: rows, series };
+    let inEnglish = [];
+    try {
+      inEnglish = await tmdb.seasonEpisodes(series.tmdbId, raw.season, "en-US", deadline2) ?? [];
+    } catch (_) {
+      inEnglish = [];
+    }
+    for (const c of inEnglish) {
+      if (missing.has(c.episode) && c.overview.trim() !== "") rows.set(c.episode, { ...rows.get(c.episode), overview: c.overview });
+    }
+    return { extra: rows, series };
+  } catch (_) {
+    return none;
+  }
+}
 
 // src/tmdb.js
 var TMDB_LANGUAGE = "es-MX";
@@ -3361,33 +3996,33 @@ var MIN_LEFT_MS2 = 500;
 var IMG = "https://image.tmdb.org/t/p";
 var IMDB_ID = /^tt\d{7,}$/;
 var AIR_DATE = /^\d{4}-\d{2}-\d{2}$/;
-var INT2 = /^[+-]?\d+$/;
+var INT7 = /^[+-]?\d+$/;
 var MIN_RUNTIME = 1;
 var MAX_RUNTIME = 1e3;
-var isObj2 = (o) => o !== null && typeof o === "object" && !Array.isArray(o);
+var isObj5 = (o) => o !== null && typeof o === "object" && !Array.isArray(o);
 var text = (v) => typeof v === "string" ? v : "";
-var blank2 = (s) => s.trim() === "";
+var blank3 = (s) => s.trim() === "";
 function optInt2(v) {
   if (typeof v === "number" && Number.isFinite(v)) return Math.trunc(v);
-  if (typeof v === "string" && INT2.test(v.trim())) return Number(v.trim());
+  if (typeof v === "string" && INT7.test(v.trim())) return Number(v.trim());
   return 0;
 }
-var imageUrl = (path, size) => typeof path !== "string" || blank2(path) || path === "null" ? "" : `${IMG}/${size}${path}`;
-var plainWords = (t2) => String(t2).toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+var imageUrl = (path, size) => typeof path !== "string" || blank3(path) || path === "null" ? "" : `${IMG}/${size}${path}`;
+var plainWords2 = (t2) => String(t2).toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 function parseSeriesByImdb(body) {
-  const o = isObj2(body) ? body : null;
-  const tv = o && Array.isArray(o.tv_results) && isObj2(o.tv_results[0]) ? o.tv_results[0] : null;
+  const o = isObj5(body) ? body : null;
+  const tv = o && Array.isArray(o.tv_results) && isObj5(o.tv_results[0]) ? o.tv_results[0] : null;
   if (tv === null) return null;
   const tmdbId = optInt2(tv.id);
   if (tmdbId <= 0) return null;
   return { tmdbId, title: text(tv.name), poster: imageUrl(tv.poster_path, "w500"), backdrop: imageUrl(tv.backdrop_path, "w1280") };
 }
 function pickSeriesByTitle(body, title) {
-  const o = isObj2(body) ? body : null;
-  const want = plainWords(title);
+  const o = isObj5(body) ? body : null;
+  const want = plainWords2(title);
   if (!o || !Array.isArray(o.results) || want === "") return null;
-  const hits = o.results.filter((r2) => isObj2(r2) && optInt2(r2.id) > 0).slice(0, 10);
-  const forms2 = (r2) => [plainWords(text(r2.name)), plainWords(text(r2.original_name))];
+  const hits = o.results.filter((r2) => isObj5(r2) && optInt2(r2.id) > 0).slice(0, 10);
+  const forms2 = (r2) => [plainWords2(text(r2.name)), plainWords2(text(r2.original_name))];
   const exact = hits.filter((r2) => forms2(r2).includes(want));
   let r = null;
   if (exact.length === 1) r = exact[0];
@@ -3406,17 +4041,17 @@ function pickSeriesByTitle(body, title) {
   return r === null ? null : { tmdbId: optInt2(r.id), title: text(r.name), poster: imageUrl(r.poster_path, "w500"), backdrop: imageUrl(r.backdrop_path, "w1280") };
 }
 function parseSeasonEpisodes(body) {
-  const o = isObj2(body) ? body : null;
+  const o = isObj5(body) ? body : null;
   if (!o) return null;
   const list = Array.isArray(o.episodes) ? o.episodes : [];
-  return list.filter(isObj2).map((e) => {
+  return list.filter(isObj5).map((e) => {
     const episode = optInt2(e.episode_number);
     const name = text(e.name);
     const airDate = text(e.air_date).trim();
     const runtime = optInt2(e.runtime);
     return {
       episode,
-      name: blank2(name) ? `Episodio ${episode}` : name,
+      name: blank3(name) ? `Episodio ${episode}` : name,
       overview: text(e.overview),
       still: imageUrl(e.still_path, "w300"),
       airDate: AIR_DATE.test(airDate) ? airDate : "",
@@ -3430,7 +4065,7 @@ function makeTmdb({ now = () => Date.now() } = {}) {
       if (typeof deadline2 === "number" && deadline2 - now() < MIN_LEFT_MS2) return null;
       if (typeof kino.tmdb !== "function") return null;
       const body = await kino.tmdb(path, { ...params });
-      return isObj2(body) ? body : null;
+      return isObj5(body) ? body : null;
     } catch (_) {
       return null;
     }
@@ -3456,167 +4091,6 @@ function makeTmdb({ now = () => Date.now() } = {}) {
     return body === null ? null : parseSeasonEpisodes(body);
   }
   return { seriesByImdb, seriesByTitle, seriesSeasons, seasonEpisodes };
-}
-
-// src/masnewVod.js
-init_config();
-var PAGE_SIZE = 30;
-var HOME_ITEMS = 20;
-var SEARCH_PAGE_SIZE2 = 40;
-var MIN_LEFT_MS3 = 800;
-var ID_RX = /^[A-Za-z0-9._~-]{1,128}$/;
-var COL_PREFIX = "mnvcol:";
-var COLUMNS = [
-  { id: "movies", es: "Pel\xEDculas", en: "Movies", codes: ["masnew_movies"] },
-  { id: "series", es: "Series", en: "Series", codes: ["masnew_seriestv", "masnew_series"] },
-  { id: "anime", es: "Anime", en: "Anime", codes: ["masnew_anime", "masnew_cartoon"] },
-  { id: "kids", es: "Ni\xF1os", en: "Kids", codes: ["masnew_kids", "masnew_children"] }
-];
-var str4 = (v) => typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
-var isObj5 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-var first = (...vs) => vs.map(str4).find((s) => s.trim() !== "") ?? "";
-var okImage = (u) => /^https:\/\//i.test(u) && u.length <= 2048;
-var isGif = (u) => /\.gif(?:[?#]|$)/i.test(u);
-function art(list) {
-  const l = (Array.isArray(list) ? list : []).filter((p) => isObj5(p) && okImage(str4(p.fileUrl)));
-  const by = (t2) => l.filter((p) => str4(p.fileType).toLowerCase() === t2).map((p) => p.fileUrl);
-  const icons = by("icon");
-  const portrait = icons.find((u) => !isGif(u)) ?? icons[0];
-  const backdrop = by("stage")[0] ?? by("poster")[0];
-  return { portrait, backdrop, any: l[0] && l[0].fileUrl };
-}
-var yearOf = (c) => {
-  const m = /(?<!\d)(19|20)\d{2}(?!\d)/.exec(first(c.year, c.releaseYear, c.publishYear, c.releaseDate, c.showTime, c.publishTime));
-  return m ? Number(m[0]) : void 0;
-};
-function toItem(card2) {
-  if (!isObj5(card2)) return null;
-  const id = str4(card2.contentId).trim();
-  const name = first(card2.name, card2.viewPoint, card2.alias, card2.title).trim();
-  if (!ID_RX.test(id) || name === "") return null;
-  const programType = first(card2.programType) || (str4(card2.type).trim() === "0" ? "teleplay" : "movie");
-  const ref = encodeMagis({ contentId: id, programType, episode: 0 });
-  const series = decodeMagis(ref).isSeries || /^(anime|tv)$/i.test(programType);
-  const { portrait, backdrop, any } = art(card2.posterList);
-  const poster = portrait ?? backdrop ?? any;
-  const item = { id, ref, title: name.slice(0, 200), kind: series ? "series" : "movie" };
-  if (poster) item.poster = poster;
-  if (backdrop && backdrop !== poster) item.backdrop = backdrop;
-  const year = yearOf(card2);
-  if (year) item.year = year;
-  const overview = first(card2.description, card2.introduction).slice(0, 2e3);
-  if (overview) item.overview = overview;
-  const score = Number(card2.score);
-  if (score > 0 && score <= 10) item.rating = score;
-  const tags = (typeof card2.tags === "string" ? card2.tags.split(/[,，/]/) : Array.isArray(card2.tags) ? card2.tags : []).filter((g) => typeof g === "string" && g.trim()).map((g) => g.trim()).slice(0, 5);
-  if (tags.length) item.genres = tags;
-  return item;
-}
-function toItems(cards) {
-  const out = [], seen = /* @__PURE__ */ new Set();
-  for (const c of Array.isArray(cards) ? cards : []) {
-    const it = toItem(c);
-    if (it && !seen.has(it.id)) {
-      seen.add(it.id);
-      out.push(it);
-    }
-  }
-  const one = collapseSeasons(out, (it) => ({ title: it.title, series: it.kind === "series" }));
-  for (const it of one) {
-    const t2 = displaySeriesTitle(it.title);
-    if (t2) it.title = t2;
-  }
-  return one;
-}
-function columnCards(resp) {
-  if (!isObj5(resp)) return [];
-  const lists = (o) => [o.assetList, o.contentList, o.list].find(Array.isArray) ?? [];
-  const rows = Array.isArray(resp.recommendList) ? resp.recommendList : Array.isArray(resp.columnList) ? resp.columnList : [];
-  const cards = rows.filter(isObj5).flatMap(lists);
-  return cards.length ? cards : lists(resp);
-}
-function searchCards(resp) {
-  if (!isObj5(resp)) return [];
-  const out = [];
-  for (const g of Array.isArray(resp.searchItemList) ? resp.searchItemList : []) {
-    if (isObj5(g) && Array.isArray(g.itemList)) out.push(...g.itemList);
-  }
-  return out.length ? out : [resp.assetList, resp.list].find(Array.isArray) ?? [];
-}
-var columnRef = (code) => COL_PREFIX + code;
-var columnOf = (ref) => typeof ref === "string" && ref.startsWith(COL_PREFIX) && /^[A-Za-z0-9_.-]{1,64}$/.test(ref.slice(COL_PREFIX.length)) ? ref.slice(COL_PREFIX.length) : null;
-async function portalOf(portal) {
-  return portal ?? (await Promise.resolve().then(() => (init_xuper(), xuper_exports))).portalRequest;
-}
-var columnBean = (columnCode, pageNum, pageSize) => ({ columnCode, pageNum, pageSize, version: "" });
-var left = (deadline2) => typeof deadline2 !== "number" || deadline2 - Date.now() >= MIN_LEFT_MS3;
-async function homeRows(opts = {}, portal) {
-  const call3 = await portalOf(portal);
-  const en6 = lang() === "en";
-  let failure = null;
-  const rows = await Promise.all(COLUMNS.map(async (col) => {
-    for (const code of col.codes) {
-      if (!left(opts.deadline)) return null;
-      try {
-        const items = toItems(columnCards(await call3("getNextColumns", columnBean(code, 1, HOME_ITEMS)))).slice(0, HOME_ITEMS);
-        if (items.length) return { id: "mnv-" + col.id, title: en6 ? col.en : col.es, items, ref: columnRef(code), genre: col.id };
-      } catch (e) {
-        failure = e;
-      }
-    }
-    return null;
-  }));
-  const out = rows.filter(Boolean);
-  if (!out.length && failure) throw failure;
-  return out;
-}
-async function browse(ref, page = 1, portal) {
-  const code = columnOf(ref);
-  if (!code) return { items: [], next: null };
-  const n = Math.max(1, parseInt(page, 10) || 1);
-  const resp = await (await portalOf(portal))("getNextColumns", columnBean(code, n, PAGE_SIZE));
-  const cards = columnCards(resp);
-  const total = Number(isObj5(resp) ? resp.totalSize : 0) || 0;
-  const more = total > 0 ? n * PAGE_SIZE < total : cards.length >= PAGE_SIZE;
-  return { items: toItems(cards), next: more ? String(n + 1) : null };
-}
-async function searchList(q, portal) {
-  const text2 = str4(q).trim();
-  if (text2 === "") return [];
-  const resp = await (await portalOf(portal))("v3/searchByName", {
-    value: text2,
-    type: "0",
-    columnId: "",
-    filter: "",
-    pageNum: 1,
-    pageSize: SEARCH_PAGE_SIZE2
-  });
-  return toItems(searchCards(resp));
-}
-async function details(ref, opts = {}, portal) {
-  const m = decodeMagis(ref);
-  if (!m) return null;
-  const resp = await (await portalOf(portal))("v4/getItemData", { contentId: m.contentId, type: "0", sortType: "0", language: "en", macAddr: "02:00:00:00:00:00" });
-  const data = isObj5(resp) && isObj5(resp.assetData) ? resp.assetData : null;
-  const base = toItem({ name: m.contentId, ...data || {}, contentId: m.contentId, programType: m.programType });
-  if (!base) return null;
-  const out = { ...base, ref: encodeMagis({ contentId: m.contentId, programType: m.programType, episode: 0 }) };
-  if (data) out.title = displaySeriesTitle(out.title) || out.title;
-  const imdb = first(data && data.keyWords).trim();
-  if (/^tt\d{7,}$/.test(imdb)) out.ids = { imdb };
-  if (opts.tmdb === true && out.kind === "series") {
-    try {
-      const t2 = makeTmdb();
-      const hit = out.ids && await t2.seriesByImdb(out.ids.imdb, opts.deadline) || await t2.seriesByTitle(cleanSeriesTitle(out.title), opts.deadline);
-      if (hit) {
-        out.ids = { ...out.ids, tmdb: hit.tmdbId };
-        if (!out.poster && hit.poster) out.poster = hit.poster;
-        if (!out.backdrop && hit.backdrop) out.backdrop = hit.backdrop;
-      }
-    } catch (_) {
-    }
-  }
-  return out;
 }
 
 // src/refs.js
@@ -3646,8 +4120,6 @@ function liveMember(part) {
 }
 function decodeRef(ref) {
   const raw = String(ref || "");
-  const col = columnOf(raw);
-  if (col) return { kind: "mnvcol", code: col };
   let s = raw;
   let quality = "";
   const bar = s.indexOf("|");
@@ -3676,16 +4148,6 @@ function legacyRef(raw) {
   return code !== null ? { kind: "legacyLive", code } : null;
 }
 
-// src/catalog.js
-init_xuper();
-
-// src/live.js
-init_api();
-
-// src/sources/m3u.js
-init_liveGate();
-init_store();
-
 // src/net.js
 function isText(r) {
   const h = r && r.headers || {};
@@ -3710,8 +4172,6 @@ function bodyText(r) {
 }
 
 // src/sources/m3u.js
-init_flight();
-init_adult();
 var STATE_PREFIX = "o2:m3u:";
 var STATE_TTL_MS = 7 * 24 * 3600 * 1e3;
 var KEPT_HEADERS = { "user-agent": "User-Agent", referer: "Referer", referrer: "Referer", origin: "Origin", cookie: "Cookie" };
@@ -3951,18 +4411,7 @@ function makeM3U(cfg) {
   };
 }
 
-// src/sources/index.js
-init_xuper();
-
-// src/sources/supertv.js
-init_liveGate();
-init_flight();
-init_store();
-
 // src/sources/xtream.js
-init_liveGate();
-init_flight();
-init_adult();
 var SEP = "";
 var MIME = { m3u8: "application/vnd.apple.mpegurl", ts: "video/mp2t" };
 var H2 = 60 * 60 * 1e3;
@@ -4018,7 +4467,7 @@ async function get(url, ua, timeoutMs) {
     throw e;
   }
 }
-async function call2(acc, action, extra, timeoutMs, ua) {
+async function call3(acc, action, extra, timeoutMs, ua) {
   const url = acc.url + "/player_api.php?" + qs({ username: acc.username, password: acc.password, ...action ? { action } : {}, ...extra || {} });
   let r = await get(url, ua, timeoutMs);
   if (r && r.status >= 300 && r.status < 400) {
@@ -4044,7 +4493,7 @@ async function call2(acc, action, extra, timeoutMs, ua) {
 }
 function probeShared(acc, ua, timeoutMs) {
   return once("xt:probe:" + accKey(acc), async () => {
-    const cats = await call2(acc, "get_live_categories", {}, timeoutMs, ua);
+    const cats = await call3(acc, "get_live_categories", {}, timeoutMs, ua);
     if (!Array.isArray(cats) || !cats.length) throw refused("sin categor\xEDas");
     return cats;
   });
@@ -4154,7 +4603,7 @@ function makeXtream(cfg) {
     return out;
   }
   async function listStreams(acc, cat) {
-    return toChannels(acc, await call2(acc, "get_live_streams", { category_id: String(cat) }, void 0, ua));
+    return toChannels(acc, await call3(acc, "get_live_streams", { category_id: String(cat) }, void 0, ua));
   }
   const conn3 = {
     id: cfg.id,
@@ -4340,8 +4789,6 @@ function isFootball(name) {
 }
 
 // src/liveMap.js
-init_adult();
-init_config();
 var MAX_EXPOSED = 90;
 var PASS_CAP = { xuper: 24 };
 var PASS_CAP_DEFAULT = 6;
@@ -4507,7 +4954,7 @@ var CODES = {
   uefa: "eu",
   eu: "eu"
 };
-function codeOf2(code, srcId) {
+function codeOf3(code, srcId) {
   if (code === "ar") return srcId === "supertv" ? "world" : null;
   if (code === "ca" || code === "can") return srcId === "supertv" ? "ca" : null;
   return CODES[code] || null;
@@ -4566,13 +5013,13 @@ function countryOf(srcId, raw, n0) {
   if (f) return f;
   const p = PREFIX.exec(n0);
   if (p) {
-    const cc = codeOf2(p[1], srcId);
+    const cc = codeOf3(p[1], srcId);
     if (cc) return cc;
     if (srcId === "supertv" && p[1].length <= 4) return "world";
   }
   const b = BRACKET.exec(n0);
   if (b) {
-    const cc = codeOf2(b[1], srcId);
+    const cc = codeOf3(b[1], srcId);
     if (cc && cc !== "world") return cc;
   }
   const n = n0.replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ");
@@ -4915,7 +5362,7 @@ var HOST_ALLOWLIST = /* @__PURE__ */ new Set([
   "wickediptv.live",
   "xvisnet.xyz"
 ]);
-function log5(m) {
+function log6(m) {
   try {
     kino.log("supertv: " + m);
   } catch (_) {
@@ -4973,7 +5420,7 @@ function writeStv(name, value) {
   const all = readStv();
   const theirs = all[name];
   if (theirs && !wrote.names.has(name) && saneAt(theirs.at) > callStartedAt()) {
-    log5(name + " not saved (a newer one exists)");
+    log6(name + " not saved (a newer one exists)");
     return;
   }
   if (theirs && JSON.stringify(theirs) === JSON.stringify(value)) return;
@@ -5038,7 +5485,7 @@ async function bootstrap() {
     return await once("stv:boot", fetchBoot);
   } catch (e) {
     if (servers.length && age < BOOT_MAX_STALE_MS) {
-      log5("bootstrap failed, using the stored servers: " + (e && (e.code || e.message) || e));
+      log6("bootstrap failed, using the stored servers: " + (e && (e.code || e.message) || e));
       return servers;
     }
     throw e;
@@ -5115,7 +5562,7 @@ function saveStvs(changes, marks) {
   for (const name of Object.keys(changes || {})) {
     const theirs = all[name];
     if (theirs && !wroteS.names.has(name) && saneAt(theirs.at) > callStartedAt()) {
-      log5(name + " not saved (a newer one exists)");
+      log6(name + " not saved (a newer one exists)");
       continue;
     }
     saved.add(name);
@@ -5183,7 +5630,7 @@ function notePrimary(acc, raw, shaped) {
     const s = slotOf(all, name);
     const sfp = s && readSketch(s.sk);
     if (s && (accKey2(s) === accKey2(acc) || sfp && samePanel(sfp, fp, false))) {
-      log5(name + ": " + hostnameOf(s.url) + " released (the primary is on its panel now)");
+      log6(name + ": " + hostnameOf(s.url) + " released (the primary is on its panel now)");
       changes[name] = { none: 1, at: now, n: 0 };
     }
   }
@@ -5224,7 +5671,7 @@ async function slotCandidates(net) {
     return await bootstrap();
   } catch (e) {
     if (!servers.length) throw e;
-    log5("bootstrap failed (" + why2(e) + "); the slots search the stored list");
+    log6("bootstrap failed (" + why2(e) + "); the slots search the stored list");
     return servers;
   }
 }
@@ -5260,7 +5707,7 @@ async function searchSlots(ctx) {
     if (net <= 0) throw e;
     const now2 = Date.now();
     for (const n of free) if (!inSearchBackoff(before[n], now2)) out.none[n] = noneAfter(before[n], now2);
-    log5("slots: no server list to search (" + why2(e) + ")");
+    log6("slots: no server list to search (" + why2(e) + ")");
     return out;
   }
   const now = Date.now();
@@ -5328,17 +5775,17 @@ async function searchFor(name, ctx) {
   if (c) {
     const rec = { server: c.acc.url, user: c.acc.username, pass: c.acc.password, at: Date.now(), sk: sketchOf(c.fp) };
     if (!saveStvs({ [name]: rec }).has(name)) throw deferred(name + ": another runtime stored a newer account");
-    log5(name + ": " + hostnameOf(c.acc.url) + " (another panel; " + c.cats.length + " categories)");
+    log6(name + ": " + hostnameOf(c.acc.url) + " (another panel; " + c.cats.length + " categories)");
     return c;
   }
   const none = r.none[name];
   if (none && saveStvs({ [name]: none }).has(name)) {
-    log5(name + ": no other panel fits (" + r.probed + " probed); next search in " + Math.round(SEARCH_BACKOFF_MS[Math.min(none.n, SEARCH_BACKOFF_MS.length) - 1] / H3) + " h");
+    log6(name + ": no other panel fits (" + r.probed + " probed); next search in " + Math.round(SEARCH_BACKOFF_MS[Math.min(none.n, SEARCH_BACKOFF_MS.length) - 1] / H3) + " h");
   }
   throw deferred(name + ": no account on another panel");
 }
 function release2(name, acc, reason, bad) {
-  log5(name + ": " + hostnameOf(acc.url) + " released (" + reason + ")");
+  log6(name + ": " + hostnameOf(acc.url) + " released (" + reason + ")");
   saveStvs({ [name]: { none: 1, at: Date.now(), n: 0 } }, bad ? { bad: [accountKey(acc)] } : null);
 }
 function renewSlot(name, acc, fp) {
@@ -5353,12 +5800,12 @@ function noteUnreachable(name, acc) {
   const all = readStvs();
   const s = all[name];
   if (!s || s.none || s.server !== acc.url || s.user !== acc.username) return;
-  const first2 = s.soft ? saneAt(s.soft.at) : 0;
-  if (first2 && Date.now() - first2 >= SOFT_GAP_MS) {
-    release2(name, acc, "unreachable twice, " + Math.round((Date.now() - first2) / M) + " min apart", false);
+  const first = s.soft ? saneAt(s.soft.at) : 0;
+  if (first && Date.now() - first >= SOFT_GAP_MS) {
+    release2(name, acc, "unreachable twice, " + Math.round((Date.now() - first) / M) + " min apart", false);
     return;
   }
-  if (!first2) saveStvs({ [name]: { ...s, soft: { at: Date.now() } } });
+  if (!first) saveStvs({ [name]: { ...s, soft: { at: Date.now() } } });
 }
 async function slotCategories(name, ctx, kit) {
   const allow = leanSearch(ctx) ? 0 : Math.max(0, Number(typeof ctx.searchProbes === "function" ? ctx.searchProbes() : 0) || 0);
@@ -5441,8 +5888,6 @@ var supertv2 = slot("s2", "supertv2", "SuperTV Deportes 2");
 var supertv3 = slot("s3", "supertv3", "SuperTV Deportes 3");
 
 // src/sources/caracol.js
-init_liveGate();
-init_config();
 var en = () => lang() === "en";
 var BASE = "https://middleware.ditu.caracoltv.com/AGL/1.6/A/ENG/ANDROID/ALL";
 var LICENSE = BASE + "/CONTENT/LICENSE";
@@ -5600,8 +6045,6 @@ var caracol = {
 var caracol_default = caracol;
 
 // src/sources/tvenvivo.js
-init_liveGate();
-init_config();
 var BASE2 = "https://www.tvenvivo.org";
 var HLS2 = "application/vnd.apple.mpegurl";
 var CATALOG = [
@@ -5760,8 +6203,8 @@ async function playerOf(canal, skin) {
   return player ? player[1].replace(/&amp;/g, "&") : null;
 }
 async function fromPlayer(playerUrl, verify2) {
-  const page = await liveFetch(playerUrl, { headers: PLAYER_HEADERS, timeoutMs: 12e3 });
-  const url = page.ok ? manifestIn(page.text()) : null;
+  const page2 = await liveFetch(playerUrl, { headers: PLAYER_HEADERS, timeoutMs: 12e3 });
+  const url = page2.ok ? manifestIn(page2.text()) : null;
   if (!url) return null;
   if (verify2) {
     let status2 = 200;
@@ -5792,9 +6235,9 @@ var tvenvivo = {
   // skin first. The next skin is tried only when a page named no stream or its request failed. Off air (only with
   // `ctx.verify`): stops at the first 404 instead of trying every skin (each would say the same).
   async resolve(channelId, ctx) {
-    const row = CATALOG.find((r) => r[0] === channelId);
-    if (!row) throw new Error(en2() ? "tvenvivo: unknown channel " + channelId : "tvenvivo: canal desconocido " + channelId);
-    const canal = row[1];
+    const row2 = CATALOG.find((r) => r[0] === channelId);
+    if (!row2) throw new Error(en2() ? "tvenvivo: unknown channel " + channelId : "tvenvivo: canal desconocido " + channelId);
+    const canal = row2[1];
     const verify2 = !!(ctx && ctx.verify);
     const offAir2 = () => Object.assign(new Error(en2() ? "tvenvivo: no signal right now for " + channelId : "tvenvivo: sin se\xF1al ahora para " + channelId), { code: "offline" });
     const couldNot = () => new Error(en2() ? "tvenvivo: could not open " + channelId : "tvenvivo: no se pudo resolver " + channelId);
@@ -5820,8 +6263,8 @@ var tvenvivo = {
         save();
       }
     }
-    const first2 = skinOf(known);
-    for (const skin of [first2, ...SKINS.filter((s) => s !== first2)]) {
+    const first = skinOf(known);
+    for (const skin of [first, ...SKINS.filter((s) => s !== first)]) {
       let out = null, player = null;
       try {
         player = await playerOf(canal, skin);
@@ -5845,9 +6288,6 @@ var tvenvivo = {
 var tvenvivo_default = tvenvivo;
 
 // src/sources/cablevisionhd.js
-init_liveGate();
-init_store();
-init_config();
 var BASE3 = "https://cablevisionhd.com";
 var EMBED_HEADERS = { Referer: "https://www.cablevisionhd.com/", "Sec-Fetch-Dest": "iframe" };
 var UA2 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:101.0) Gecko/20100101 Firefox/101.0";
@@ -5944,7 +6384,7 @@ function grid(ctx) {
   };
   return ctx && typeof ctx.once === "function" ? ctx.once("grid", run) : run();
 }
-var toItem2 = (c) => {
+var toItem = (c) => {
   const ch = { id: c.id, title: c.title };
   if (c.logo) ch.logo = c.logo;
   return ch;
@@ -5999,10 +6439,10 @@ var cablevisionhd = {
     const groups = groupChannels(list);
     const want = String(categoryId || "");
     if (ctx && typeof ctx.putList === "function") {
-      for (const [id, items] of groups) if (id !== want) ctx.putList(id, items.map(toItem2));
+      for (const [id, items] of groups) if (id !== want) ctx.putList(id, items.map(toItem));
     }
-    if (!want || want === ALL) return list.map(toItem2);
-    return (groups.get(want) || []).map(toItem2);
+    if (!want || want === ALL) return list.map(toItem);
+    return (groups.get(want) || []).map(toItem);
   },
   async resolve(channelId, ctx) {
     const m = /^([a-z0-9-]+-ver)$/i.exec(String(channelId || ""));
@@ -6035,8 +6475,6 @@ var cablevisionhd = {
 var cablevisionhd_default = cablevisionhd;
 
 // src/sources/futbollibre.js
-init_liveGate();
-init_flight();
 var PRIMARY = "https://futbollibregol.org";
 var BACKUP1 = "https://verfutbol.pro";
 var BACKUP2 = "https://futbol-libre.app";
@@ -6045,7 +6483,7 @@ var IMG2 = "https://img.wqxag.com";
 var HOUR = 36e5;
 var AGENDA_BUDGET_MS = 1e4;
 var VERIFY_TIMEOUT_MS = 2500;
-var log6 = (m) => {
+var log7 = (m) => {
   try {
     if (typeof kino !== "undefined" && kino.log) kino.log(m);
   } catch {
@@ -6114,8 +6552,8 @@ async function agendaPrimary(ms) {
   const data = r.json().data;
   if (!Array.isArray(data)) throw new Error("agenda shape");
   const out = [];
-  for (const row of data) {
-    const a = row && row.attributes || {};
+  for (const row2 of data) {
+    const a = row2 && row2.attributes || {};
     const { league, title } = splitTitle(a.diary_description);
     const c = a.country && a.country.data && a.country.data.attributes;
     const img = c && c.image && c.image.data && c.image.data.attributes && c.image.data.attributes.url;
@@ -6177,18 +6615,18 @@ async function loadAgenda() {
   let answered = false;
   let last = "";
   for (const fn of [agendaPrimary, agendaBackup1, agendaBackup2]) {
-    const left2 = Math.min(until - Date.now(), remaining());
-    if (left2 < 1e3) {
+    const left = Math.min(until - Date.now(), remaining());
+    if (left < 1e3) {
       last = last || "no time left";
       break;
     }
     try {
-      const kept = upcoming(await fn(left2));
+      const kept = upcoming(await fn(left));
       answered = true;
       if (kept.length) return kept;
     } catch (e) {
       last = String(e && (e.code || e.message) || e);
-      log6("agenda failed: " + last);
+      log7("agenda failed: " + last);
     }
   }
   if (answered) return [];
@@ -6354,12 +6792,12 @@ var conn = {
     let sawOffline = false;
     let slow = "";
     for (const token of tokens) {
-      const left2 = Math.min(18e3 - (Date.now() - started), remaining());
-      if (left2 < 2500) break;
+      const left = Math.min(18e3 - (Date.now() - started), remaining());
+      if (left < 2500) break;
       try {
-        const url = await runToken(token, Math.min(8e3, left2 - 1500));
+        const url = await runToken(token, Math.min(8e3, left - 1500));
         if (!url) {
-          log6("player " + token.split(".")[0] + ": sin direcci\xF3n");
+          log7("player " + token.split(".")[0] + ": sin direcci\xF3n");
           continue;
         }
         const verdict = await verify(url);
@@ -6373,7 +6811,7 @@ var conn = {
         }
         return { url, mime: "application/vnd.apple.mpegurl" };
       } catch (e) {
-        log6("player " + token.split(".")[0] + " fall\xF3: " + (e && e.message));
+        log7("player " + token.split(".")[0] + " fall\xF3: " + (e && e.message));
       }
     }
     if (slow) return { url: slow, mime: "application/vnd.apple.mpegurl" };
@@ -6383,9 +6821,6 @@ var conn = {
 var futbollibre_default = conn;
 
 // src/sources/stremio.js
-init_liveGate();
-init_flight();
-init_config();
 var HLS3 = "application/vnd.apple.mpegurl";
 var DASH2 = "application/dash+xml";
 var TS2 = "video/mp2t";
@@ -6674,9 +7109,6 @@ var nuvio_sports_default = makeStremio({
 });
 
 // src/sources/deportv.js
-init_liveGate();
-init_flight();
-init_store();
 var HOST2 = "https://elcanaldeportivo.org";
 var PLAYER_HOSTS = /* @__PURE__ */ new Set(["siempreon.shop", "xstream.st"]);
 var MAX_FRAMES = 4;
@@ -6834,21 +7266,21 @@ var conn2 = {
   async resolve(channelId) {
     const base = String(channelId || "").split("~")[0];
     if (!/^[\w.-]+$/.test(base)) throw new Error("ref inv\xE1lido");
-    let page = HOST2 + "/ver/" + base + ".php";
+    let page2 = HOST2 + "/ver/" + base + ".php";
     let referer = HOST2 + "/";
     for (let i = 0; i < MAX_FRAMES; i++) {
-      const html = await getText2(page, referer);
-      if (PLAYER_HOSTS.has(hostOf2(page))) {
+      const html = await getText2(page2, referer);
+      if (PLAYER_HOSTS.has(hostOf2(page2))) {
         const url = streamUrlOf(html);
         if (!url) throw new Error("sin stream en el reproductor");
-        return { url, mime: "application/vnd.apple.mpegurl", headers: { Referer: page, Origin: originOf(page) } };
+        return { url, mime: "application/vnd.apple.mpegurl", headers: { Referer: page2, Origin: originOf(page2) } };
       }
-      const next = firstIframe(html, page);
+      const next = firstIframe(html, page2);
       if (!next) throw new Error("sin iframe");
       const host = hostOf2(next);
       if (host !== hostOf2(HOST2) && !PLAYER_HOSTS.has(host)) throw new Error("reproductor no soportado: " + host);
-      referer = page;
-      page = next;
+      referer = page2;
+      page2 = next;
     }
     throw new Error("demasiados iframes");
   }
@@ -6895,12 +7327,12 @@ var B64_VAL = (() => {
   return t2;
 })();
 function b64Text(s) {
-  const str6 = String(s || "");
+  const str7 = String(s || "");
   const bytes = [];
   let acc = 0;
   let bits = 0;
-  for (let i = 0; i < str6.length; i++) {
-    const c = str6.charCodeAt(i);
+  for (let i = 0; i < str7.length; i++) {
+    const c = str7.charCodeAt(i);
     if (c === 61) break;
     const v = c < 128 ? B64_VAL[c] : -1;
     if (v < 0) return null;
@@ -6998,14 +7430,7 @@ var SOURCES = [
   supertv3
 ];
 
-// src/live.js
-init_flight();
-init_liveGate();
-
 // src/liveStore.js
-init_store();
-init_flight();
-init_config();
 var LC_KEY = "o2:lc";
 var LM_KEY = "o2:lm";
 var LIST_PREFIX = "o2:ll:";
@@ -7014,7 +7439,7 @@ var FAIL_BACKOFF_MS = 10 * 60 * 1e3;
 var CATS_BACKOFF_MS = [10, 30, 60, 180].map((m) => m * 60 * 1e3);
 var MAX_TTL_MS = 30 * 24 * 3600 * 1e3;
 var TOMBSTONE_MS = 24 * 3600 * 1e3;
-function log7(m) {
+function log8(m) {
   try {
     kino.log("liveStore: " + m);
   } catch (_) {
@@ -7052,18 +7477,18 @@ var deferring = () => deferSeq === callSeq();
 function meta() {
   const seq2 = callSeq();
   if (!metaCache || metaCache.seq !== seq2) {
-    const left2 = metaCache && metaCache.dirty ? metaCache : null;
+    const left = metaCache && metaCache.dirty ? metaCache : null;
     if (!deferring()) flushMeta();
     metaCache = { seq: seq2, value: readMeta(), touched: /* @__PURE__ */ new Set(), dirty: false };
-    if (left2 && deferring()) carry(left2);
+    if (left && deferring()) carry(left);
   }
   return metaCache;
 }
-function carry(left2) {
+function carry(left) {
   const m = metaCache;
-  for (const t2 of left2.touched) {
+  for (const t2 of left.touched) {
     const kind = t2.slice(0, 1), id = t2.slice(2);
-    const mine = left2.value[kind][id], theirs = m.value[kind][id];
+    const mine = left.value[kind][id], theirs = m.value[kind][id];
     if (!mine) continue;
     if (theirs && saneAt(theirs.at) > saneAt(mine.at)) {
       if (kind === "l") {
@@ -7154,7 +7579,7 @@ function catsInBackoff(src, now) {
 function setCats(src, cats) {
   const now = Date.now();
   if (newerElsewhere("c", src)) {
-    log7(src + ": categories skipped (a newer write exists)");
+    log8(src + ": categories skipped (a newer write exists)");
     return false;
   }
   const stored = getJson(LC_KEY);
@@ -7260,7 +7685,7 @@ function writeTexts() {
     }
     if (mine.h !== p.h) continue;
     if (setText(LIST_PREFIX + key, p.text, { ttlMs: p.ttlMs })) continue;
-    log7(key + ": list not stored (" + p.text.length + " chars), kept in memory only");
+    log8(key + ": list not stored (" + p.text.length + " chars), kept in memory only");
     remove(LIST_PREFIX + key);
     if (mine.w) {
       m.value.l[key] = { ...mine, w: 0 };
@@ -7300,7 +7725,7 @@ function putList(key, items, opts) {
   if (newerElsewhere("l", key)) {
     const cur = getList(key);
     if (cur) {
-      log7(key + ": list skipped (a newer write exists)");
+      log8(key + ": list skipped (a newer write exists)");
       return { ...cur, changed: false };
     }
   }
@@ -7311,7 +7736,7 @@ function putList(key, items, opts) {
   if (!have || renewDue(m, ttlMs, now)) {
     if (writeText(key, text2, ttlMs, h)) w = now;
     else {
-      log7(key + ": list not stored (" + text2.length + " chars), kept in memory only");
+      log8(key + ": list not stored (" + text2.length + " chars), kept in memory only");
       if (!have) {
         removeText(key);
         w = 0;
@@ -7356,7 +7781,7 @@ function dropLists(src) {
     touch("l", key, { at: now, h: "", n: 0, w: 0, failAt: 0, failN: 0 });
     n++;
   }
-  if (n) log7(src + ": dropped " + n + " stored lists");
+  if (n) log8(src + ": dropped " + n + " stored lists");
   return n;
 }
 function listKeysOf(src) {
@@ -7562,9 +7987,6 @@ function firstPageAt(categoryId) {
 function markFirstPage(categoryId) {
   firstPages.set(categoryId, Date.now());
 }
-
-// src/live.js
-init_config();
 
 // src/liveTitles.js
 var fold4 = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -7843,11 +8265,11 @@ function shownTitles(items, opts) {
   const o = { cc: opts && opts.cc || null, en: !!(opts && opts.en), copies: opts && typeof opts.copies === "function" ? opts.copies : null };
   const list = Array.isArray(items) ? items : [];
   const titles = list.map((c) => String(c && c.title != null ? c.title : ""));
-  const first2 = titles.map((t2) => head(t2, o));
+  const first = titles.map((t2) => head(t2, o));
   const cands = list.map(() => null);
   const level = list.map(() => 0);
-  const shownOf = (i) => cands[i] ? cands[i][level[i]] : first2[i];
-  const keys2 = first2.map(sameKey);
+  const shownOf = (i) => cands[i] ? cands[i][level[i]] : first[i];
+  const keys2 = first.map(sameKey);
   const stored = titles.map(sameKey);
   for (let round = 0; round < 10; round++) {
     const n = /* @__PURE__ */ new Map();
@@ -8397,7 +8819,7 @@ var rankOf = (srcId) => {
   const i = SOURCES2.findIndex((s) => s.id === srcId);
   return i < 0 ? SOURCES2.length : i;
 };
-function log8(m) {
+function log9(m) {
   try {
     kino.log("live: " + m);
   } catch (_) {
@@ -8416,8 +8838,8 @@ function hexDec(h) {
 }
 function hashId(s) {
   let h = 5381;
-  const str6 = String(s == null ? "" : s);
-  for (let i = 0; i < str6.length; i++) h = (h * 33 ^ str6.charCodeAt(i)) >>> 0;
+  const str7 = String(s == null ? "" : s);
+  for (let i = 0; i < str7.length; i++) h = (h * 33 ^ str7.charCodeAt(i)) >>> 0;
   return h.toString(36);
 }
 function listKey(srcId, rawCat) {
@@ -8551,7 +8973,7 @@ function ctxFor(src, opts) {
       const r = decodeRef(item && item.ref);
       return r.kind === "live" && !r.members ? r.channel : null;
     },
-    log: (m) => log8(src.id + ": " + m)
+    log: (m) => log9(src.id + ": " + m)
   };
 }
 function touchStored(src, key, rawCat) {
@@ -8600,11 +9022,11 @@ function fetchCats(src, rideAlong) {
       return cats;
     } catch (e) {
       if (rideAlong && (ownLimit2(e) || remaining() < MIN_TIMEOUT_MS)) {
-        log8(src.id + ": categories cut short by this call's bounds (" + why3(e) + "); the stored ones stay");
+        log9(src.id + ": categories cut short by this call's bounds (" + why3(e) + "); the stored ones stay");
         throw e;
       }
       const wait = failCats(src.id);
-      log8(src.id + ": categories failed: " + why3(e) + "; next try in " + Math.round(wait / 6e4) + " min");
+      log9(src.id + ": categories failed: " + why3(e) + "; next try in " + Math.round(wait / 6e4) + " min");
       throw e;
     }
   });
@@ -8614,7 +9036,7 @@ async function knownCats(src, now) {
     try {
       return { cats: normCats(await src.categories(ctxFor(src))), stale: false };
     } catch (e) {
-      log8(src.id + ": code categories failed: " + (e && e.message || e));
+      log9(src.id + ": code categories failed: " + (e && e.message || e));
       return null;
     }
   }
@@ -8641,19 +9063,19 @@ var searchAllowance = { seq: -1, n: 0, lean: false };
 async function fillCategories(bounds, max, opts) {
   const b = bounds || FIRST_FILL;
   const all = await missingSources(Date.now());
-  const search3 = !!(opts && opts.search);
+  const search5 = !!(opts && opts.search);
   const family = (s) => s.secondaryOf || s.id;
-  const missing = search3 ? all : all.filter((s) => !s.secondaryOf || all.some((p) => p.id === s.secondaryOf));
+  const missing = search5 ? all : all.filter((s) => !s.secondaryOf || all.some((p) => p.id === s.secondaryOf));
   const families = [...new Set(missing.map(family))];
   const take2 = max > 0 ? new Set(families.slice(0, max)) : null;
   const todo = take2 ? missing.filter((s) => take2.has(family(s))) : missing;
   if (!todo.length) return { n: 0, left: all.length };
   const secondaryOnly = todo.every((s) => s.secondaryOf);
   tighten({ deadline: callStartedAt() + b.deadlineMs, maxTimeoutMs: b.maxTimeoutMs });
-  searchAllowance = { seq: callSeq(), n: search3 && secondaryOnly ? SEARCH_PROBES : 0, lean: false };
+  searchAllowance = { seq: callSeq(), n: search5 && secondaryOnly ? SEARCH_PROBES : 0, lean: false };
   const done = await Promise.all(todo.map((src) => fetchCats(src).then(() => 1, () => 0)));
   const n = done.reduce((a, x) => a + x, 0);
-  log8("first-ever categories: " + n + " of " + todo.length + " sources" + (todo.length < all.length ? " (" + (all.length - todo.length) + " left)" : ""));
+  log9("first-ever categories: " + n + " of " + todo.length + " sources" + (todo.length < all.length ? " (" + (all.length - todo.length) + " left)" : ""));
   return { n, left: all.length - todo.length };
 }
 var KINO_SEARCH_AFTER_MS = 4e3;
@@ -8667,7 +9089,7 @@ async function searchSecondaries(members, idle) {
   searchAllowance = { seq: callSeq(), n: SEARCH_PROBES, lean: true };
   try {
     const done = await within(KINO_SEARCH_MS, () => Promise.all(todo.map((src) => fetchCats(src).then(() => 1, () => 0))), { strict: true });
-    log8("secondary sources after Kino's first page: " + done.reduce((a, x) => a + x, 0) + " of " + todo.length + " got categories");
+    log9("secondary sources after Kino's first page: " + done.reduce((a, x) => a + x, 0) + " of " + todo.length + " got categories");
   } finally {
     searchAllowance = { seq: -1, n: 0, lean: false };
   }
@@ -8709,7 +9131,7 @@ async function exposure() {
   });
   const st = value.stats;
   const line = "categories: " + st.exposed + " exposed (" + st.virtual + " virtual, " + st.passed + " passed" + (st.buckets.length ? ", buckets " + st.buckets.join(", ") : "") + ") from " + raw.length + " raw";
-  if (line !== lastMapLog) log8(line);
+  if (line !== lastMapLog) log9(line);
   lastMapLog = line;
   expo = { seq: seq2, reg, lang: L, value };
   return value;
@@ -8776,11 +9198,11 @@ async function loadMember(s, force) {
   try {
     return { ...await fetchList(s.src, s.m.rawCat, force), stale: false, fetched: true };
   } catch (e) {
-    const why5 = e && (e.code || e.message) || e;
+    const why4 = e && (e.code || e.message) || e;
     const cut = ownLimit2(e) || remaining() < MIN_TIMEOUT_MS;
     const part = e && e.partial ? getList(s.key) : null;
     const kept = part ? ", " + part.items.length + " channels so far kept" : s.stored ? ", served as stored" : ", nothing stored yet";
-    log8(s.key + (cut ? ": cut by this call's budget (" + why5 + ")" + kept : ": list failed: " + why5 + (part ? kept : "")));
+    log9(s.key + (cut ? ": cut by this call's budget (" + why4 + ")" + kept : ": list failed: " + why4 + (part ? kept : "")));
     if (part) return { ...part, stale: true };
     if (s.stored) return { ...s.stored, stale: true };
     return { error: e };
@@ -8948,13 +9370,13 @@ function composedPage(key, build) {
   return items;
 }
 async function inTurn(list, n, fn, keyOf, perKey) {
-  const left2 = list.slice();
+  const left = list.slice();
   const running2 = /* @__PURE__ */ new Map();
   const worker = async () => {
     while (remaining() >= MIN_TIMEOUT_MS) {
-      const at = left2.findIndex((x2) => (running2.get(keyOf(x2)) || 0) < perKey);
+      const at = left.findIndex((x2) => (running2.get(keyOf(x2)) || 0) < perKey);
       if (at < 0) return;
-      const x = left2.splice(at, 1)[0];
+      const x = left.splice(at, 1)[0];
       const k = keyOf(x);
       running2.set(k, (running2.get(k) || 0) + 1);
       try {
@@ -9020,8 +9442,8 @@ async function categoryChannels(categoryId, opts) {
       const m = listMeta(st[i].key);
       return !!m && !!m.h && Date.now() - m.at < st[i].pol.fresh;
     };
-    const left2 = callStartedAt() + o.softMs - Date.now();
-    if (left2 >= MIN_TIMEOUT_MS) await within(left2, () => inTurn(later, MAX_IN_FLIGHT, (i) => fresh(i) ? null : load(i), (i) => st[i].m.src, MAX_PER_HOST), { strict: true });
+    const left = callStartedAt() + o.softMs - Date.now();
+    if (left >= MIN_TIMEOUT_MS) await within(left, () => inTurn(later, MAX_IN_FLIGHT, (i) => fresh(i) ? null : load(i), (i) => st[i].m.src, MAX_PER_HOST), { strict: true });
   }
   const lists = [];
   let stale = false, partial = false, failed = false, refreshable = 0, have = 0;
@@ -9082,7 +9504,7 @@ async function liveChannels(arg) {
       try {
         await searchSecondaries(r.members, idle);
       } catch (e) {
-        log8("secondary sources: " + why3(e));
+        log9("secondary sources: " + why3(e));
       }
     }
     if (!r || !r.items) return [];
@@ -9358,7 +9780,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
   if (cands.length === 1) return playAlone(cands[0], again);
   const now = Date.now();
   let list = drmDeclared ? cands : cands.filter((c) => !c.src.drm);
-  if (list.length < cands.length) log8("resolve " + tag + ": " + cands.filter((c) => c.src.drm).map((c) => c.src.id).join(", ") + " needs DRM (not declared), skipped");
+  if (list.length < cands.length) log9("resolve " + tag + ": " + cands.filter((c) => c.src.drm).map((c) => c.src.id).join(", ") + " needs DRM (not declared), skipped");
   const tier = (c) => c.dAt ? 2 : c.sick || catsInBackoff(c.src.id, now) ? 1 : 0;
   const order = (a, b) => tier(a) - tier(b) || (a.fo ? 1 : 0) - (b.fo ? 1 : 0) || (a.dAt && b.dAt ? a.dAt - b.dAt : 0) || a.i - b.i;
   const mark = (c) => ({
@@ -9370,7 +9792,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
   });
   list = list.map(mark).sort(order);
   const lane = costLane(list, tier);
-  if (lane) log8("resolve " + tag + ": " + lane);
+  if (lane) log9("resolve " + tag + ": " + lane);
   const steps = [];
   let userMessage = "";
   let probes = 0;
@@ -9424,7 +9846,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
     if (c.acct) strikes.set(c.acct, (strikes.get(c.acct) || 0) + 1);
   };
   const passed = (x) => !!x.acct && (strikes.get(x.acct) || 0) >= ACCOUNT_STRIKES;
-  const left2 = list.slice();
+  const left = list.slice();
   let ask2 = typeof more === "function" ? more : null;
   const auditioned = /* @__PURE__ */ new Set();
   const auditionKey = (x) => x.acct || x.ref;
@@ -9446,8 +9868,8 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
       startAhead(x, o, PROBE_TIMEOUT_MS);
     }
   };
-  for (let k = 0; left2.length; k++) {
-    if (ask2 && left2.every(passed)) {
+  for (let k = 0; left.length; k++) {
+    if (ask2 && left.every(passed)) {
       const fn = ask2;
       ask2 = null;
       let extra = [];
@@ -9461,26 +9883,26 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
         if (c2 && (drmDeclared || !c2.src.drm)) {
           const x = mark({ ...c2, fo: true });
           list.push(x);
-          left2.push(x);
+          left.push(x);
         }
       }
-      left2.sort(order);
-      costLane(left2, tier);
+      left.sort(order);
+      costLane(left, tier);
     }
     let at = 0;
-    if (passed(left2[0])) {
-      const t02 = tier(left2[0]);
-      const hop = left2.findIndex((x) => tier(x) === t02 && !passed(x) && !x.heard && !(x.fo && auditioned.has(auditionKey(x))));
+    if (passed(left[0])) {
+      const t02 = tier(left[0]);
+      const hop = left.findIndex((x) => tier(x) === t02 && !passed(x) && !x.heard && !(x.fo && auditioned.has(auditionKey(x))));
       if (hop > 0) at = hop;
     }
-    let audition = at > 0 && left2[at].fo && left2.slice(0, at).some((x) => !x.fo);
+    let audition = at > 0 && left[at].fo && left.slice(0, at).some((x) => !x.fo);
     if (audition && auditioned.size >= AUDITIONS_MAX) {
       at = 0;
       audition = false;
     }
-    if (audition) auditioned.add(auditionKey(left2[at]));
-    const c = left2.splice(at, 1)[0];
-    const rest = left2;
+    if (audition) auditioned.add(auditionKey(left[at]));
+    const c = left.splice(at, 1)[0];
+    const rest = left;
     const full = k === 0 ? MEMBER_FIRST_MS : MEMBER_NEXT_MS;
     const share = !c.src.blind && rest.some((x) => x.src.blind && !x.fo && !x.dAt) ? Math.min(full, SCRAPER_SHARE_MS) : full;
     if (!c.src.blind && remaining() < MEMBER_MIN_MS) {
@@ -9535,7 +9957,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
         continue;
       }
       if (v !== "ok") {
-        left2.splice(at, 0, { ...c, out, heard: v || "unprobed" });
+        left.splice(at, 0, { ...c, out, heard: v || "unprobed" });
         steps.push(c.src.id + " not confirmed (" + (v || "not probed") + "), after the others");
         continue;
       }
@@ -9560,7 +9982,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
     }
     if (!out.mime) out.mime = HLS4;
     steps.push(c.src.id + " ok in " + (Date.now() - t0) + " ms (" + (c.i + 1) + " of " + cands.length + ")");
-    log8("resolve " + tag + " (" + cands.length + " members): " + steps.join("; "));
+    log9("resolve " + tag + " (" + cands.length + " members): " + steps.join("; "));
     const others = list.filter((x) => x.ref !== c.ref).slice(0, ALTERNATIVES_MAX);
     const E4 = en4();
     const seenLabels = /* @__PURE__ */ new Map();
@@ -9578,7 +10000,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
   }
   await settle();
   const n = cands.length;
-  log8("resolve " + tag + " (" + n + " members): " + (steps.join("; ") || "nothing tried"));
+  log9("resolve " + tag + " (" + n + " members): " + (steps.join("; ") || "nothing tried"));
   const E3 = en4();
   throw kino.error(
     "unavailable",
@@ -9604,10 +10026,10 @@ async function resolveLive(ref, siblings) {
     if (streak >= 2) {
       demote(prev.member, DEMOTE_MS);
       refusedAcct = accountOfLive(prev.member);
-      log8(after + " (" + streak + " in a row) \u2192 the member it played is demoted for " + Math.round(DEMOTE_MS / M2) + " min");
+      log9(after + " (" + streak + " in a row) \u2192 the member it played is demoted for " + Math.round(DEMOTE_MS / M2) + " min");
     } else {
       suspect = prev.member;
-      log8(after + " \u2192 the member it played is checked before it plays again");
+      log9(after + " \u2192 the member it played is checked before it plays again");
     }
   }
   let served = null;
@@ -9625,7 +10047,7 @@ async function resolveLive(ref, siblings) {
       const oneAcct = accts.size === 1 && !accts.has(null) ? [...accts][0] : null;
       const others = oneAcct ? async () => {
         const more = (await stored()).filter((x) => !refs2.includes(x) && !!accountOfLive(x) && accountOfLive(x) !== oneAcct);
-        if (more.length) log8("resolve " + tag + ": every member on one account; + " + more.length + " on other panels (stored)");
+        if (more.length) log9("resolve " + tag + ": every member on one account; + " + more.length + " on other panels (stored)");
         for (const x of more) tried.add(x);
         return more;
       } : null;
@@ -9637,7 +10059,7 @@ async function resolveLive(ref, siblings) {
         if (![...accts].some(Boolean)) throw e;
         const more = (await stored()).filter((x) => !refs2.includes(x) && !tried.has(x) && !!accountOfLive(x));
         if (!more.length) throw e;
-        log8("resolve " + tag + ": every member failed, trying " + more.length + " stored copies on other accounts");
+        log9("resolve " + tag + ": every member failed, trying " + more.length + " stored copies on other accounts");
         const out = await playCandidates(more, tag);
         served = out.member;
         return out.stream;
@@ -9655,7 +10077,7 @@ async function resolveLive(ref, siblings) {
       if (refs.length > 1) throw e;
       const sib = await siblingsOf(String(ref));
       if (!sib.length) throw e;
-      log8("resolve " + tag + ": failed, trying " + sib.length + " stored sibling(s)");
+      log9("resolve " + tag + ": failed, trying " + sib.length + " stored sibling(s)");
       demote(String(ref), DEMOTE_MS);
       const out = await playCandidates(sib, tag);
       served = out.member;
@@ -9667,79 +10089,111 @@ async function resolveLive(ref, siblings) {
 }
 
 // src/catalog.js
-init_config();
-function notFound(why5) {
-  return kino.error("not_found", "Xuper: " + why5);
+function notFound(why4) {
+  return kino.error("not_found", "Xuper: " + why4);
 }
-var HOME_DEADLINE_MS = 9e3;
-var _portal;
-async function home() {
+async function home2() {
   if (!await currentBearer()) return [];
-  return homeRows({ deadline: Date.now() + HOME_DEADLINE_MS }, _portal);
-}
-async function browse2(ref, cursor) {
-  const r = decodeRef(ref);
-  if (r.kind !== "mnvcol") return { items: [], next: null };
-  if (!await currentBearer()) throw notActivated();
   try {
-    return await browse(ref, cursor || 1, _portal);
+    return await home();
   } catch (e) {
-    throw legacyError(e, "column");
+    throw mnvError(legacyError(e, "home"), e);
   }
 }
-async function categories2() {
-  return [];
+async function browse2(ref, cursor) {
+  if (!isRowRef(ref)) return { items: [], next: null };
+  if (!await currentBearer()) throw notActivated();
+  try {
+    return await browse(ref, cursor);
+  } catch (e) {
+    throw legacyError(e, "list");
+  }
+}
+async function categories3() {
+  if (!await currentBearer()) return [];
+  try {
+    return await categories2();
+  } catch (e) {
+    throw legacyError(e, "categories");
+  }
 }
 async function details2(ref) {
   if (decodeRef(ref).kind !== "legacy" || !await currentBearer()) return null;
-  let d;
   try {
-    d = await details(ref, {}, _portal);
+    return await details(ref);
   } catch (_) {
     return null;
   }
-  if (!d) return null;
-  const out = {};
-  for (const k of ["overview", "backdrop", "poster", "genres", "year", "rating", "ids"]) if (d[k] !== void 0) out[k] = d[k];
-  return out;
 }
 async function prepare() {
   return "skip";
 }
-async function search(query) {
-  const q = typeof query === "string" ? query : query && query.q;
+async function search3(query) {
   if (!await currentBearer()) return [];
-  return searchList(q, _portal);
+  try {
+    return await search2(query);
+  } catch (e) {
+    throw legacyError(e, "search");
+  }
 }
 async function episodes(ref) {
   const r = decodeRef(ref);
   if (r.kind === "legacy") {
     if (!r.isSeries) throw notFound("a 2.x movie has no chapters");
     if (!await currentBearer()) throw notActivated();
-    return episodesAnswer(r, await legacyChapters(r.contentId), lang() === "en");
+    const data = await chapterData(r.contentId);
+    const raw = chaptersOf(data, r.contentId);
+    const out = episodesAnswer(r, raw, lang() === "en");
+    return await withTmdb(out, raw, rawDetail(data, r.contentId));
   }
   throw notFound("no series behind this ref");
+}
+var TMDB_MS = 8e3;
+var IMDB3 = /^tt\d{7,}$/;
+async function withTmdb(out, raw, detail) {
+  let got;
+  try {
+    got = await enrich(detail, makeTmdb(), Date.now() + TMDB_MS);
+  } catch (_) {
+    return out;
+  }
+  const { extra, series } = got;
+  out.episodes.forEach((ep, i) => {
+    const t2 = extra.get(ep.number);
+    if (!t2) return;
+    if (t2.title && isGenericTitle2(raw.items[i].name)) ep.title = t2.title;
+    if (t2.still) ep.still = t2.still;
+    if (t2.overview) ep.overview = t2.overview;
+    if (t2.airDate) ep.airDate = t2.airDate;
+    if (t2.runtimeMinutes) ep.runtimeMinutes = t2.runtimeMinutes;
+  });
+  const tmdbId = series ? series.tmdbId : 0;
+  if (IMDB3.test(detail.imdb)) out.series = { ids: tmdbId > 0 ? { imdb: detail.imdb, tmdb: tmdbId } : { imdb: detail.imdb }, title: series?.title ?? "", poster: series?.poster ?? "", backdrop: series?.backdrop ?? "" };
+  else if (series) out.series = { ids: { tmdb: series.tmdbId }, title: series.title, poster: series.poster, backdrop: series.backdrop };
+  return out;
 }
 var CHAPTERS_TTL_MS = 30 * 6e4;
 var CHAPTERS_MAX = 8;
 var _chapters = /* @__PURE__ */ new Map();
-async function legacyChapters(seriesId) {
+async function chapterData(seriesId) {
   const now = Date.now();
   const hit = _chapters.get(seriesId);
-  if (hit && now - hit.at >= 0 && now - hit.at < CHAPTERS_TTL_MS) return hit.raw;
+  if (hit && now - hit.at >= 0 && now - hit.at < CHAPTERS_TTL_MS) return hit.data;
   let data;
   try {
     data = await chapterList(seriesId);
   } catch (e) {
     throw legacyError(e, "series");
   }
-  const raw = chaptersOf(data, seriesId);
-  if (raw.items.length) {
+  if (chaptersOf(data, seriesId).items.length) {
     _chapters.delete(seriesId);
-    _chapters.set(seriesId, { at: now, raw });
+    _chapters.set(seriesId, { at: now, data });
     while (_chapters.size > CHAPTERS_MAX) _chapters.delete(_chapters.keys().next().value);
   }
-  return raw;
+  return data;
+}
+async function legacyChapters(seriesId) {
+  return chaptersOf(await chapterData(seriesId), seriesId);
 }
 function legacyError(e, what) {
   const code = portalCodeOf(e);
@@ -9747,7 +10201,7 @@ function legacyError(e, what) {
   const user = e && typeof e.userMessage === "string" && e.userMessage ? { userMessage: e.userMessage } : void 0;
   if (code === "portal100006" || code === "portal100004" || msg.includes("\u4E0D\u5B58\u5728")) return kino.error("not_found", "Xuper: masnew " + (code || "gone") + " (" + what + ")");
   if (code === "portal100024") return kino.error("geo_blocked", "Xuper: masnew portal100024 (" + what + ")", user);
-  if (e && typeof e.code === "string" && e.code === "auth_required") return e;
+  if (e && typeof e.code === "string" && (e.code === "auth_required" || e.code === "not_found")) return e;
   const reason = code || e && (e.code || e.name) || "error";
   return kino.error("unavailable", "Xuper: masnew " + what + " failed (" + String(reason).slice(0, 40) + ")", user);
 }
@@ -9768,23 +10222,19 @@ async function legacyResolve(m) {
 function migrate2(input) {
   return migrate(input, (code) => "xuper_" + hashId(code));
 }
-function playable(r) {
+function playable2(r) {
   return r.kind === "live" || r.kind === "legacyLive" || r.kind === "legacy";
 }
 async function resolve2(ref) {
   const r = decodeRef(ref);
-  if (!playable(r)) throw notFound("ref not playable");
+  if (!playable2(r)) throw notFound("ref not playable");
   if (!await currentBearer()) throw notActivated();
   if (r.kind === "live") return resolveLive(ref);
   if (r.kind === "legacyLive") return resolveLive(liveRef("xuper", r.code));
   return legacyResolve(r);
 }
 
-// src/screen.js
-init_api();
-
 // src/reauthNotice.js
-init_api();
 var NOTICE_ID = "reauth";
 function hasNotifications() {
   return typeof kino !== "undefined" && kino && kino.notifications && typeof kino.notifications.post === "function" && typeof kino.notifications.clear === "function";
@@ -9808,14 +10258,10 @@ async function syncReauthNotice() {
   }
 }
 
-// src/screenView.js
-init_config();
-
 // src/logo.js
 var X_LOGO_DATA = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAOTklEQVR4nOVaeXRU5dl/t3vvbNkIIewoS1hSkEWk7IIBFKES4gABEkETkEUwoIAiIliRLQqFgpAQ9iWtfJVFWcpSpVWLCG2pYmWRpYjZyMwkmbl37rv03DuTENLPZCJ4vpPz/c5k/piZ8z7L+yy/57mBkr0jqMtAoI4DgToOBOo4EKjjQKCOA4E6DgTqOBCo40CgjgOBOg4S4u8ghNV8K4T4aeJhtceGcnJIBggBdN0PIQqKEwDA4LsQhhKSRDjnoJZACFFKORd3rKjQ1vxECIExrt7Img0InNIwtpGmqTBwcIUMQ3ugU3a7qFixWjlnQclBRf5XwUEdEcKazxcVFSHLshA8cByE0PhaGJ7hhlzk8pRRyqqxoWYDEAJM8700O82ZNKjEU4qJZEgy/S+EgADolM6c8cbRo59YIyOpTk35AggcUKYiDMpV4ABwQiSvu7B3n24bNqxUFIUxGlARI2y4BADOGJFIXl7Rk8Ofc+sUIfRjsQRrpNMQCk5ZVIT80YdbHu7W2dSgaurn5RcNGjT2/D8vWxxhpjbC/E25SCFMpwIBhQCcYOIrK23TqunxY3uaNWvyY3IZo0lJz+w/eFq22auJz5oNAIAjRPxerXnTyGMndrdu2UKnOkbIvAMkAGCcyUT6+sKlhIRxeYVu2SJzfsdbpj+F8WdeAcJQV7WYeo4jR3Z36tSeMV5QVJT13iaIrS534YQJyfHt21NKCcETnnlh2/Y9lrDmzIhMcE8GAIFkSS7zuH7Zs8Ohj3aEhduB4BgQI5KMYDKuSCLSiZOfDh+eSoWCMGZmdBkCBIBccMSNqEKQM06g78D+HQMH9vXrKmdgZOKzh46dBtSbmDRoS84ai0WRZWXunEXLV/zW6oihAv1ILtWiDyABoa5r9vDwzz89l5b2shFERt7xoH4AYkIopQMH9NqwYTlVPdAMvAA4EAIKKAAyTdXVko1Z7w4c2FfVVFmyTErLOPTJNyi2/Qin83d7cux2mywrmSvXLV+xymqPYkyrWbkQDIAQQAGBn2qWyOi97x+cM2cJxrJZc8p9LADGWNf18eNGvrVkrq+kmCBs5gCHkHNo2IAR0UpcS5fNG5c8skz1WhTLvLmLt3/wV9SsbZe4+pvWvwEgw5js3Pn+y3MWWR0xQrCQvBuC+qaCRnHAlDIlIvqddzasWr2VEJlSWvmXBBNK9Xlzp0+Zkup1F8iSjATAQkAoiCR5Pd/PzEib89ILPp9qt9jWrslevmaHNa5L80iRm/1GZL1wguU//vGTyZNnW6w2s8qZcmtUL4QqFEhFZNafYO/kqpqbuzoxcQilOsZ3anEgbCilTzvTDh74c1hkJKU+IpGSYleSc8ie3RsZZYoi/2HvB8kT5iutegBQdij79V4PxwMAzp47P2RIYrFblxUHpyyQYABI1edArQ0IdFDuZ3YrPHR4c49HulJGjfpdDs45Quh2sWvw4DFnz34TXj/KU5DXv3+PAwd3Wi0KIeTTz/76xLCxuFkfL0Xbl090Du3HOb9x4/vHEp66fOWaxRZNhdW8gaBP7kMOVDmIc44V7CrRkpOnXr12neC7eARCiDEeXS9q1841zZvHeAry4uPb7dz5nt1uJYRc/PbimDHPsxaPujT69syhzqH9dOZ3uz1OZ+rlSzdtjijB9WD8BF/3jY1WPkswRi0O+3dX8seNn1FSWgohMulAEBgjXadt28Zt3vxux45Nc3M3NGnSUAiQn5/vfHpSga2zD4TPHtcvI92p6TpnMDU1/YsvztgjIrnury2nCiWE/jsEOYBGcyBE8boKRicP37VjjeAconK2F7BSCISgy+WJjIxgjPr9+rChzlNXFdagzage9XetnkUplSR50qSZWVk5trBGjGtIAJ0CKEWG4vva3YCoCiMrKNXtEfVzd++bv2AZJpixu4oSNCqoiIyMoDrFmKSnTTt5wQUat+nfFm9aNk2nTJLkt36dmZW12eqIZVQHHIrKPfz+GlDZloo3KABlui0ieumS9dnZuyVJolSvXDSg0QF1IpH5ryzYefCc0rpPa7u2c8WLkizJkrRl6+7XFrylOGK4GX5G1wi8/RwhVIkMGtzAZL5G5TG6LASIA8jUffuzBiX016lOzMIKAaCMEULWrcuZNiszrOcIq377yIbZneNbAwCOn/jTr4aPY0wCBAmTKDEoIKecAyRFhx5CoXChcr3vvAfsCtyeEIJhjPyaHhttO3Hy9+3iWjHGjFpEDUr84YFDSWNm4G6jOXV/sGzikL5dAQBfffXtY489WVhUpshWFsx+g4IDQZlhQL37ngMG+6k6L1X6hDGmKFJevjtp5DNXr10LjFpEImfOnEuZ8CKJH6Z6b6/NeHJI366csx9++MHpHJ+XX6pYbOXaBygrNe622rb10wwwY8bQNfDjQFODwVoUPMQYLgnGhYXFZaVlQnBJIlevXhszepLa5JEyqi8c3+s55+M6pV6vNjY57cKFS3ZjcmAVIgTgAAW4Q+3SOJSZWACD0wZeRuyXm2FOxOYnECPmZxYF7/2fLfHxHRijJSXeMWOn3uANGan/7KAHX39xrFmLYNrM105+/p0tLKZyyRLmPSCGIIQGhagNQgyhQHFgd7vHtMFke5AjqpduzF7ap1d3v98PIZyYOvnsFU007jigY/TaRc/rOicSeXn+0twDn0W07MR1n65rFVkUlGHy7dpWoRANqDxVVPUQQlgtcS1bumC08ymfqsmynDFz/t7jX0utu7WLotszp8kyliTy7ursd7IPK7FtwtSbB/Zt7dWrq+r1YELKXRGYpDmsRKvuVwhVNrKq9oQQryt/xsz0l2ana5pmtSiZy1f/ZuuJsN6jbb5buzNnNKwfBQDY8/7+l9/eGd6kDbt5btP2FQmDBzRu1iQhITG/wCMrEqNMBKgnhATh6ibIapWrLYQkEa/rdtLTw1euXKCqqqIoe363b+7CNVG9n2S+sl1vp8W3bQkAOPXp6fSMTKVRXOm18+uWzxr8eIKqqh3ax23dtt7YJzF/IK0Cu4ufvRMLY2FjjIoES2XFnl59uuVsWikAs1gsp/78l/RJL0UPfr7ET347bcDAnr8QAHx7+Xry5MX+ei181//25ixn6sQUXdcVRfHrdNBj/VZmLtR8hRhjs7GYY2i1I/y9NLKg/oElCcFE86otW8SeOJnbtGkshOjixSsDBiZ62yd6HA8sfKLJ6+mD/JyVujwJY2b9LV/GRdfTh/9i3boVlDJMcMDblDGJkBcz5q5etcrqaMI55UwHkAAcHXoq18oAAY1CZNBl4WcOGzlyeHv37g9RxtzukoR+iZfq91Q7DUxpUbpp9nCdCsBF0rOvfnjeLUGtV4R28uM9gQ595zhh3CZjbMSIUYcPHbOHNfBrXoCkWhlQqxASxm4BIoMKMTUnZ0X37g/5dY0xPjYp9RulnXhk5IAGvnUzhnEGZEIyFq09+M+yeg0bsSunL1w4f+LExxhjznkFPzeCBgBFlnNyNrZr39Zb5iakhk3oTzaAB3wPAYSIaKWud959fcRTQzRNkyVl8nMvHL8Bw341tV1Y0bbp/WVobCiWr9+77vCVmLgO7rOHEWd5RaUpKemXr3wXsOGOeIQoZY0aNti1a0tUlI1StfIV3S8DjG1mIPoxIarHNWfe1BemTfCpmqIor73y5tbDX9Ubt1Bht7eldW8YYUeEbNt/8tXfn4/p/Kj3iw+Fq1AAbLfbvv/emzJ+usdTUmVpjjHSqb9L544bNqxl1GeMGvBnaGQCQEJkn7tg7LiRby95RdVUq0V5b33WkrX7YlIzdX/Z1uTWHRpFAYg//vLb53NOOXoM0M4f91//Giky4pRSvz0s/LPPvpg2fZ6xE7h7biSY6FR/OumpxYvf0LxF5R06JIS2WjQbls/tfnRA7wMHNsoSlmXlwMGjSc70qDFZ2gOt1w9Fyd0f4IxfuHrr8aXHPQ92Vf6y9/bRHbLFIoQuOIMGb+KSpJR6Ct/89Suvzc8wBh1yVxtlxvCAU56ZvmPHUYvDzhi/bwZgTNSy0nZxDxw/sSc2JgpjfObMl4MGp5Ce88RDw4hS+EiDYvfNG4pMLheVFTV72HbldEH2YmSRkbGSA8yYtJixB0bG1OzzFuzZnTVq1EhKqdkBKgzghODDR089MSTVEh5ZiaveG5XASNJVLTYmIjd3beOG9TnnV6//25n0LI9LkTs5NV5GedSxGyogLQWAjp4POi79vWDzMkkmFdtTI+DNqBCMC4Qk2TFlSkbrNq26dnmIMY4xMkeZoDi/VvM+tDJqiDaIkO7XCNK3bl3VqWM7XfeXlnlHjUi5aetr651a5svHGFtlR2zzVhHt4qP7dYkSBYW/WUAhFVgqH+GMGhCYGBkCuuCE2FwuOnZc2q1beRibT5kYr8D9pBJGSeZCIXzb9swhg/sGPklNmXqmuFX9oa+qFEm2SGYLFw4rs9hRpCJ78n9YNIPdvoVkmfHgft3cVKPgsyljTQx1Sq328H9duDJh4hS/38gEbEKWJYSQxWKplQHVhRCEUPN6R41PbBvX+pNTn1utlk3Z2/d99GXjpDfVm/+QEIClNmCRsU3ixdji8hfvXuP910UUYQeUmhoH9hdm8ARODPA1CBjz28Oijx45OWPmnPS08X6/bu5guKJIF77+CiAS+mPPGpMY2qyKT/WZjoSqV1XsYZxTc55EAeoYeDonOBU6hYoCjBJZdRtZ9VDzKwiR5vNa7RbzoV7QNmGsau5akN2jAcYm1CjMpkMxRsZjASMp75ZgPm01MrXSgjEUIIT/u9rUqpGFUIVweZ5AwxiTT9yRVUmmMU+BWoJzVpU63ClIISGU58TVfVkbWT/h/P8H/yuBQB0HAnUcCNRxIFDHgUAdBwJ1HAjUcSBQx4H+rxW4V/wHCt8U7h3znkwAAAAASUVORK5CYII=";
 
 // src/screenView.js
-init_api();
 var en5 = () => lang() === "en";
 var HTTP = /^https?:\/\//;
 var PRESS_MS = 3e4;
@@ -10207,13 +10653,13 @@ function catalogView({ device = "phone", rows = null, loading = false, failed = 
     body: { type: "Column", key: "page", children: [busyBar(), content, searchSheet()] }
   };
 }
-function deportesView({ device = "phone", cats, cat, channels: channels2, chLoading = false, chFailed = false, chOffline = false, timers = [], shown = LV_STEP, page = 0 }) {
+function deportesView({ device = "phone", cats, cat, channels: channels2, chLoading = false, chFailed = false, chOffline = false, timers = [], shown = LV_STEP, page: page2 = 0 }) {
   const head2 = [];
   if (Array.isArray(cats) && cats.length > 1) head2.push(categoryPicker("sportsCat", cats, cat));
   return {
     type: "Scaffold",
     ...scaffoldChrome(device, "deportes", []),
-    body: livePage("sp", head2, { channels: channels2, loading: chLoading, failed: chFailed, offline: chOffline, shown, page, cat, device }),
+    body: livePage("sp", head2, { channels: channels2, loading: chLoading, failed: chFailed, offline: chOffline, shown, page: page2, cat, device }),
     ...timers && timers.length ? { every: timers } : {}
   };
 }
@@ -10230,14 +10676,14 @@ function categoryPicker(key, cats, cat) {
     options: cats.slice(0, 500).map((c) => ({ value: String(c.id), label: String(c.title), labelEn: String(c.title) }))
   };
 }
-function pageRow(p, page, pages2, total) {
+function pageRow(p, page2, pages2, total) {
   const E3 = en5();
-  const from = page * LV_PAGE + 1, to = Math.min(total, (page + 1) * LV_PAGE);
+  const from = page2 * LV_PAGE + 1, to = Math.min(total, (page2 + 1) * LV_PAGE);
   const where = (enL) => enL ? `${from}\u2013${to} of ${total}` : `${from}\u2013${to} de ${total}`;
   const kids = [];
-  if (page > 0) kids.push({ type: "TextButton", key: p + "Prev", icon: "arrow_back", labelText: E3 ? `Previous ${LV_PAGE}` : `Anteriores ${LV_PAGE}`, labelTextEn: `Previous ${LV_PAGE}`, onPressed: busyEvent("lvPage", String(page - 1)) });
+  if (page2 > 0) kids.push({ type: "TextButton", key: p + "Prev", icon: "arrow_back", labelText: E3 ? `Previous ${LV_PAGE}` : `Anteriores ${LV_PAGE}`, labelTextEn: `Previous ${LV_PAGE}`, onPressed: busyEvent("lvPage", String(page2 - 1)) });
   kids.push({ type: "Text", key: p + "Where", text: where(E3), textEn: where(true), style: "caption", color: "muted", flex: 1, textAlign: "center", maxLines: 1 });
-  if (page + 1 < pages2) kids.push({ type: "TextButton", key: p + "Next", icon: "arrow_forward", labelText: E3 ? `Next ${LV_PAGE}` : `Siguientes ${LV_PAGE}`, labelTextEn: `Next ${LV_PAGE}`, onPressed: busyEvent("lvPage", String(page + 1)) });
+  if (page2 + 1 < pages2) kids.push({ type: "TextButton", key: p + "Next", icon: "arrow_forward", labelText: E3 ? `Next ${LV_PAGE}` : `Siguientes ${LV_PAGE}`, labelTextEn: `Next ${LV_PAGE}`, onPressed: busyEvent("lvPage", String(page2 + 1)) });
   return { type: "Row", key: p + "Pages", gap: 8, crossAxisAlignment: "center", children: kids };
 }
 var KINO_ID = /^[A-Za-z0-9._~-]{1,128}$/;
@@ -10264,8 +10710,8 @@ function catTag(cat) {
   for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
   return "h" + h.toString(36);
 }
-function channelGridKey(p, cat, page = 0) {
-  return p + "Grid" + (cat ? "-" + catTag(cat) : "") + (page > 0 ? "-p" + page : "");
+function channelGridKey(p, cat, page2 = 0) {
+  return p + "Grid" + (cat ? "-" + catTag(cat) : "") + (page2 > 0 ? "-p" + page2 : "");
 }
 function channelTile(it, key, device, httpOk2) {
   const E3 = en5();
@@ -10319,7 +10765,7 @@ function channelTiles(p, items, from, device) {
     return it.adult ? { type: "titleCard", key, size: "small", item: it } : channelTile(it, key, device, httpOk2);
   });
 }
-function channelBody(p, { channels: channels2, loading, failed, offline, shown = LV_STEP, page = 0, cat = "", device = "phone" }) {
+function channelBody(p, { channels: channels2, loading, failed, offline, shown = LV_STEP, page: page2 = 0, cat = "", device = "phone" }) {
   const E3 = en5();
   const out = [];
   if (Array.isArray(channels2)) {
@@ -10340,7 +10786,7 @@ function channelBody(p, { channels: channels2, loading, failed, offline, shown =
       return out;
     }
     const pages2 = Math.ceil(items.length / LV_PAGE);
-    const pg = Math.min(Math.max(0, page), pages2 - 1);
+    const pg = Math.min(Math.max(0, page2), pages2 - 1);
     const onPage = items.slice(pg * LV_PAGE, (pg + 1) * LV_PAGE);
     const n = Math.min(onPage.length, Math.max(LV_STEP, shown));
     const drawn = onPage.slice(0, n);
@@ -10408,14 +10854,14 @@ function vivoView({
   offline = false,
   timers = [],
   shown = LV_STEP,
-  page = 0
+  page: page2 = 0
 }) {
   const head2 = [];
   if (Array.isArray(cats) && cats.length > 1) head2.push(categoryPicker("liveCat", cats, cat));
   return {
     type: "Scaffold",
     ...scaffoldChrome(device, "vivo", []),
-    body: livePage("vivo", head2, { channels: channels2, loading, failed, offline, shown, page, cat, device }),
+    body: livePage("vivo", head2, { channels: channels2, loading, failed, offline, shown, page: page2, cat, device }),
     ...timers && timers.length ? { every: timers } : {}
   };
 }
@@ -10642,16 +11088,7 @@ function configView({ version, device = "phone", now = Date.now(), seeds = null,
   };
 }
 
-// src/screen.js
-init_config();
-init_xuper();
-init_seeds();
-
 // src/seedContrib.js
-init_xuper();
-init_api();
-init_liveGate();
-init_store();
 var CONTRIB_INTERVAL_MS = 3 * 36e5;
 var VALIDATE_COLUMN = "masnew_movies";
 var REQUEST_MS = 1e4;
@@ -10662,13 +11099,13 @@ var MIN_WINDOW_MS = 4e3;
 var AT_KEY = "o2:contribAt";
 var CONTRIBUTE_SETTING = "contributeSeeds";
 var OPTIONAL_EXTRAS = ["customer"];
-var str5 = (v) => typeof v === "string" ? v : v === null || v === void 0 ? "" : String(v);
+var str6 = (v) => typeof v === "string" ? v : v === null || v === void 0 ? "" : String(v);
 var WORD3 = /^[A-Za-z0-9_-]{1,24}$/;
 function trace(event, fields) {
   const parts2 = ["seed_contrib", event];
   for (const [k, v] of Object.entries(fields || {})) {
     if (v === void 0 || v === null) continue;
-    const s = typeof v === "boolean" ? v ? "1" : "0" : str5(v);
+    const s = typeof v === "boolean" ? v ? "1" : "0" : str6(v);
     parts2.push(k + "=" + (WORD3.test(s) ? s : "?"));
   }
   try {
@@ -10698,9 +11135,9 @@ function contribInfo() {
 function buildSeed(sn, act) {
   const seed = {
     sn,
-    userId: str5(act.userId),
-    userToken: str5(act.userToken),
-    jwtToken: str5(act.jwtToken || ""),
+    userId: str6(act.userId),
+    userToken: str6(act.userToken),
+    jwtToken: str6(act.jwtToken || ""),
     mintedAt: Math.floor(Date.now() / 1e3)
   };
   for (const k of OPTIONAL_EXTRAS) {
@@ -10746,12 +11183,12 @@ async function maybeContribute({ deadline: deadline2 = Infinity } = {}) {
         return null;
       }
       const seed = buildSeed(m.sn, m.act);
-      const left2 = end - Date.now();
-      if (left2 < 500) {
+      const left = end - Date.now();
+      if (left < 500) {
         trace("send", { ok: false, why: "time" });
         return null;
       }
-      const r = await postSeed(seed, Math.min(REQUEST_MS, left2));
+      const r = await postSeed(seed, Math.min(REQUEST_MS, left));
       if (!r.ok) {
         trace("send", { ok: false, code: r.status });
         return null;
@@ -10770,78 +11207,7 @@ async function afterHome(homeStartedAt) {
   return maybeContribute({ deadline: deadline2 });
 }
 
-// src/mnvDiag.js
-init_store();
-init_xuper();
-var KEY = "o2:mnv:diag";
-var EVERY_MS = 10 * 6e4;
-var BUDGET_MS = 15e3;
-var PROBES = [
-  "masnew_Recommend",
-  "masnew_moviestv",
-  "masnew_seriestv",
-  "masnew_movies",
-  "masnew_series",
-  "masnew_anime",
-  "masnew_animetv",
-  "masnew_kids",
-  "masnew_cartoon"
-];
-var log9 = (line) => {
-  try {
-    kino.log("[mnv] " + line);
-  } catch (_) {
-  }
-};
-var clip = (v, n = 40) => String(v == null ? "" : v).replace(/[\r\n|]+/g, " ").slice(0, n);
-var why4 = (e) => clip(portalCodeOf(e) || e && (e.code || e.message || e.name) || "error", 60);
-function diagDue(now = Date.now()) {
-  const t2 = Number(getText(KEY));
-  return !(t2 > 0 && now - t2 >= 0 && now - t2 < EVERY_MS);
-}
-function describe(resp) {
-  const rows = resp && typeof resp === "object" ? Array.isArray(resp.recommendList) ? resp.recommendList : Array.isArray(resp.columnList) ? resp.columnList : [] : [];
-  const cards = columnCards(resp);
-  const names = rows.slice(0, 12).map((r) => r && typeof r === "object" ? clip(r.name ?? r.columnName ?? r.title) + "#" + clip(r.columnId ?? "", 20) + "/" + clip(r.columnCode ?? r.code ?? "", 30) : "?").join("|");
-  const top = cards.slice(0, 2).map((c) => clip(c && (c.name ?? c.title), 30)).join("|");
-  return `cols=${rows.length} cards=${cards.length} names=[${names}] top=[${top}]`;
-}
-async function runDiag(portal) {
-  if (!diagDue()) return false;
-  setText(KEY, String(Date.now()));
-  const call3 = portal || (await Promise.resolve().then(() => (init_xuper(), xuper_exports))).portalRequest;
-  const end = Date.now() + BUDGET_MS;
-  const probe2 = async (tag, code) => {
-    if (Date.now() > end) return log9(`${tag} ${code} SKIP budget`);
-    try {
-      log9(`${tag} ${code} ok ${describe(await call3("getNextColumns", { columnCode: code, pageNum: 1, pageSize: 5, version: "" }))}`);
-    } catch (e) {
-      log9(`${tag} ${code} FAIL ${why4(e)}`);
-    }
-  };
-  try {
-    log9("diag start v=1");
-    for (const col of COLUMNS) for (const code of col.codes) await probe2("col", code);
-    for (const code of PROBES) if (!COLUMNS.some((c) => c.codes.includes(code))) await probe2("probe", code);
-    try {
-      const resp = await call3("v3/searchByName", { value: "a", type: "0", columnId: "", filter: "", pageNum: 1, pageSize: 5 });
-      const items = searchCards(resp);
-      log9(`search a ok items=${items.length} top=[${items.slice(0, 3).map((c) => clip(c && (c.name ?? c.title), 40)).join("|")}]`);
-    } catch (e) {
-      log9(`search a FAIL ${why4(e)}`);
-    }
-    log9("diag end");
-  } catch (e) {
-    log9(`diag FAIL ${why4(e)}`);
-  }
-  return true;
-}
-
-// src/screen.js
-init_store();
-
 // src/devices.js
-init_api();
 var TIMEOUT_MS = 4e3;
 var MAX_ROWS = 12;
 var MAX_NAME = 40;
@@ -11004,11 +11370,10 @@ async function screen(arg) {
   const loading = rows === null && !state2.mnvTried;
   const every = [];
   if (loading) every.push({ ms: 1e3, event: "mnvLoad" });
-  else if (!state2.mnvDiag && diagDue()) every.push({ ms: 1e3, event: "mnvDiag" });
   const view = catalogView({ device, rows, loading, failed: rows === null && !!state2.mnvTried });
   return every.length ? { ...view, every } : view;
 }
-var ROWS_KEY = "o2:mnv:rows";
+var ROWS_KEY = "o2:mnv:rows2";
 var ROWS_TTL_MS = 20 * 6e4;
 var _rows = null;
 function homeRowsNow() {
@@ -11018,8 +11383,11 @@ function homeRowsNow() {
   }
   return _rows && Date.now() - _rows.at < ROWS_TTL_MS && _rows.rows.length ? _rows.rows : null;
 }
+var SCREEN_ROWS = 12;
+var SCREEN_CARDS = 20;
+var card2 = ({ overview, genres, runtimeMinutes, ...c }) => c;
 async function loadHomeRows() {
-  const rows = await home();
+  const rows = (await home2()).slice(0, SCREEN_ROWS).map((r) => ({ ...r, items: r.items.slice(0, SCREEN_CARDS).map(card2) }));
   _rows = { at: Date.now(), rows };
   if (rows.length) setJson(ROWS_KEY, _rows, { ttlMs: ROWS_TTL_MS });
   return rows.length;
@@ -11032,8 +11400,8 @@ function slog(line) {
 }
 async function signInFailed(e, via) {
   const banner = activateBanner(e);
-  const why5 = identityWhy(e);
-  slog("sign-in via=" + via + " FAILED cause=" + activateCause(e) + (why5 ? " why=" + why5 : "") + " -> banner=" + banner + " code=" + (e && e.code || "-") + " msg=" + String(e && e.message || e).slice(0, 160));
+  const why4 = identityWhy(e);
+  slog("sign-in via=" + via + " FAILED cause=" + activateCause(e) + (why4 ? " why=" + why4 : "") + " -> banner=" + banner + " code=" + (e && e.code || "-") + " msg=" + String(e && e.message || e).slice(0, 160));
   reportActivate(e, via);
   markReauthNeeded(banner);
   await syncReauthNotice();
@@ -11166,25 +11534,22 @@ async function onEvent(e, val, state2) {
       try {
         await loadHomeRows();
       } catch (err) {
-        slog("mnv home failed: " + String(err && (err.code || err.message) || err).slice(0, 80));
+        slog("mnv home failed: " + String(err && (err.mnv || err.code || err.message) || err).slice(0, 160));
       }
       return { state: { mnvTried: true, mnvRev: Date.now(), ...TICK_HIDE_BUSY } };
     }
-    case "mnvDiag":
-      await runDiag();
-      return { state: { mnvDiag: true, ...TICK_HIDE_BUSY } };
     case "lvMore": {
       const shown = Math.min(LV_PAGE, (Number(state2.lvShown) || LV_STEP) + LV_STEP);
       return shown === Number(state2.lvShown) ? {} : { state: { lvShown: shown } };
     }
     case "lvPage": {
-      const page = Math.max(0, Math.floor(Number(val) || 0));
-      return { state: { lvPage: page, lvShown: null }, ui: HIDE_BUSY };
+      const page2 = Math.max(0, Math.floor(Number(val) || 0));
+      return { state: { lvPage: page2, lvShown: null }, ui: HIDE_BUSY };
     }
     case "lcFill": {
-      const { n, left: left2 } = await fillScreenCategories();
+      const { n, left } = await fillScreenCategories();
       const ticks = (Number(state2.lcN) || 0) + 1;
-      const done = left2 === 0 || ticks >= LC_FILL_MAX_TICKS;
+      const done = left === 0 || ticks >= LC_FILL_MAX_TICKS;
       return { state: { lcN: ticks, ...n ? { lcRev: Date.now() } : {}, ...done ? { lcTried: true } : {}, ...TICK_HIDE_BUSY } };
     }
     case "reloadVivo": {
@@ -11258,17 +11623,11 @@ async function screenEvent(ev) {
     if (e === "lcFill") return { state: { lcTried: true, ...TICK_HIDE_BUSY } };
     if (e === "devices") return { state: { devTried: true } };
     if (e === "mnvLoad") return { state: { mnvTried: true, ...TICK_HIDE_BUSY } };
-    if (e === "mnvDiag") return { state: { mnvDiag: true, ...TICK_HIDE_BUSY } };
     return { ui: HIDE_BUSY };
   }
 }
 
-// src/plugin.js
-init_flight();
-
 // src/upgrade.js
-init_store();
-init_api();
 var ORPHAN_KEYS = ["o2:cat", "o2:catm", "o2:mat", "o2:matm", "o2:ix", "o2:ixm", "o2:trial", "o2:contribTrialAt", "o2:contribTrialOff"];
 var _done = false;
 async function upgradeOnce() {
@@ -11293,8 +11652,6 @@ async function upgradeOnce() {
 }
 
 // src/plugin.js
-init_kinoGate();
-init_api();
 async function begin(name) {
   beginCall();
   callFor(name);
@@ -11309,11 +11666,11 @@ async function screenEvent2(ev) {
   await begin("screenEvent");
   return old() ? { state: { kinoOld: true } } : screenEvent(ev);
 }
-async function home2() {
+async function home3() {
   await begin("home");
   if (old()) return [];
   const startedAt2 = Date.now();
-  const rows = await home();
+  const rows = await home2();
   try {
     Promise.resolve(afterHome(startedAt2)).catch(() => {
     });
@@ -11321,11 +11678,11 @@ async function home2() {
   }
   return rows;
 }
-async function search2(query) {
+async function search4(query) {
   await begin("search");
   if (old()) return [];
   try {
-    return await search(query);
+    return await search3(query);
   } catch (_) {
     return [];
   }
@@ -11355,10 +11712,10 @@ async function browse3(ref, cursor) {
   if (old()) throw updateKinoError();
   return browse2(ref, cursor);
 }
-async function categories3() {
+async function categories4() {
   await begin("categories");
   if (old()) return [];
-  return categories2();
+  return categories3();
 }
 async function migrate3(input) {
   await begin("migrate");
@@ -11388,10 +11745,10 @@ async function setupRun() {
 }
 export {
   browse3 as browse,
-  categories3 as categories,
+  categories4 as categories,
   details3 as details,
   episodes2 as episodes,
-  home2 as home,
+  home3 as home,
   job,
   liveCategories2 as liveCategories,
   liveChannels2 as liveChannels,
@@ -11400,7 +11757,7 @@ export {
   resolve3 as resolve,
   screen2 as screen,
   screenEvent2 as screenEvent,
-  search2 as search,
+  search4 as search,
   setupRun,
   setupStatus
 };

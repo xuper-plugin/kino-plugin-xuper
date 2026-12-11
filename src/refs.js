@@ -14,7 +14,6 @@
 // bare or xlive1:…).
 
 import { decodeMagis, legacyLiveCode } from "./legacy.js";
-import { columnOf } from "./masnewVod.js";
 
 // An aggregated live channel: "L:<source>:<channel>". <channel> is URL-encoded (a URL, an Xtream id, a slug, a base64
 // descriptor...), so it never collides with the ":" and "|" separators. <source> is a connector id with no ":"
@@ -45,8 +44,6 @@ function liveMember(part) {
 
 export function decodeRef(ref) {
   const raw = String(ref || "");
-  const col = columnOf(raw);
-  if (col) return { kind: "mnvcol", code: col };   // a masnew VOD column's "Ver más" (src/masnewVod.js)
   let s = raw;
   let quality = "";
   const bar = s.indexOf("|");

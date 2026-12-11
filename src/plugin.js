@@ -25,7 +25,7 @@ const old = () => kinoTooOld();
 export async function screen(arg) { await begin("screen"); return old() ? updateKinoView() : scr.screen(arg); }
 export async function screenEvent(ev) { await begin("screenEvent"); return old() ? { state: { kinoOld: true } } : scr.screenEvent(ev); }
 
-// Kino Home rows (masnew's VOD columns, src/masnewVod.js; none without a Bearer).
+// Kino Home rows (masnew's classified VOD rows, src/vod/vod.js; none without a Bearer).
 // After Home is served, maybe share one fresh anonymous seed (src/seedContrib.js: best-effort, never fails Home). Kino
 // delivers the rows only once the call's fetches settle, so the mint is bounded by Home's own budget.
 export async function home() {

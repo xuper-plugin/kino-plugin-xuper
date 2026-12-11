@@ -1,4 +1,4 @@
-// NOTE: Title/season cleanup: no importer since the Oleada catalog left (3.2.0); kept for the masnew VOD catalog (TODO masnewVod).
+// Title/season cleanup (used by src/vod/), ported from Xuper 2.x.
 // The name a series goes by on TMDB, from the portal's title (ported from Xuper 2.x titleClean.js / seasonTag.js). The portal
 // keeps every season as its own title and tags it with the dub and the season: "Dragón Ball Kai español T2". TMDB knows the
 // series as "Dragon Ball Kai", so a lookup by the portal's title finds nothing; this takes the tags off. Used only for the

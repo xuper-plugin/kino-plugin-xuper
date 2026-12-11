@@ -14,6 +14,8 @@ export const MAGIS_PREFIX = "magis1";
 const LIVE_PREFIX = "xlive1:";
 /** The program types the portal serves by chapters. */
 const SERIES = new Set(["teleplay", "series", "variety"]);
+/** Whether a portal programType is served by chapters. */
+export const isSeries = (programType) => SERIES.has(programType);
 const INT = /^[+-]?\d+$/;
 /** A bare live channel code: Kino's item id pattern, as 2.x's liveChannels handed it out. */
 const CHANNEL_CODE = /^[A-Za-z0-9._~-]{1,128}$/;

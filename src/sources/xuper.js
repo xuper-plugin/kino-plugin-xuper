@@ -541,7 +541,7 @@ async function withSession(step, opts = {}) {
 
 /** One authenticated portal call as a step of its own. */
 const call = (path, bean, opts) => withSession((s) => portalCall(path, bean, sessionOpts(s)), opts);
-/** The same call for src/masnewVod.js (the VOD catalog): `portalRequest(path, bean)` → the decoded answer. */
+/** The same call for src/vod/vod.js (the VOD catalog): `portalRequest(path, bean)` → the decoded answer. */
 export const portalRequest = call;
 
 /** For the Ajustes card (src/seeds.js status): the session kind, time left on a seed, the region, a backoff. */

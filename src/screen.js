@@ -36,7 +36,6 @@ import { sessionStatus } from "./sources/xuper.js";
 import { manualChange } from "./seeds.js";
 import { contribInfo } from "./seedContrib.js";
 import { home as catalogHome } from "./catalog.js";
-import { runDiag, diagDue } from "./mnvDiag.js";   // DIAG masnew: quitar tras verificar
 import { getJson, setJson } from "./store.js";
 import { devicesNow, devicesAsked, forgetDevices, loadDevices } from "./devices.js";
 
@@ -158,13 +157,12 @@ export async function screen(arg) {
   const loading = rows === null && !state.mnvTried;
   const every = [];
   if (loading) every.push({ ms: 1000, event: "mnvLoad" });
-  else if (!state.mnvDiag && diagDue()) every.push({ ms: 1000, event: "mnvDiag" });   // DIAG masnew: quitar tras verificar
   const view = catalogView({ device, rows, loading, failed: rows === null && !!state.mnvTried });
   return every.length ? { ...view, every } : view;
 }
 
-// ── Home's masnew VOD rows: memory first, then storage (20 min), else null ──
-const ROWS_KEY = "o2:mnv:rows";
+// ── Home's masnew VOD rows (src/vod/vod.js, 2.6.9's classified rows): memory first, then storage (20 min), else null ──
+const ROWS_KEY = "o2:mnv:rows2";   // 3.2.2: classified rows (3.2.1's "o2:mnv:rows" held masnew columns)
 const ROWS_TTL_MS = 20 * 60_000;
 let _rows = null;   // { at, rows }
 function homeRowsNow() {
@@ -173,8 +171,11 @@ function homeRowsNow() {
 }
 /** Test helper: forget the rows this runtime holds. */
 export function _resetHomeRows() { _rows = null; }
+// The screen draws a slimmer Home than the `home` export: 12 rails of 20 cards, no synopsis or genres (the tree and the stored rows stay small).
+const SCREEN_ROWS = 12, SCREEN_CARDS = 20;
+const card = ({ overview, genres, runtimeMinutes, ...c }) => c;
 async function loadHomeRows() {
-  const rows = await catalogHome();
+  const rows = (await catalogHome()).slice(0, SCREEN_ROWS).map((r) => ({ ...r, items: r.items.slice(0, SCREEN_CARDS).map(card) }));
   _rows = { at: Date.now(), rows };
   if (rows.length) setJson(ROWS_KEY, _rows, { ttlMs: ROWS_TTL_MS });
   return rows.length;
@@ -331,13 +332,9 @@ async function onEvent(e, val, state) {
     }
     case "mnvLoad": {
       // Timer: Home's masnew rows, once per opening (a timer's answer keeps only `state`).
-      try { await loadHomeRows(); } catch (err) { slog("mnv home failed: " + String((err && (err.code || err.message)) || err).slice(0, 80)); }
+      try { await loadHomeRows(); } catch (err) { slog("mnv home failed: " + String((err && (err.mnv || err.code || err.message)) || err).slice(0, 160)); }
       return { state: { mnvTried: true, mnvRev: Date.now(), ...TICK_HIDE_BUSY } };
     }
-    case "mnvDiag":
-      // DIAG masnew: quitar tras verificar. After Home drew; logs `[mnv]` lines, at most once per 10 min.
-      await runDiag();
-      return { state: { mnvDiag: true, ...TICK_HIDE_BUSY } };
     case "lvMore": {
       // The grid reached its last channel: show the rest of this page (src/screenView.js LV_STEP, LV_PAGE).
       const shown = Math.min(LV_PAGE, (Number(state.lvShown) || LV_STEP) + LV_STEP);
@@ -429,7 +426,6 @@ export async function screenEvent(ev) {
     if (e === "lcFill") return { state: { lcTried: true, ...TICK_HIDE_BUSY } };
     if (e === "devices") return { state: { devTried: true } };
     if (e === "mnvLoad") return { state: { mnvTried: true, ...TICK_HIDE_BUSY } };
-    if (e === "mnvDiag") return { state: { mnvDiag: true, ...TICK_HIDE_BUSY } };
     return { ui: HIDE_BUSY };   // never leave the busy bar spinning
   }
 }
