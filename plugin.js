@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.20";
+var PLUGIN_VERSION = "3.1.21";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -10922,6 +10922,11 @@ async function itemData(id, type, deadline2) {
   return authed("GET", `/item/${encodeURIComponent(id)}`, void 0, timeoutMs, void 0, deadline2);
 }
 async function home() {
+  if (!catalog()) {
+    await revalidateTl();
+    const first = tlHomeRows(null).map((r) => ({ ...r, title: rowNameEs(r.title), titleEn: r.title }));
+    if (first.length) return first;
+  }
   await Promise.all([revalidate({ catalog: true }), revalidateTl()]);
   const v2 = catalog();
   const tl = tlHomeRows(v2).map((r) => ({ ...r, title: rowNameEs(r.title), titleEn: r.title }));
@@ -12729,8 +12734,8 @@ async function screen(arg) {
   const device = arg && arg.device || "phone";
   if (notMemberActive()) return welcomeView({ error: "member", device });
   if (!await currentBearer()) {
-    if (!introSeen()) return introView(device);
-    return state2.actError ? welcomeView({ error: state2.actError, device }) : loadingView(device);
+    const gate2 = !introSeen() ? introView(device) : state2.actError ? welcomeView({ error: state2.actError, device }) : loadingView(device);
+    return !catalog() && !state2.catTried ? { ...gate2, every: [{ ms: 1e3, event: "catTick" }] } : gate2;
   }
   const nav = navName(state2.nav);
   if (nav === "config") {

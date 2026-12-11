@@ -1,5 +1,5 @@
 // TeleLatino's pre-built home (src/tlHome.js): the Populares tab's hero and rails, Kino's Home, the Spanish row names, the
-// hero's text, the search's adult/ids, `searchHere`, the movie's TMDB details and the 3.1.20 wiring.
+// hero's text, the search's adult/ids, `searchHere`, the movie's TMDB details and the 3.1.21 wiring.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -334,15 +334,71 @@ test("details: poster, backdrop and Spanish title from TMDB's /find by IMDb; the
 
 // ── wiring ──
 
-test("wiring: 3.1.20, a description, LF files, the home is fetched from a host fetchHosts covers, keys under o2:", () => {
-  assert.equal(PLUGIN_VERSION, "3.1.20");
-  assert.equal(MANIFEST.version, "3.1.20");
-  assert.equal(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version, "3.1.20");
+test("wiring: 3.1.21, a description, LF files, the home is fetched from a host fetchHosts covers, keys under o2:", () => {
+  assert.equal(PLUGIN_VERSION, "3.1.21");
+  assert.equal(MANIFEST.version, "3.1.21");
+  assert.equal(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version, "3.1.21");
   assert.equal(MANIFEST.description, "Películas, series y TV en vivo para Kino. Entra con un toque.");
   assert.equal(MANIFEST.fetchHosts, "any", "github.com and *.githubusercontent.com (the Release's redirect) are covered");
   assert.equal(new URL(TL_HOME_URL).hostname, "github.com");
   for (const f of ["../kino-plugin.json", "../plugin.js", "../src/tlHome.js", "../src/names.js"]) assert.ok(!readFileSync(new URL(f, import.meta.url), "utf8").includes("\r"), f + " is LF");
   assert.match(readFileSync(new URL("../src/tlHome.js", import.meta.url), "utf8"), /"o2:tlh"/);
   const bundle = readFileSync(new URL("../plugin.js", import.meta.url), "utf8");
-  assert.ok(bundle.includes("o2:tlh") && bundle.includes('"3.1.20"'), "the bundle is rebuilt");
+  assert.ok(bundle.includes("o2:tlh") && bundle.includes('"3.1.21"'), "the bundle is rebuilt");
+});
+
+// ── 3.1.21: the catalog downloads during the welcome; Home does not wait for it ──
+
+async function gate(storage) {
+  await device({ storage });
+  await api.clearBearer();
+  data._resetMemory();
+  beginCall();
+}
+const hasTick = (v) => (v.every || []).some((t) => t.event === "catTick");
+
+test("welcome views without a Bearer carry catTick while no catalog is stored; with one, or once tried, they do not", async () => {
+  const { "o2:intro": _i, ...noIntro } = noCatalog();
+  await gate(noIntro);
+  assert.ok(hasTick(await screen({ state: {} })), "introView");
+  assert.ok(!hasTick(await screen({ state: { catTried: true } })), "tried: once per opening");
+  await gate(noCatalog());
+  assert.ok(hasTick(await screen({ state: {} })), "loadingView");
+  await gate(storedCatalog());
+  assert.ok(!hasTick(await screen({ state: {} })), "with a catalog: no tick");
+  const { "o2:intro": _j, ...withCatNoIntro } = storedCatalog();
+  await gate(withCatNoIntro);
+  assert.ok(!hasTick(await screen({ state: {} })));
+});
+
+test("catTick without a Bearer downloads the catalog and does not throw", async () => {
+  const legacy = JSON.parse(readFileSync(new URL("./fixtures/home.reduced.json", import.meta.url), "utf8"));
+  await device({ storage: noCatalog(), routes: [
+    (url) => (url.endsWith("/home.json") && url !== TL_HOME_URL ? res(200, JSON.stringify({ ...legacy, generatedAt: 1794844780749 }), { ETag: '"e1"' }, { binary: true }) : undefined),
+    (url) => (url.endsWith("/matches.json") ? res(503, "") : undefined)] });
+  await api.clearBearer();
+  beginCall();
+  const out = await screenEvent({ name: "catTick", state: {} });
+  assert.equal(out.state.catTried, true);
+  assert.ok(data.catalog());
+});
+
+test("introView with every passes Kino's screen rules: no node dropped", { skip: !existsSync("C:/dev/kino-app/plugins/sdk/screen.mjs") }, async () => {
+  const { checkScreenTree } = await import(pathToFileURL("C:/dev/kino-app/plugins/sdk/screen.mjs").href);
+  const { "o2:intro": _i, ...noIntro } = noCatalog();
+  await gate(noIntro);
+  const v = await screen({ state: {} });
+  assert.ok(hasTick(v));
+  const r = checkScreenTree(v, "es", undefined, { apiVersion: MANIFEST.apiVersion });
+  assert.deepEqual(r.dropped, []);
+});
+
+test("home() with no catalog and a valid TeleLatino home does not ask for the catalog; without it, the old path", async () => {
+  const k = await device({ storage: noCatalog(), routes: [tlRoute(() => json(homeAt())), (url) => (url !== TL_HOME_URL && /home\.json|index\.json/.test(url) ? res(503, "") : undefined)] });
+  const rows = await catalog.home();
+  assert.equal(rows[0].id, "Body_Horror");
+  assert.equal(k.requests.filter((r) => r.url !== TL_HOME_URL && /home\.json|index\.json/.test(r.url)).length, 0);
+  const k2 = await device({ storage: noCatalog(), routes: [tlRoute(() => res(404, "")), (url) => (url !== TL_HOME_URL && /home\.json|index\.json/.test(url) ? res(503, "") : undefined)] });
+  await assert.rejects(() => catalog.home());
+  assert.ok(k2.requests.some((r) => r.url !== TL_HOME_URL && /home\.json|index\.json/.test(r.url)), "the catalog was asked");
 });

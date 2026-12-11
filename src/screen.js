@@ -144,8 +144,10 @@ export async function screen(arg) {
   // "Ingresar" tap — the `open` event does NOT auto-mint before that. After the intro, Xuper signs in BY ITSELF on open:
   // a loading screen while it mints, or the cause banner + "Reintentar" (welcomeView) when a sign-in failed.
   if (!(await currentBearer())) {
-    if (!introSeen()) return introView(device);
-    return state.actError ? welcomeView({ error: state.actError, device }) : loadingView(device);
+    const gate = !introSeen() ? introView(device)
+      : state.actError ? welcomeView({ error: state.actError, device }) : loadingView(device);
+    // Public GitHub files (no Bearer): the catalog and matches download while the welcome shows. catTried keeps it once per opening.
+    return !catalog() && !state.catTried ? { ...gate, every: [{ ms: 1000, event: "catTick" }] } : gate;
   }
   const nav = navName(state.nav);
 

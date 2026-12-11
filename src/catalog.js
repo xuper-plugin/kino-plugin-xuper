@@ -189,6 +189,13 @@ async function itemData(id, type, deadline) {
 /** Kino Home: the stored catalog, revalidated first when due. With nothing at all it THROWS: an empty answer
  *  would replace the rows Kino already painted, a throw keeps them (PluginHomeRows) and Kino retries later. */
 export async function home() {
+  if (!storedCatalog()) {
+    // First load: do not hold the Home for the 438 KB catalog. With TeleLatino's rows we answer now; the catalog arrives
+    // on the next Home request or in the screen (catTick). Without them, the usual path below.
+    await revalidateTl();
+    const first = tlHomeRows(null).map((r) => ({ ...r, title: rowNameEs(r.title), titleEn: r.title }));
+    if (first.length) return first;
+  }
   await Promise.all([revalidate({ catalog: true }), revalidateTl()]);
   const v2 = storedCatalog();
   // TeleLatino's home first (its art comes resolved); the v2 catalog's section rows when it is missing, old or invalid.

@@ -146,7 +146,7 @@ test("401 on /devices: the Bearer is dropped and the screen signs in again on it
   // never the one-time intro.
   assert.ok(byType(v, "CircularProgressIndicator").length === 1, "the loading screen shows while it signs in again");
   assert.ok(!byKey(v, "iEnter"), "not the one-time intro");
-  assert.deepEqual(timers(v), [], "and does not ask again in this visit");
+  assert.deepEqual(timers(v).filter((t) => t !== "catTick"), [], "and does not ask again in this visit");
 });
 
 test("404 (an older backend), 500, a network error, an odd answer or a 429: the card is hidden with no error text", async () => {
