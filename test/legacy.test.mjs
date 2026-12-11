@@ -24,7 +24,7 @@ const { clearBearer, notActivatedText } = await import("../src/api.js");
 const xmod = await import("../src/sources/xuper.js");
 const seeds = await import("../src/seeds.js");
 const { fromLegacyHome, fromLegacyMatches, seal } = await import("../src/v2.js");
-const { RELEASE_BASE, DATA_BASE } = await import("../src/config.js");
+const { RELEASE_BASE } = await import("../src/config.js");
 
 const realNow = Date.now;
 test.afterEach(() => { Date.now = realNow; _setSources(null); });
@@ -225,7 +225,6 @@ function storedCatalog() {
   return {
     "o2:cat": JSON.stringify(cat),
     "o2:catm": JSON.stringify({ h: cat.hash, gen: cat.gen, etag: '"e1"', lm: "", src: "rel", checkedAt: now, failAt: 0, failN: 0 }),
-    "o2:ixm": JSON.stringify({ checkedAt: now, missingUntil: now + 3600000 }),
   };
 }
 
@@ -249,7 +248,7 @@ test("categories: a tile per section of the stored catalog, opening its 'Ver má
 });
 
 test("categories with nothing stored: one revalidation, and a throw (Kino keeps its tiles) when it fails", async () => {
-  const k = installKino({ routes: [(url) => (url.startsWith(DATA_BASE) || url.startsWith(RELEASE_BASE) ? res(503, "") : undefined)] });
+  const k = installKino({ routes: [(url) => (url.startsWith(RELEASE_BASE) ? res(503, "") : undefined)] });
   const data = await import("../src/data.js");
   data._resetMemory();
   _resetUpgrade();

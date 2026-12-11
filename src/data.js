@@ -4,46 +4,32 @@
 // Layers: L0 = this module's memory (the parsed v2 object, per runtime); L1 = `storageLarge` text values:
 //   o2:cat / o2:catm   catalog v2 text + meta {h, gen, etag, lm, src: "raw"|"rel", checkedAt, failAt, failN}
 //   o2:mat / o2:matm   matches v2 text + meta (same shape)
-//   o2:ix  / o2:ixm    phase-2 index text + meta {etag, lm, checkedAt, missingUntil, failAt, failN}
 // Reads (`catalog()`, `matches()`) never touch the network: L0, else one synchronous L1 read + parse per runtime.
 //
 // `revalidate({catalog, matches, force})`, per part, only when due (TTL elapsed and not in the failure backoff;
 // always when nothing is stored; `force` = a person's reload):
-//   1. phase 2 (skipped while `missingUntil` is ahead): GET DATA_BASE/index.json (If-None-Match). 304 → fresh.
-//      200 → parse (schema 2, minPlugin ≤ ours, each `h` checked against ^[0-9a-f]{12}$); a part whose `h` differs
-//      from the stored hash is fetched from v2/<c|m>/<h>.json (immutable), validated, hash-checked and stored.
-//      404 or an unusable index → missingUntil = now + 6 h, then step 2. Other errors (timeout, DNS, 429, 5xx) →
-//      backoff; with a copy stored, last-good is served only while the data branch is known to work (an index was
-//      stored before, not a person's reload, fewer than 3 failed probes in a row); otherwise step 2, which its own
-//      TTL and backoff gate, so a raw that keeps failing never freezes the catalog and the matches.
-//   2. Release (phase 1, and the fallback): GET RELEASE_BASE/<home|matches>.json with If-None-Match (when the
-//      stored copy came from the Release). 304 → fresh. 200 → native decode, convert to v2, validate, hash;
-//      the text is rewritten only when the hash changed.
-// Writes: data text first, then meta (the meta's hash and validators move only once the text is stored). A file named
-// by a freshly probed index is authoritative (a publisher revert reuses an old file with its old `gen`); a Release
+//   GET RELEASE_BASE/<home|matches>.json with If-None-Match (when the stored copy came from the Release). 304 → fresh.
+//   200 → native decode, convert to v2, validate, hash; the text is rewritten only when the hash changed.
+// Writes: data text first, then meta (the meta's hash and validators move only once the text is stored). A Release
 // copy never replaces a newer `gen`; and nothing replaces what another runtime committed after this call began (a
 // timed-out runtime keeps running and could otherwise write after a fresher one: `writtenAt` in the meta).
 // Budget: 16 s per call by default (Kino cuts screenEvent / home at 20 s); a tick asks for less (`budgetMs`).
-import { DATA_BASE, RELEASE_BASE, PLUGIN_VERSION } from "./config.js";
-import { once, callStartedAt, callSeq, saneAt, CLOCK_SKEW_MS } from "./flight.js";
+import { RELEASE_BASE } from "./config.js";
+import { once, callStartedAt, callSeq, saneAt } from "./flight.js";
 import { getText, getJson, setText, setJson, remove } from "./store.js";
 import { condGet } from "./net.js";
 import { authed } from "./api.js";
 import {
-  SCHEMA, fromLegacyHome, fromLegacyMatches, validateCatalog, validateMatches, canonicalHash, seal, sectionView,
+  SCHEMA, fromLegacyHome, fromLegacyMatches, validateCatalog, validateMatches, seal, sectionView,
 } from "./v2.js";
 
 const MIN = 60 * 1000;
-export const KEYS = { cat: "o2:cat", catm: "o2:catm", mat: "o2:mat", matm: "o2:matm", ix: "o2:ix", ixm: "o2:ixm" };
-const INDEX_MISSING_MS = 6 * 60 * MIN;
-const INDEX_FAILS_BEFORE_RELEASE = 3;     // phase 2: consecutive failed probes before the Release is consulted
-const PART_RETRY_MS = 60 * 1000;          // a hashed file that 404s (raw replicating across POPs): retry soon
+export const KEYS = { cat: "o2:cat", catm: "o2:catm", mat: "o2:mat", matm: "o2:matm" };
 const BACKOFF_MS = [1, 5, 15, 60].map((m) => m * MIN);
 const CALL_BUDGET_MS = 16000;             // screenEvent / home are cut at 20 s: leave room to decode and store
 const FALLBACK_MAX_MS = 8000;             // the screen's backend /section fallback: at most this per request,
 const FALLBACK_MIN_MS = 1500;             // skipped when less than this is left of the call's budget,
 const FALLBACK_RETRY_MS = 60 * 1000;      // and not asked again for a minute after it failed (per runtime)
-const H12 = /^[0-9a-f]{12}$/;
 
 const PARTS = {
   catalog: {
@@ -75,12 +61,6 @@ const backoffMs = (n) => BACKOFF_MS[Math.min(Math.max(n | 0, 1), BACKOFF_MS.leng
 const inBackoff = (m, now) => { const f = saneAt(m && m.failAt, now); return !!f && now - f < backoffMs(m.failN); };
 /** `now - stamp >= ttl`, where a missing or future stamp (a clock set back) counts as due. */
 const dueSince = (stamp, ttl, now) => { const t = saneAt(stamp, now); return !t || now - t >= ttl; };
-/** The index is known to be missing (a 404 or unusable index, 6 h); a stamp further ahead is a clock set back. */
-const indexMissing = (ixm, now) => {
-  const u = Number(ixm && ixm.missingUntil) || 0;
-  return u > now && u - now <= INDEX_MISSING_MS + CLOCK_SKEW_MS;
-};
-
 // This call's budget: 16 s unless the caller asked for less (`revalidate({ budgetMs })`, a screen tick). Scoped to the
 // call like src/liveGate.js: a new call starts from the full budget again.
 let _budget = { seq: -1, ms: CALL_BUDGET_MS };
@@ -145,150 +125,11 @@ export async function revalidate(opts) {
   const metaH = (n) => { const m = getJson(PARTS[n].meta); return (m && m.h) || ""; };
   const before = want.map(metaH);
   const force = !!o.force;
-  await Promise.all(want.map((n) => once("rv:" + n, () => revalPart(n, force), { force }).catch((e) => {
+  await Promise.all(want.map((n) => once("rv:" + n, () => releasePart(n, force), { force }).catch((e) => {
     log("revalidate " + n + " failed: " + ((e && (e.code || e.message)) || e));
   })));
   const changed = want.some((n, i) => metaH(n) !== before[i]);
   return { changed, rev: rev() };
-}
-
-async function revalPart(name, force) {
-  const now = Date.now();
-  const stored = !!read(name);
-  const ixm = getJson(KEYS.ixm) || {};
-  if (!indexMissing(ixm, now)) {
-    // One probe per call (a forced one has its own key, shared by both parts of a reload).
-    const ix = await once(force ? "ix!" : "ix", () => probeIndex(force));
-    if (ix.ok) {
-      const entry = ix.index[name];
-      if (entry) {
-        const m = getJson(PARTS[name].meta) || {};
-        if (stored && m.h && m.h.slice(0, 12) === entry.h) {
-          if (ix.probed) patchMeta(name, (cur) => (cur.h === m.h ? { ...cur, src: "raw", checkedAt: now, failAt: 0, failN: 0 } : null));
-          return;
-        }
-        // Only an index fetched in this call is authoritative (a revert names an old file with an old `gen`); one
-        // served from storage inside the probe backoff may be older than what the Release stored since.
-        const r = await fetchPart(name, entry.h, force || !stored, !!ix.probed);
-        if (r === "ok" || stored) return;
-      }
-      // The index lists no such part (or its file failed with nothing stored): the Release has it.
-    } else if (!ix.missing && stored && lastGoodOnIndexError(force)) {
-      return;
-    }
-  }
-  await releasePart(name, force);
-}
-
-/**
- * After a failed index probe (not a 404) with a copy stored: serve last-good only while the data branch is known to
- * work — an index was stored before (phase 2), this is not a person's reload, and raw failed fewer than 3 probes in a
- * row. Otherwise the Release decides (its own TTL and backoff), so a raw.githubusercontent.com that keeps failing
- * (a DNS block, a carrier's persistent 429) never freezes the catalog and the matches, and a raw blip in phase 2
- * adds no request. Phase 1 never stores an index, so there a raw error means "use the Release".
- */
-function lastGoodOnIndexError(force) {
-  if (force || !parseIndex(getText(KEYS.ix))) return false;
-  const ixm = getJson(KEYS.ixm) || {};
-  return (ixm.failN | 0) < INDEX_FAILS_BEFORE_RELEASE;
-}
-
-/** Semver-ish "a.b.c" ≤ "x.y.z". */
-function versionLe(a, b) {
-  const pa = String(a || "0").split(".").map((x) => parseInt(x, 10) || 0);
-  const pb = String(b || "0").split(".").map((x) => parseInt(x, 10) || 0);
-  for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0); }
-  return true;
-}
-
-/** index.json text → { probeS, catalog?: {h}, matches?: {h}, live? } or null when unusable for this plugin. */
-export function parseIndex(text) {
-  if (typeof text !== "string" || !text) return null;
-  let j;
-  try { j = JSON.parse(text); } catch (_) { return null; }
-  if (!j || typeof j !== "object" || j.schema !== SCHEMA) return null;
-  if (j.minPlugin && !versionLe(j.minPlugin, PLUGIN_VERSION)) return null;
-  const out = { probeS: Number(j.probeS) || 300 };
-  for (const k of Object.keys(PARTS)) {
-    const e = j[k];
-    if (e && typeof e === "object" && H12.test(String(e.h || ""))) out[k] = { h: String(e.h) };
-  }
-  if (j.live && typeof j.live === "object") out.live = j.live;
-  return out;
-}
-
-const probeMsOf = (ix) => Math.min(3600, Math.max(60, Number(ix && ix.probeS) || 300)) * 1000;
-
-async function probeIndex(force) {
-  const now = Date.now();
-  const ixm = getJson(KEYS.ixm) || {};
-  if (indexMissing(ixm, now)) return { ok: false, missing: true };
-  const storedText = getText(KEYS.ix);
-  const stored = parseIndex(storedText);
-  const due = force || ((!stored || dueSince(ixm.checkedAt, probeMsOf(stored), now)) && !inBackoff(ixm, now));
-  if (!due) return stored ? { ok: true, index: stored, probed: false } : { ok: false, missing: false };
-  if (remaining() < 1000) return stored ? { ok: true, index: stored, probed: false } : { ok: false, missing: false };
-  const r = await condGet(DATA_BASE + "index.json", {
-    etag: stored ? ixm.etag : "", lm: stored ? ixm.lm : "", timeoutMs: budget(stored ? 3000 : 6000),
-  });
-  if (r.status === 304 && stored) {
-    setJson(KEYS.ixm, { ...ixm, checkedAt: now, failAt: 0, failN: 0, missingUntil: 0 });
-    return { ok: true, index: stored, probed: true };
-  }
-  if (r.status === 200) {
-    const ix = parseIndex(r.text);
-    if (!ix) {
-      log("index unusable (schema/minPlugin): Release for 6 h");
-      setJson(KEYS.ixm, { ...ixm, checkedAt: now, missingUntil: now + INDEX_MISSING_MS });
-      return { ok: false, missing: true };
-    }
-    if (r.text !== storedText) setText(KEYS.ix, r.text);
-    setJson(KEYS.ixm, { etag: r.etag || "", lm: r.lm || "", checkedAt: now, missingUntil: 0, failAt: 0, failN: 0 });
-    return { ok: true, index: ix, probed: true };
-  }
-  if (r.code === 404) {
-    log("index 404: Release for 6 h");
-    setJson(KEYS.ixm, { ...ixm, checkedAt: now, missingUntil: now + INDEX_MISSING_MS });
-    return { ok: false, missing: true };
-  }
-  log("index failed: " + r.code);
-  setJson(KEYS.ixm, { ...ixm, failAt: now, failN: (ixm.failN | 0) + 1 });
-  return { ok: false, missing: false };
-}
-
-async function fetchPart(name, h, force, authoritative) {
-  const p = PARTS[name];
-  const now = Date.now();
-  const m = getJson(p.meta) || {};
-  if (!force && m.failH === h && inBackoff(m, now)) return "skip";
-  if (remaining() < 1000) return "skip";
-  const r = await condGet(DATA_BASE + "v2/" + p.dir + "/" + h + ".json", { timeoutMs: budget(8000) });
-  let v = null, why = "";
-  if (r.status === 200) {
-    try { v = JSON.parse(r.text); } catch (_) { why = "parse"; }
-    if (v) {
-      const errs = p.validate(v);
-      if (errs.length) why = "invalid: " + errs.slice(0, 3).join("; ");
-      else if (canonicalHash(v, sha256) !== v.hash || String(v.hash).slice(0, 12) !== h) why = "hash mismatch";
-    }
-  } else {
-    why = "http " + r.code;
-    if (r.code === 404) {
-      // Not replicated yet: probe the index again in about a minute instead of a full probe interval.
-      const ixm = getJson(KEYS.ixm) || {};
-      const ix = parseIndex(getText(KEYS.ix));
-      setJson(KEYS.ixm, { ...ixm, checkedAt: now - probeMsOf(ix) + PART_RETRY_MS });
-    }
-  }
-  if (!why && !v) why = "not an object";
-  if (!why) why = commit(name, r.text, v, { src: "raw", etag: "", lm: "", checkedAt: now }, authoritative);
-  if (why) {
-    // A refused file (invalid, or not stored) is not fetched again on every call: it waits out the backoff.
-    log(name + " v2/" + p.dir + "/" + h + " failed: " + why);
-    patchMeta(name, (cur) => ({ ...cur, failH: h, failAt: now, failN: (cur.failN | 0) + 1 }));
-    return "fail";
-  }
-  return "ok";
 }
 
 async function releasePart(name, force) {
@@ -326,7 +167,7 @@ async function releasePart(name, force) {
     why = "http " + r.code;
   }
   if (!why && !v) why = "not an object";
-  if (!why) why = commit(name, JSON.stringify(v), v, { src: "rel", etag: r.etag || "", lm: r.lm || "", checkedAt: now, b: p.build || 0 }, false);
+  if (!why) why = commit(name, JSON.stringify(v), v, { src: "rel", etag: r.etag || "", lm: r.lm || "", checkedAt: now, b: p.build || 0 });
   if (why) {
     log(name + " release failed: " + why);
     patchMeta(name, (cur) => ({ ...cur, failAt: now, failN: (cur.failN | 0) + 1 }));
@@ -345,14 +186,12 @@ function patchMeta(name, fn) {
  * Stores a validated v2 part: text first (only when the hash changed), then meta. → "" when stored, else why not.
  * - Another runtime committed a different copy after this call began (`writtenAt`): skipped (the timed-out-runtime
  *   race; this runtime's own earlier commit in the same call does not count).
- * - Not `authoritative` (a Release copy, or an index served from storage) and older by `gen` than the stored copy:
- *   skipped. A file named by an index fetched in this call is authoritative: a publisher revert names an old file
- *   that keeps its old `gen`.
+ * - Older by `gen` than the stored copy: skipped.
  * - The text write refused (storage full, too large): the stored copy and its meta (hash, ETag) stay as they were,
  *   so the next due revalidation downloads again instead of trusting a hash whose text was never stored. With
  *   nothing stored, this runtime keeps the new copy in memory.
  */
-function commit(name, text, v, fields, authoritative) {
+function commit(name, text, v, fields) {
   const p = PARTS[name];
   const now = Date.now();
   const cur = getJson(p.meta) || {};
@@ -361,7 +200,7 @@ function commit(name, text, v, fields, authoritative) {
     if (_committedIn[name] !== callSeq() && saneAt(cur.writtenAt, now) > callStartedAt()) {
       return "another runtime stored a newer copy after this call began";
     }
-    if (!authoritative && (Number(cur.gen) || 0) > gen) return "older than the stored copy (gen " + gen + " < " + cur.gen + ")";
+    if ((Number(cur.gen) || 0) > gen) return "older than the stored copy (gen " + gen + " < " + cur.gen + ")";
   }
   const have = read(name);
   const same = !!have && have.hash === v.hash;

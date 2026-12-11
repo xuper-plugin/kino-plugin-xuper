@@ -367,7 +367,6 @@ function storedDevice(extra = {}) {
     "o2:catm": JSON.stringify({ h: cat.hash, gen: cat.gen, etag: '"e1"', lm: "", src: "rel", b: 3, checkedAt: now, failAt: 0, failN: 0 }),
     "o2:mat": JSON.stringify(mat),
     "o2:matm": JSON.stringify({ h: mat.hash, gen: mat.gen, etag: '"m1"', lm: "", src: "rel", checkedAt: now, failAt: 0, failN: 0 }),
-    "o2:ixm": JSON.stringify({ checkedAt: now, missingUntil: now + 3600000 }),
     "o2:trial": JSON.stringify({ expiresAt: now + 3600000 }),   // the trial session is valid: `open` does not ask for it
     ...extra,
   };
@@ -435,12 +434,17 @@ test("open: {} when fresh (0 requests), {state:{rev}} when the catalog changed",
 test("open with nothing stored and everything failing → catFail/matFail flags → error banners (no skeleton forever)", async () => {
   cold({ storage: { "o2:bearer": "bearer-token" }, routes: [() => res(503, "")] });
   beginCall();
-  const out = await screenEvent({ name: "open", state: {} });
+  const opened = await screenEvent({ name: "open", state: {} });
+  assert.ok(!(opened.state || {}).catFail, "open no longer waits for the catalog: the catTick tick loads it");
+  beginCall();
+  const out = await screenEvent({ name: "catTick", state: {} });
   assert.equal(out.state.catFail, true);
   assert.equal(out.state.matFail, true);
+  assert.equal(out.state.catTried, true);
   beginCall();
   const v = await screen({ state: out.state });
   assert.ok(byKey(v, "failed"));
+  assert.ok(!(v.every || []).some((t) => t.event === "catTick"), "the tick ran: no timer");
 });
 
 test("reload forces a revalidation in the event and hides the busy bar", async () => {

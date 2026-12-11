@@ -17,7 +17,7 @@ const catalog = await import("../src/catalog.js");
 const { colRef, decodeRef } = await import("../src/refs.js");
 const { fromLegacyHome, seal, sectionView, validateCatalog } = await import("../src/v2.js");
 const { catalogView, welcomeView, configView } = await import("../src/screenView.js");
-const { SUPPORT_URL, DATA_BASE, RELEASE_BASE } = await import("../src/config.js");
+const { SUPPORT_URL, RELEASE_BASE } = await import("../src/config.js");
 
 const sha256 = (t) => createHash("sha256").update(t, "utf8").digest("hex");
 const BACKEND = "https://x.xkplugins.site";
@@ -167,7 +167,6 @@ test("the support link meets go.url's rules: https, a public name with a dot, po
 
 function releaseRoutes() {
   return [
-    (url) => (url === DATA_BASE + "index.json" ? res(404, "") : undefined),
     (url, init) => {
       if (url !== REL_HOME) return undefined;
       if (init && init.headers && init.headers["If-None-Match"] === '"e1"') return res(304, "");

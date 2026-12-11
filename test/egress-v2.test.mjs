@@ -9,7 +9,7 @@ import { installKino, res } from "./helpers/fake-kino.mjs";
 globalThis.kino = { lang: "es", config: {} };
 const api = await import("../src/api.js");
 const catalog = await import("../src/catalog.js");
-const { screenEvent } = await import("../src/screen.js");
+const { screen, screenEvent } = await import("../src/screen.js");
 const data = await import("../src/data.js");
 const { itemRef, colRef } = await import("../src/refs.js");
 const { beginCall } = await import("../src/flight.js");
@@ -442,7 +442,7 @@ test("trialAtOpen: a failed flow is not asked again for 6 h; an older backend (4
   assert.equal(k.seen.length, 0);
 });
 
-test("the screen's open event prepares the trial once (signed in, nothing valid stored) and not on the next open", async () => {
+test("open does not prepare the trial; the trialTick tick does it once per opening, with the stored Bearer", async () => {
   const n = {};
   const k = await device((p, init) => {
     const t = trialRoutes(n)(p, init);
@@ -450,11 +450,27 @@ test("the screen's open event prepares the trial once (signed in, nothing valid 
     return res(503, "");
   }, undefined, {});
   await screenEvent({ name: "open", state: {} });
+  assert.ok(!n.starts, "open asks nothing of the trial");
+  const view = await screen({ state: {} });
+  assert.ok(view.every.some((t) => t.event === "trialTick"), "the screen carries the one-shot timer");
+  beginCall();
+  const r = await screenEvent({ name: "trialTick", state: {} });
+  assert.equal(r.state.trialTried, true);
   assert.equal(n.starts, 1);
   assert.ok(stamp(k).expiresAt > Date.now());
   beginCall();
-  await screenEvent({ name: "open", state: {} });
-  assert.equal(n.starts, 1, "valid: the second open does not ask");
+  await screenEvent({ name: "trialTick", state: { trialTried: true } });
+  assert.equal(n.starts, 1, "valid: a later tick does not ask");
+  const done = await screen({ state: { trialTried: true } });
+  assert.ok(!(done.every || []).some((t) => t.event === "trialTick"), "no timer once tried");
+});
+
+test("trialTick without a Bearer asks nothing", async () => {
+  const n = {};
+  await device((p, init) => trialRoutes(n)(p, init) || res(503, ""), undefined, {});
+  await api.clearBearer();
+  await screenEvent({ name: "trialTick", state: {} });
+  assert.ok(!n.starts);
 });
 
 test("Desconectar forgets the trial stamp (the next account's open prepares its own)", async () => {

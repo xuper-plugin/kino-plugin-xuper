@@ -168,10 +168,9 @@ test("plugin.js home(): Home's rows first, then the contribution (bounded by Hom
   // A stored catalog, as a device that revalidated it a minute ago (src/data.js; 0 requests within its TTL).
   const { installKino, res } = await import("./helpers/fake-kino.mjs");
   const data = await import("../src/data.js");
-  const { DATA_BASE, RELEASE_BASE } = await import("../src/config.js");
+  const { RELEASE_BASE } = await import("../src/config.js");
   const legacy = readFileSync(new URL("./fixtures/home.reduced.json", import.meta.url), "utf8");
   const prep = installKino({ routes: [
-    (url) => (url === DATA_BASE + "index.json" ? res(404, "") : undefined),
     (url) => (url === RELEASE_BASE + "/home.json" ? res(200, JSON.stringify({ ...JSON.parse(legacy), generatedAt: 1794844780749 }), { ETag: '"e1"' }, { binary: true }) : undefined),
   ] });
   data._resetMemory();

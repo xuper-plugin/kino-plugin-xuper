@@ -61,9 +61,7 @@ import { isFootball } from "./sources/sports.js";
 import { once, callStartedAt, callSeq } from "./flight.js";
 import { liveFetch, tighten, timeoutFor, deadline, remaining, within, inStrictBudget, startedInCall, MIN_TIMEOUT_MS, MAX_IN_FLIGHT, MAX_PER_HOST } from "./liveGate.js";
 import * as ls from "./liveStore.js";
-import { getText } from "./store.js";
 import { bodyText } from "./net.js";
-import { KEYS as DATA_KEYS, parseIndex } from "./data.js";
 import { lang, DRM_DECLARED } from "./config.js";
 /** Whether Kino takes a `drm` stream from this plugin (kino-plugin.json declares `drm`): DRM_DECLARED; tests flip it. */
 let drmDeclared = DRM_DECLARED;
@@ -228,24 +226,12 @@ export function listPolicy(src, rawCat) {
   return { ...pair(per || p.list, { fresh: 6 * H, maxStale: D }), code: false };
 }
 
-// ── the kill switch: the published index's `live.off` (phase 2) ──
-
-/** The sources switched off by the index, and with a primary source its secondary ones (supertv → supertv2, supertv3). */
-function offSources() {
-  let off;
-  try {
-    const ix = parseIndex(getText(DATA_KEYS.ix));
-    off = new Set((ix && ix.live && Array.isArray(ix.live.off) ? ix.live.off : []).map(String));
-  } catch (_) { off = new Set(); }
-  for (const s of SOURCES) if (s.secondaryOf && off.has(s.secondaryOf)) off.add(s.id);
-  return off;
-}
 /** Whether a source is in use: a secondary source holding no account (`active()` false) is not (0 requests). */
 function inUse(src) {
   if (typeof src.active !== "function") return true;
   try { return src.active() !== false; } catch (_) { return false; }
 }
-const activeSources = () => { const off = offSources(); return SOURCES.filter((s) => !off.has(s.id) && inUse(s)); };
+const activeSources = () => SOURCES.filter(inUse);
 const lazyMember = (s) => !!(s && s.src && s.src.secondaryOf);
 
 // ── normalizing what connectors answer ──
@@ -451,9 +437,8 @@ async function knownCats(src, now) {
  */
 async function missingSources(now) {
   const out = [];
-  const off = offSources();
   for (const src of SOURCES) {
-    if (off.has(src.id) || codeCategories(src)) continue;
+    if (codeCategories(src)) continue;
     if (inUse(src) && (await knownCats(src, now))) continue;
     if (ls.catsInBackoff(src.id, now)) continue;
     out.push(src);
@@ -1391,7 +1376,6 @@ async function playAlone(c, again) {
  * resolve, the next copies' probes at once, one per account (an Xtream account's connection limit).
  */
 async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again) {
-  const off = offSources();
   const cands = [];
   let unknown = null;
   const seen = new Set();
@@ -1401,7 +1385,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
     const d = decodeRef(one);
     if (d.kind !== "live" || d.members) return null;
     const src = sourceById(d.source);
-    if (!src || off.has(d.source)) { unknown = unknown || unknownSource(); return null; }
+    if (!src) { unknown = unknown || unknownSource(); return null; }
     const c = { ref: one, src, raw: d.channel, i: cands.length, acct: accountOfRef(src, d.channel), fo: !!src.secondaryOf };
     cands.push(c);
     return c;

@@ -587,23 +587,12 @@ test("the primary re-picked onto a slot's panel: that slot is released at once a
   assert.equal(k.requests.length, reqs);
 });
 
-test("accountOf names the account a channel plays from; the kill switch on supertv switches its panels off too", async () => {
+test("accountOf names the account a channel plays from", () => {
   const raw = "http://pp.tresinl.xyz\u0001u4\u0001p4\u000196";
   assert.equal(supertv3.accountOf(raw), "http://pp.tresinl.xyz|u4");
   assert.equal(supertv.accountOf("bad"), null);
   assert.equal(supertv2.secondaryOf, "supertv");
   assert.equal(supertv.secondaryOf, undefined);
-  live._setSources([supertv, supertv2, supertv3]);
-  let k = await device({ routes: [world()] });
-  await live.liveCategories();
-  k = nextCall(k);
-  const page = await live.liveChannels({ categoryId: "v.sp.es", cursor: null });
-  const ref = page.items.find((c) => c.title === "DAZN 1 FHD").ref;
-  k.store.set("o2:ix", JSON.stringify({ schema: 2, live: { off: ["supertv"] } }));
-  k = nextCall(k, { cold: true });
-  assert.deepEqual(await live.liveCategories(), []);
-  await assert.rejects(() => live.resolveLive(ref), /fuente de canal desconocida/);
-  assert.equal(k.requests.length, 0);
 });
 
 // ── the review of 2026-11-17 (each test failed before its fix) ──

@@ -7,7 +7,7 @@
 export const DEFAULT_SERVER = "https://x.xkplugins.site";
 
 /** Must equal kino-plugin.json `version` (test/wiring.test.mjs checks it). */
-export const PLUGIN_VERSION = "3.1.19";
+export const PLUGIN_VERSION = "3.1.20";
 
 /** The oldest Kino Xuper runs on (owner rule: Xuper only on the latest Kino). The backend can raise it (src/kinoGate.js). */
 export const MIN_KINO_FLOOR = "0.9.91";
@@ -32,12 +32,9 @@ export const PLUGIN_ID = "xuper";
 export const DRM_DECLARED = true;
 
 // Published catalog data (no Bearer, no login: the publisher generates it, the plugin only reads it).
-// - DATA_BASE (phase 2, primary): `index.json` + content-hashed immutable `v2/**` files on the `data` branch.
-// - RELEASE_BASE (phase 1 and fallback): the legacy `home.json` / `matches.json` assets of the `catalog` Release.
-// Test builds swap them with esbuild: --define:XUPER_DATA_BASE='"https://…/"' --define:XUPER_RELEASE_BASE='"https://…"'.
-/* global XUPER_DATA_BASE, XUPER_RELEASE_BASE */
-export const DATA_BASE = typeof XUPER_DATA_BASE === "string" ? XUPER_DATA_BASE
-  : "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-xuper/data/";
+// - RELEASE_BASE: the `home.json` / `matches.json` assets of the `catalog` Release.
+// Test builds swap it with esbuild: --define:XUPER_RELEASE_BASE='"https://…"'.
+/* global XUPER_RELEASE_BASE */
 export const RELEASE_BASE = typeof XUPER_RELEASE_BASE === "string" ? XUPER_RELEASE_BASE
   : "https://github.com/xuper-plugin/kino-plugin-xuper/releases/download/catalog";
 

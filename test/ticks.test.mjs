@@ -13,7 +13,7 @@ const ls = await import("../src/liveStore.js");
 const data = await import("../src/data.js");
 const { beginCall } = await import("../src/flight.js");
 const { screen, screenEvent } = await import("../src/screen.js");
-const { DATA_BASE, RELEASE_BASE } = await import("../src/config.js");
+const { RELEASE_BASE } = await import("../src/config.js");
 
 const M = 60_000, D = 24 * 60 * M;
 const chans = (n, p = "c") => Array.from({ length: n }, (_, i) => ({ id: p + i, title: "Canal " + i }));
@@ -232,11 +232,11 @@ test("lcFill stops after 8 ticks in one opening, whatever is left; Recargar rese
 
 // ── contract-3 / cache-8: the backend /section fallback is bounded by the call's budget ──
 
-test("open with nothing stored, GitHub and the backend hanging: answers catFail within 17 s; tab waits ≤ 8 s, once a minute", async () => {
+test("catTick with nothing stored, GitHub and the backend hanging: answers catFail within 17 s; tab waits ≤ 8 s, once a minute", async () => {
   fresh();
-  vk.setRoute((url) => (url.includes("/section/") || url.startsWith(DATA_BASE) || url.startsWith(RELEASE_BASE) ? { hang: true, hops: url.startsWith(RELEASE_BASE) ? 2 : 1 } : undefined));
-  const open = await event("open", {});
-  assert.ok(open.heldMs < 17000, "open held " + open.heldMs + " ms (Kino cuts screenEvent at 20 s)");
+  vk.setRoute((url) => (url.includes("/section/") || url.startsWith(RELEASE_BASE) ? { hang: true, hops: url.startsWith(RELEASE_BASE) ? 2 : 1 } : undefined));
+  const open = await event("catTick", {});
+  assert.ok(open.heldMs < 17000, "catTick held " + open.heldMs + " ms (Kino cuts screenEvent at 20 s)");
   assert.equal(open.out.state.catFail, true);
   assert.equal(open.out.state.matFail, true);
   for (const r of open.reqs) assert.ok(r.at + r.t * (r.path.startsWith(RELEASE_BASE) ? 2 : 1) <= 16500, JSON.stringify(r));
@@ -255,10 +255,10 @@ test("open with nothing stored, GitHub and the backend hanging: answers catFail 
   assert.equal(later.reqs.filter((r) => r.path.includes("/section/")).length, 1);
 });
 
-test("open: the fallback still runs when GitHub fails fast (time left), bounded at 8 s", async () => {
+test("catTick: the fallback still runs when GitHub fails fast (time left), bounded at 8 s", async () => {
   fresh();
   vk.setRoute((url) => (url.includes("/section/") ? { hang: true } : { ms: 100, res: res(503, "") }));
-  const open = await event("open", {});
+  const open = await event("catTick", {});
   const section = open.reqs.filter((r) => r.path.includes("/section/"));
   assert.equal(section.length, 1);
   assert.ok(section[0].t <= 8000);
@@ -269,7 +269,7 @@ test("open: the fallback still runs when GitHub fails fast (time left), bounded 
   vk.setRoute((url) => (url.endsWith("index.json") ? { ms: 50, res: res(404, "") }
     : url.endsWith("home.json") ? { ms: 50, res: res(200, JSON.stringify({ ...legacyHome, generatedAt: 1 }), { etag: '"e"' }) }
       : { ms: 50, res: res(503, "") }));
-  const ok = await event("open", {});
+  const ok = await event("catTick", {});
   assert.equal(ok.reqs.filter((r) => r.path.includes("/section/")).length, 0);
   assert.ok(ok.out.state.rev);
 });

@@ -5,8 +5,9 @@
 // never signed in (src/upgrade.js). Then the screen keeps showing the app and `open` signs in with no tap (Kino
 // approved the identity at install or at the update; no consent sheet per call). An identity answer without the gate
 // token (a Kino that gives it to other authors only) shows the welcome view saying Kino must be updated. After that sign-in,
-// `open` also prepares the person's trial session from this device (src/api.js `trialAtOpen`: at most once every 6 h,
-// never while the stored one is valid), alongside the revalidation. With a
+// the `trialTick` tick (1.5 s after the first draw, once per opening) prepares the person's trial session from this
+// device (src/api.js `trialAtOpen`: at most once every 6 h, never while the stored one is valid). With no catalog stored,
+// `open` waits only for TeleLatino's home and the `catTick` tick loads the catalog and matches. With a
 // Bearer → the app, navigated by Kino's bottom bar: home (catalog) / deportes / vivo / config.
 //
 // `screen()` is a pure view: no kino.fetch, no pending work. The catalog and the matches come from src/data.js
@@ -180,7 +181,12 @@ export async function screen(arg) {
   // Populares: the hero and rails of TeleLatino's home when it is fresh (genres and the filter's list stay the catalog's); else v2 as before.
   const tl = tab === "populares" ? tlView(v2) : null;
   if (tl && tl.rails.length) view = { ...(view || EMPTY_VIEW), slides: tl.slides, rails: tl.rails };
-  return catalogView({ tab, view, fTag: state.fTag, device, failed: !!state.catFail, caps: arg && arg.caps });
+  const out = catalogView({ tab, view, fTag: state.fTag, device, failed: !!state.catFail, caps: arg && arg.caps });
+  // One-shot timers: the trial session (once per opening) and, with no catalog stored, the catalog `open` left out.
+  const every = [];
+  if (!state.trialTried) every.push({ ms: 1500, event: "trialTick" });
+  if (!v2 && !state.catTried) every.push({ ms: 1000, event: "catTick" });
+  return every.length ? { ...out, every } : out;
 }
 
 // With nothing stored and GitHub failing, the screen still shows the section from the backend (Bearer), never stored.
@@ -242,25 +248,50 @@ async function relogin() {
   }
 }
 
+/** After a catalog/matches load: the state patch (rev, fail flags) that makes the screen redraw. */
+async function settle(state, patch, r, tlNew) {
+  const tab = tabName(state.tab);
+  const hadFallback = !!fallbackSectionView(tab);
+  await tryFallback(tab);
+  const flags = failFlags(tab);
+  if (r.changed || tlNew || (!hadFallback && fallbackSectionView(tab))) patch.rev = r.rev + "." + tlRev();
+  if (flags.catFail) patch.catFail = true;
+  if (flags.matFail) patch.matFail = true;
+  return patch;
+}
+
 async function onEvent(e, val, state) {
   switch (e) {
     case "open": {
       forgetDevices();   // a new opening: Ajustes asks for its devices again
       const auth = await relogin();
       const before = tlRev();
-      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), trialAtOpen(), revalidateTl()]);   // none of them throws
-      const tlNew = tlRev() !== before;
-      const tab = tabName(state.tab);
-      const hadFallback = !!fallbackSectionView(tab);
-      await tryFallback(tab);
-      const flags = failFlags(tab);
       const patch = { ...auth };
+      if (state.trialTried) patch.trialTried = null;   // per opening: the trial tick runs again
+      if (state.catTried) patch.catTried = null;
       if (navName(state.nav) === "config" && state.devTried) patch.devTried = null;
-      if (r.changed || tlNew || (!hadFallback && fallbackSectionView(tab))) patch.rev = r.rev + "." + tlRev();
-      if (flags.catFail) patch.catFail = true;
-      if (flags.matFail) patch.matFail = true;
-      return Object.keys(patch).length ? { state: patch } : {};
+      if (!catalog()) {
+        // Nothing stored (first opening): answer as soon as TeleLatino's small home is in, so Populares paints with it;
+        // the 605 KB catalog and the matches come in the catTick tick (a tick bounds the wait, `open` would hold the paint).
+        await revalidateTl();
+        if (tlRev() !== before) patch.rev = "-." + tlRev();
+        return Object.keys(patch).length ? { state: patch } : {};
+      }
+      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), revalidateTl()]);   // none of them throws
+      const out = await settle(state, patch, r, tlRev() !== before);
+      return Object.keys(out).length ? { state: out } : {};
     }
+    case "catTick": {
+      // Timer (only while no catalog is stored): the catalog and matches that `open` left out, once.
+      const before = tlRev();
+      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), revalidateTl()]);
+      return { state: { ...(await settle(state, {}, r, tlRev() !== before)), catTried: true, ...TICK_HIDE_BUSY } };
+    }
+    case "trialTick":
+      // Timer (once per opening, Bearer only): the trial session `open` used to prepare. It decides by itself whether one
+      // is needed (valid / tried in the last 6 h / no route) and never changes the view.
+      await trialAtOpen();
+      return { state: { trialTried: true, ...TICK_HIDE_BUSY } };
     case "activate":
       // "Reintentar" (the cause banner's, or the "Valida tu Telegram" gate's after the person validated in Kino).
       slog("sign-in via=activate: Reintentar pressed (last banner=" + (state.actError || "-") + ")");
@@ -476,6 +507,8 @@ export async function screenEvent(ev) {
     // A timer's answer keeps only `state`: a one-shot tick that failed must still switch itself off.
     if (e === "lvRefresh") return { state: { lvStop: true, ...TICK_HIDE_BUSY } };
     if (e === "lcFill") return { state: { lcTried: true, ...TICK_HIDE_BUSY } };
+    if (e === "trialTick") return { state: { trialTried: true, ...TICK_HIDE_BUSY } };
+    if (e === "catTick") return { state: { catTried: true, ...TICK_HIDE_BUSY } };
     if (e === "devices") return { state: { devTried: true } };
     return { ui: HIDE_BUSY };   // never leave the busy bar spinning
   }

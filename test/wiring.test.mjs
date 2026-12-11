@@ -77,7 +77,7 @@ test("the manifest version equals PLUGIN_VERSION (bumped together)", async () =>
   const m = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url)));
   const { PLUGIN_VERSION } = await import("../src/config.js");
   assert.equal(m.version, PLUGIN_VERSION);
-  assert.equal(m.version, "3.1.19");
+  assert.equal(m.version, "3.1.20");
 });
 
 test("the manifest id equals PLUGIN_ID, the id the session request declares", async () => {
@@ -105,8 +105,7 @@ test("every storage key in the sources starts with o2: (src/store.js sweepOld re
 });
 
 test("the published data, the Release and the publisher all name this repository", async () => {
-  const { DATA_BASE, RELEASE_BASE } = await import("../src/config.js");
-  assert.equal(DATA_BASE, "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-xuper/data/");
+  const { RELEASE_BASE } = await import("../src/config.js");
   assert.equal(RELEASE_BASE, "https://github.com/xuper-plugin/kino-plugin-xuper/releases/download/catalog");
   const { REPO } = await import("../tools/publish-data.mjs");
   assert.equal(REPO, "xuper-plugin/kino-plugin-xuper");

@@ -1,11 +1,10 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.19";
+var PLUGIN_VERSION = "3.1.20";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
 var DRM_DECLARED = true;
-var DATA_BASE = typeof XUPER_DATA_BASE === "string" ? XUPER_DATA_BASE : "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-xuper/data/";
 var RELEASE_BASE = typeof XUPER_RELEASE_BASE === "string" ? XUPER_RELEASE_BASE : "https://github.com/xuper-plugin/kino-plugin-xuper/releases/download/catalog";
 function serverUrl() {
   return DEFAULT_SERVER;
@@ -4504,16 +4503,12 @@ function visibleMatches(list, now = Date.now()) {
 
 // src/data.js
 var MIN2 = 60 * 1e3;
-var KEYS = { cat: "o2:cat", catm: "o2:catm", mat: "o2:mat", matm: "o2:matm", ix: "o2:ix", ixm: "o2:ixm" };
-var INDEX_MISSING_MS = 6 * 60 * MIN2;
-var INDEX_FAILS_BEFORE_RELEASE = 3;
-var PART_RETRY_MS = 60 * 1e3;
+var KEYS = { cat: "o2:cat", catm: "o2:catm", mat: "o2:mat", matm: "o2:matm" };
 var BACKOFF_MS = [1, 5, 15, 60].map((m) => m * MIN2);
 var CALL_BUDGET_MS2 = 16e3;
 var FALLBACK_MAX_MS = 8e3;
 var FALLBACK_MIN_MS = 1500;
 var FALLBACK_RETRY_MS = 60 * 1e3;
-var H12 = /^[0-9a-f]{12}$/;
 var PARTS = {
   catalog: {
     key: KEYS.cat,
@@ -4559,10 +4554,6 @@ var inBackoff = (m, now) => {
 var dueSince = (stamp2, ttl, now) => {
   const t2 = saneAt(stamp2, now);
   return !t2 || now - t2 >= ttl;
-};
-var indexMissing = (ixm, now) => {
-  const u = Number(ixm && ixm.missingUntil) || 0;
-  return u > now && u - now <= INDEX_MISSING_MS + CLOCK_SKEW_MS;
 };
 var _budget = { seq: -1, ms: CALL_BUDGET_MS2 };
 var callBudgetMs = () => _budget.seq === callSeq() ? _budget.ms : CALL_BUDGET_MS2;
@@ -4620,140 +4611,11 @@ async function revalidate(opts) {
   };
   const before = want.map(metaH);
   const force = !!o.force;
-  await Promise.all(want.map((n) => once("rv:" + n, () => revalPart(n, force), { force }).catch((e) => {
+  await Promise.all(want.map((n) => once("rv:" + n, () => releasePart(n, force), { force }).catch((e) => {
     log5("revalidate " + n + " failed: " + (e && (e.code || e.message) || e));
   })));
   const changed2 = want.some((n, i) => metaH(n) !== before[i]);
   return { changed: changed2, rev: rev() };
-}
-async function revalPart(name, force) {
-  const now = Date.now();
-  const stored = !!read(name);
-  const ixm = getJson(KEYS.ixm) || {};
-  if (!indexMissing(ixm, now)) {
-    const ix = await once(force ? "ix!" : "ix", () => probeIndex(force));
-    if (ix.ok) {
-      const entry = ix.index[name];
-      if (entry) {
-        const m = getJson(PARTS[name].meta) || {};
-        if (stored && m.h && m.h.slice(0, 12) === entry.h) {
-          if (ix.probed) patchMeta(name, (cur) => cur.h === m.h ? { ...cur, src: "raw", checkedAt: now, failAt: 0, failN: 0 } : null);
-          return;
-        }
-        const r = await fetchPart(name, entry.h, force || !stored, !!ix.probed);
-        if (r === "ok" || stored) return;
-      }
-    } else if (!ix.missing && stored && lastGoodOnIndexError(force)) {
-      return;
-    }
-  }
-  await releasePart(name, force);
-}
-function lastGoodOnIndexError(force) {
-  if (force || !parseIndex(getText(KEYS.ix))) return false;
-  const ixm = getJson(KEYS.ixm) || {};
-  return (ixm.failN | 0) < INDEX_FAILS_BEFORE_RELEASE;
-}
-function versionLe(a, b) {
-  const pa = String(a || "0").split(".").map((x) => parseInt(x, 10) || 0);
-  const pb = String(b || "0").split(".").map((x) => parseInt(x, 10) || 0);
-  for (let i = 0; i < 3; i++) {
-    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0);
-  }
-  return true;
-}
-function parseIndex(text2) {
-  if (typeof text2 !== "string" || !text2) return null;
-  let j;
-  try {
-    j = JSON.parse(text2);
-  } catch (_) {
-    return null;
-  }
-  if (!j || typeof j !== "object" || j.schema !== SCHEMA) return null;
-  if (j.minPlugin && !versionLe(j.minPlugin, PLUGIN_VERSION)) return null;
-  const out = { probeS: Number(j.probeS) || 300 };
-  for (const k of Object.keys(PARTS)) {
-    const e = j[k];
-    if (e && typeof e === "object" && H12.test(String(e.h || ""))) out[k] = { h: String(e.h) };
-  }
-  if (j.live && typeof j.live === "object") out.live = j.live;
-  return out;
-}
-var probeMsOf = (ix) => Math.min(3600, Math.max(60, Number(ix && ix.probeS) || 300)) * 1e3;
-async function probeIndex(force) {
-  const now = Date.now();
-  const ixm = getJson(KEYS.ixm) || {};
-  if (indexMissing(ixm, now)) return { ok: false, missing: true };
-  const storedText = getText(KEYS.ix);
-  const stored = parseIndex(storedText);
-  const due = force || (!stored || dueSince(ixm.checkedAt, probeMsOf(stored), now)) && !inBackoff(ixm, now);
-  if (!due) return stored ? { ok: true, index: stored, probed: false } : { ok: false, missing: false };
-  if (remaining2() < 1e3) return stored ? { ok: true, index: stored, probed: false } : { ok: false, missing: false };
-  const r = await condGet(DATA_BASE + "index.json", {
-    etag: stored ? ixm.etag : "",
-    lm: stored ? ixm.lm : "",
-    timeoutMs: budget(stored ? 3e3 : 6e3)
-  });
-  if (r.status === 304 && stored) {
-    setJson(KEYS.ixm, { ...ixm, checkedAt: now, failAt: 0, failN: 0, missingUntil: 0 });
-    return { ok: true, index: stored, probed: true };
-  }
-  if (r.status === 200) {
-    const ix = parseIndex(r.text);
-    if (!ix) {
-      log5("index unusable (schema/minPlugin): Release for 6 h");
-      setJson(KEYS.ixm, { ...ixm, checkedAt: now, missingUntil: now + INDEX_MISSING_MS });
-      return { ok: false, missing: true };
-    }
-    if (r.text !== storedText) setText(KEYS.ix, r.text);
-    setJson(KEYS.ixm, { etag: r.etag || "", lm: r.lm || "", checkedAt: now, missingUntil: 0, failAt: 0, failN: 0 });
-    return { ok: true, index: ix, probed: true };
-  }
-  if (r.code === 404) {
-    log5("index 404: Release for 6 h");
-    setJson(KEYS.ixm, { ...ixm, checkedAt: now, missingUntil: now + INDEX_MISSING_MS });
-    return { ok: false, missing: true };
-  }
-  log5("index failed: " + r.code);
-  setJson(KEYS.ixm, { ...ixm, failAt: now, failN: (ixm.failN | 0) + 1 });
-  return { ok: false, missing: false };
-}
-async function fetchPart(name, h, force, authoritative) {
-  const p = PARTS[name];
-  const now = Date.now();
-  const m = getJson(p.meta) || {};
-  if (!force && m.failH === h && inBackoff(m, now)) return "skip";
-  if (remaining2() < 1e3) return "skip";
-  const r = await condGet(DATA_BASE + "v2/" + p.dir + "/" + h + ".json", { timeoutMs: budget(8e3) });
-  let v = null, why4 = "";
-  if (r.status === 200) {
-    try {
-      v = JSON.parse(r.text);
-    } catch (_) {
-      why4 = "parse";
-    }
-    if (v) {
-      const errs = p.validate(v);
-      if (errs.length) why4 = "invalid: " + errs.slice(0, 3).join("; ");
-      else if (canonicalHash(v, sha256) !== v.hash || String(v.hash).slice(0, 12) !== h) why4 = "hash mismatch";
-    }
-  } else {
-    why4 = "http " + r.code;
-    if (r.code === 404) {
-      const ixm = getJson(KEYS.ixm) || {};
-      const ix = parseIndex(getText(KEYS.ix));
-      setJson(KEYS.ixm, { ...ixm, checkedAt: now - probeMsOf(ix) + PART_RETRY_MS });
-    }
-  }
-  if (!why4 && !v) why4 = "not an object";
-  if (!why4) why4 = commit(name, r.text, v, { src: "raw", etag: "", lm: "", checkedAt: now }, authoritative);
-  if (why4) {
-    log5(name + " v2/" + p.dir + "/" + h + " failed: " + why4);
-    patchMeta(name, (cur) => ({ ...cur, failH: h, failAt: now, failN: (cur.failN | 0) + 1 }));
-    return "fail";
-  }
-  return "ok";
 }
 async function releasePart(name, force) {
   const p = PARTS[name];
@@ -4795,7 +4657,7 @@ async function releasePart(name, force) {
     why4 = "http " + r.code;
   }
   if (!why4 && !v) why4 = "not an object";
-  if (!why4) why4 = commit(name, JSON.stringify(v), v, { src: "rel", etag: r.etag || "", lm: r.lm || "", checkedAt: now, b: p.build || 0 }, false);
+  if (!why4) why4 = commit(name, JSON.stringify(v), v, { src: "rel", etag: r.etag || "", lm: r.lm || "", checkedAt: now, b: p.build || 0 });
   if (why4) {
     log5(name + " release failed: " + why4);
     patchMeta(name, (cur) => ({ ...cur, failAt: now, failN: (cur.failN | 0) + 1 }));
@@ -4807,7 +4669,7 @@ function patchMeta(name, fn) {
   const next = fn(cur);
   if (next) setJson(p.meta, next);
 }
-function commit(name, text2, v, fields, authoritative) {
+function commit(name, text2, v, fields) {
   const p = PARTS[name];
   const now = Date.now();
   const cur = getJson(p.meta) || {};
@@ -4816,7 +4678,7 @@ function commit(name, text2, v, fields, authoritative) {
     if (_committedIn[name] !== callSeq() && saneAt(cur.writtenAt, now) > callStartedAt()) {
       return "another runtime stored a newer copy after this call began";
     }
-    if (!authoritative && (Number(cur.gen) || 0) > gen2) return "older than the stored copy (gen " + gen2 + " < " + cur.gen + ")";
+    if ((Number(cur.gen) || 0) > gen2) return "older than the stored copy (gen " + gen2 + " < " + cur.gen + ")";
   }
   const have = read(name);
   const same2 = !!have && have.hash === v.hash;
@@ -9726,17 +9588,6 @@ function listPolicy(src, rawCat) {
   const per = p.lists && p.lists[String(rawCat)];
   return { ...pair(per || p.list, { fresh: 6 * H4, maxStale: D2 }), code: false };
 }
-function offSources() {
-  let off;
-  try {
-    const ix = parseIndex(getText(KEYS.ix));
-    off = new Set((ix && ix.live && Array.isArray(ix.live.off) ? ix.live.off : []).map(String));
-  } catch (_) {
-    off = /* @__PURE__ */ new Set();
-  }
-  for (const s of SOURCES2) if (s.secondaryOf && off.has(s.secondaryOf)) off.add(s.id);
-  return off;
-}
 function inUse(src) {
   if (typeof src.active !== "function") return true;
   try {
@@ -9745,10 +9596,7 @@ function inUse(src) {
     return false;
   }
 }
-var activeSources = () => {
-  const off = offSources();
-  return SOURCES2.filter((s) => !off.has(s.id) && inUse(s));
-};
+var activeSources = () => SOURCES2.filter(inUse);
 var lazyMember = (s) => !!(s && s.src && s.src.secondaryOf);
 function titleOf(t2, id) {
   if (t2 && typeof t2 === "object" && !Array.isArray(t2)) {
@@ -9916,9 +9764,8 @@ async function knownCats(src, now) {
 }
 async function missingSources(now) {
   const out = [];
-  const off = offSources();
   for (const src of SOURCES2) {
-    if (off.has(src.id) || codeCategories(src)) continue;
+    if (codeCategories(src)) continue;
     if (inUse(src) && await knownCats(src, now)) continue;
     if (catsInBackoff(src.id, now)) continue;
     out.push(src);
@@ -10625,7 +10472,6 @@ async function playAlone(c, again) {
   return { stream: out, member: c.ref };
 }
 async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again) {
-  const off = offSources();
   const cands = [];
   let unknown = null;
   const seen = /* @__PURE__ */ new Set();
@@ -10635,7 +10481,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
     const d = decodeRef(one);
     if (d.kind !== "live" || d.members) return null;
     const src = sourceById(d.source);
-    if (!src || off.has(d.source)) {
+    if (!src) {
       unknown = unknown || unknownSource();
       return null;
     }
@@ -10703,7 +10549,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
     x.pre = timedProbe(o, { alone: false, bound });
     ahead.push(x);
   };
-  const settle = async () => {
+  const settle2 = async () => {
     for (const x of ahead) {
       if (!x.pre) continue;
       if (await verdictOf(x) === "dead") demote(x.ref, DEMOTE_MS);
@@ -10863,10 +10709,10 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
     out.label = label(c);
     const altRef = (x) => x.ref.length <= ALT_REF_MAX ? x.ref : byId && byId.get(x.ref) ? "M:" + byId.get(x.ref) : "";
     out.alternatives = others.filter((x) => altRef(x)).map((x) => ({ label: label(x), ref: altRef(x) }));
-    await settle();
+    await settle2();
     return { stream: out, member: c.ref };
   }
-  await settle();
+  await settle2();
   const n = cands.length;
   log9("resolve " + tag + " (" + n + " members): " + (steps.join("; ") || "nothing tried"));
   const E3 = en4();
@@ -12897,9 +12743,9 @@ async function screen(arg) {
       contrib: contribInfo(),
       devices: devicesNow()
     });
-    const every = [];
-    if (!devicesAsked() && !state2.devTried) every.push({ ms: 1e3, event: "devices" });
-    return every.length ? { ...view2, every } : view2;
+    const every2 = [];
+    if (!devicesAsked() && !state2.devTried) every2.push({ ms: 1e3, event: "devices" });
+    return every2.length ? { ...view2, every: every2 } : view2;
   }
   if (nav === "deportes") {
     const depTab = state2.depTab === "canales" ? "canales" : "partidos";
@@ -12950,7 +12796,11 @@ async function screen(arg) {
   let view = v2 ? sectionView(v2, tab) || EMPTY_VIEW : fallbackSectionView(tab);
   const tl = tab === "populares" ? tlView(v2) : null;
   if (tl && tl.rails.length) view = { ...view || EMPTY_VIEW, slides: tl.slides, rails: tl.rails };
-  return catalogView({ tab, view, fTag: state2.fTag, device, failed: !!state2.catFail, caps: arg && arg.caps });
+  const out = catalogView({ tab, view, fTag: state2.fTag, device, failed: !!state2.catFail, caps: arg && arg.caps });
+  const every = [];
+  if (!state2.trialTried) every.push({ ms: 1500, event: "trialTick" });
+  if (!v2 && !state2.catTried) every.push({ ms: 1e3, event: "catTick" });
+  return every.length ? { ...out, every } : out;
 }
 async function tryFallback(tab) {
   if (catalog() || fallbackSectionView(tab)) return;
@@ -12996,25 +12846,43 @@ async function relogin() {
     return { actError: banner };
   }
 }
+async function settle(state2, patch, r, tlNew) {
+  const tab = tabName(state2.tab);
+  const hadFallback = !!fallbackSectionView(tab);
+  await tryFallback(tab);
+  const flags = failFlags(tab);
+  if (r.changed || tlNew || !hadFallback && fallbackSectionView(tab)) patch.rev = r.rev + "." + tlRev();
+  if (flags.catFail) patch.catFail = true;
+  if (flags.matFail) patch.matFail = true;
+  return patch;
+}
 async function onEvent(e, val, state2) {
   switch (e) {
     case "open": {
       forgetDevices();
       const auth = await relogin();
       const before = tlRev();
-      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), trialAtOpen(), revalidateTl()]);
-      const tlNew = tlRev() !== before;
-      const tab = tabName(state2.tab);
-      const hadFallback = !!fallbackSectionView(tab);
-      await tryFallback(tab);
-      const flags = failFlags(tab);
       const patch = { ...auth };
+      if (state2.trialTried) patch.trialTried = null;
+      if (state2.catTried) patch.catTried = null;
       if (navName(state2.nav) === "config" && state2.devTried) patch.devTried = null;
-      if (r.changed || tlNew || !hadFallback && fallbackSectionView(tab)) patch.rev = r.rev + "." + tlRev();
-      if (flags.catFail) patch.catFail = true;
-      if (flags.matFail) patch.matFail = true;
-      return Object.keys(patch).length ? { state: patch } : {};
+      if (!catalog()) {
+        await revalidateTl();
+        if (tlRev() !== before) patch.rev = "-." + tlRev();
+        return Object.keys(patch).length ? { state: patch } : {};
+      }
+      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), revalidateTl()]);
+      const out = await settle(state2, patch, r, tlRev() !== before);
+      return Object.keys(out).length ? { state: out } : {};
     }
+    case "catTick": {
+      const before = tlRev();
+      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), revalidateTl()]);
+      return { state: { ...await settle(state2, {}, r, tlRev() !== before), catTried: true, ...TICK_HIDE_BUSY } };
+    }
+    case "trialTick":
+      await trialAtOpen();
+      return { state: { trialTried: true, ...TICK_HIDE_BUSY } };
     case "activate":
       slog("sign-in via=activate: Reintentar pressed (last banner=" + (state2.actError || "-") + ")");
       try {
@@ -13228,6 +13096,8 @@ async function screenEvent(ev) {
     }
     if (e === "lvRefresh") return { state: { lvStop: true, ...TICK_HIDE_BUSY } };
     if (e === "lcFill") return { state: { lcTried: true, ...TICK_HIDE_BUSY } };
+    if (e === "trialTick") return { state: { trialTried: true, ...TICK_HIDE_BUSY } };
+    if (e === "catTick") return { state: { catTried: true, ...TICK_HIDE_BUSY } };
     if (e === "devices") return { state: { devTried: true } };
     return { ui: HIDE_BUSY };
   }

@@ -15,7 +15,6 @@ const T = await import("../tools/to-v2.mjs");
 const V2 = await import("../src/v2.js");
 const data = await import("../src/data.js");
 const { beginCall } = await import("../src/flight.js");
-const { DATA_BASE, RELEASE_BASE } = await import("../src/config.js");
 
 const sha256 = (t) => createHash("sha256").update(t, "utf8").digest("hex");
 const fixture = (name) => JSON.parse(readFileSync(new URL("./fixtures/" + name, import.meta.url), "utf8"));
@@ -166,25 +165,6 @@ test("validator: matches and index rules", () => {
   assert.ok(T.checkIndex({ ...ix, live: { off: ["Bad Id"] } }).some((p) => /live\.off/.test(p)));
   assert.ok(T.checkIndex({ ...ix, probeS: 5 }).some((p) => /probeS/.test(p)));
   assert.equal(T.toV2({ home, matches, liveOff: "Bad Id" }).ok, false);
-});
-
-test("round trip: a device reading the publisher's files from DATA_BASE stores them (phase 2, no Release)", async () => {
-  const built = T.toV2({ home, matches });
-  const files = new Map(built.files.map((f) => [DATA_BASE + f.path, f.text]));
-  files.set(DATA_BASE + "index.json", built.indexText);
-  const k = installKino({ routes: [(url) => (files.has(url) ? res(200, files.get(url), { "content-type": "text/plain; charset=utf-8", etag: 'W/"x"' }) : undefined)] });
-  data._resetMemory();
-  beginCall();
-  const r = await data.revalidate({ catalog: true, matches: true });
-  assert.equal(r.changed, true);
-  assert.equal(k.requests.filter((q) => q.url.startsWith(RELEASE_BASE)).length, 0);
-  assert.equal(k.requests.length, 3, "index + catalog + matches");
-  const catm = JSON.parse(k.store.get("o2:catm"));
-  assert.equal(catm.src, "raw");
-  assert.equal(catm.h.slice(0, 12), built.index.catalog.h);
-  assert.equal(k.store.get("o2:cat"), built.files[0].text, "stored as published");
-  assert.equal(data.matches().matches.length, matches.matches.length);
-  assert.deepEqual(data.parseIndex(built.indexText).catalog, { h: built.index.catalog.h });
 });
 
 test("the published release assets (XUPER_PUBLISHED_DIR) convert and validate", { skip: !existsSync(join(GH, "home.json")) && "no copy of the published files" }, () => {

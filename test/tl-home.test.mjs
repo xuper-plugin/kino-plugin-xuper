@@ -1,5 +1,5 @@
 // TeleLatino's pre-built home (src/tlHome.js): the Populares tab's hero and rails, Kino's Home, the Spanish row names, the
-// hero's text, the search's adult/ids, `searchHere`, the movie's TMDB details and the 3.1.19 wiring.
+// hero's text, the search's adult/ids, `searchHere`, the movie's TMDB details and the 3.1.20 wiring.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -38,7 +38,6 @@ function storedCatalog() {
     "o2:bearer": "bearer-token", "o2:mig": "1", "o2:intro": "1",
     "o2:cat": JSON.stringify(cat),
     "o2:catm": JSON.stringify({ h: cat.hash, gen: cat.gen, etag: '"e1"', lm: "", src: "rel", b: 3, checkedAt: now, failAt: 0, failN: 0 }),
-    "o2:ixm": JSON.stringify({ checkedAt: now, missingUntil: now + 3600000 }),
     "o2:trial": JSON.stringify({ expiresAt: now + 3600000 }),
   };
 }
@@ -209,6 +208,53 @@ test("open stores the home once (one conditional GET per TTL) and moves the scre
   assert.equal(tlReqs(k).length, 1);
 });
 
+const noCatalog = () => { const { "o2:cat": _c, "o2:catm": _m, ...rest } = storedCatalog(); return rest; };
+
+test("first opening, no catalog stored: Populares paints with TeleLatino's home (hero and rails, no filter), without a request to the catalog", async () => {
+  const k = await device({ storage: noCatalog(), routes: [tlRoute(() => json(homeAt(), { ETag: '"t1"' })), (url) => (url !== TL_HOME_URL && /home\.json|matches\.json|index\.json/.test(url) ? res(503, "") : undefined)] });
+  beginCall();
+  const out = await screenEvent({ name: "open", state: {} });
+  assert.ok(out.state && /\.[0-9a-z]+$/.test(out.state.rev), "open answers with the home's rev");
+  assert.equal(k.requests.filter((r) => r.url !== TL_HOME_URL && /home\.json|matches\.json|index\.json/.test(r.url)).length, 0, "open does not wait for the catalog");
+  assert.equal(k.requests.filter((r) => /trial/.test(r.url)).length, 0, "nor for the trial");
+  beginCall();
+  const v = await screen({ state: out.state });
+  assert.equal(byType(v, "heroCard")[0].title, "La sustancia");
+  assert.equal(RAILS(v)[0].ref, "col:85231");
+  assert.equal(all(v, (n) => n.key === "filter").length, 0, "no genres, no filter");
+  assert.ok(v.every.some((t) => t.event === "catTick"), "the catalog comes in the tick");
+  assert.ok(!all(v, (n) => n.type === "Skeleton").length, "no skeleton");
+});
+
+test("catTick loads the catalog and matches once and drops its own timer; nothing asks index.json", async () => {
+  const legacy = JSON.parse(readFileSync(new URL("./fixtures/home.reduced.json", import.meta.url), "utf8"));
+  const k = await device({ storage: { ...noCatalog(), ...storedTl(tl.parseTlHome(homeAt())) }, routes: [
+    (url) => (url.endsWith("/home.json") && url !== TL_HOME_URL ? res(200, JSON.stringify({ ...legacy, generatedAt: 1794844780749 }), { ETag: '"e1"' }, { binary: true }) : undefined),
+    (url) => (url.endsWith("/matches.json") ? res(503, "") : undefined)] });
+  beginCall();
+  const out = await screenEvent({ name: "catTick", state: {} });
+  assert.equal(out.state.catTried, true);
+  assert.ok(out.state.rev);
+  assert.ok(data.catalog());
+  assert.equal(k.requests.filter((r) => r.url.includes("index.json")).length, 0);
+  beginCall();
+  const v = await screen({ state: out.state });
+  assert.ok(!(v.every || []).some((t) => t.event === "catTick"));
+  assert.equal(all(v, (n) => n.key === "filter").length, 1, "genres are back with the catalog");
+});
+
+test("Kino's screen rules drop no node of Populares without the catalog (TeleLatino only)", { skip: !existsSync(process.env.KINO_SCREEN_KIT || "C:/dev/kino-app/plugins/sdk/screen.mjs") && "Kino's kit is not here" }, async () => {
+  const { checkScreenTree } = await import(pathToFileURL(process.env.KINO_SCREEN_KIT || "C:/dev/kino-app/plugins/sdk/screen.mjs").href);
+  for (const lang of ["es", "en"]) for (const dev of ["phone", "tv"]) {
+    await device({ storage: { ...noCatalog(), ...storedTl(tl.parseTlHome(homeAt())) }, lang });
+    beginCall();
+    const v = await screen({ state: { tab: "populares" }, device: dev, caps: ["searchHere"] });
+    assert.ok(byType(v, "heroCard").length, "the hero is there");
+    const r = checkScreenTree(v, lang, undefined, { apiVersion: MANIFEST.apiVersion });
+    assert.deepEqual(r.dropped, [], lang + " " + dev);
+  }
+});
+
 test("Kino's screen rules drop no node of Populares with the home (ES/EN × phone/TV)", { skip: !existsSync(process.env.KINO_SCREEN_KIT || "C:/dev/kino-app/plugins/sdk/screen.mjs") && "Kino's kit is not here" }, async () => {
   const { checkScreenTree } = await import(pathToFileURL(process.env.KINO_SCREEN_KIT || "C:/dev/kino-app/plugins/sdk/screen.mjs").href);
   for (const lang of ["es", "en"]) for (const device of ["phone", "tv"]) {
@@ -288,15 +334,15 @@ test("details: poster, backdrop and Spanish title from TMDB's /find by IMDb; the
 
 // ── wiring ──
 
-test("wiring: 3.1.19, a description, LF files, the home is fetched from a host fetchHosts covers, keys under o2:", () => {
-  assert.equal(PLUGIN_VERSION, "3.1.19");
-  assert.equal(MANIFEST.version, "3.1.19");
-  assert.equal(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version, "3.1.19");
+test("wiring: 3.1.20, a description, LF files, the home is fetched from a host fetchHosts covers, keys under o2:", () => {
+  assert.equal(PLUGIN_VERSION, "3.1.20");
+  assert.equal(MANIFEST.version, "3.1.20");
+  assert.equal(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version, "3.1.20");
   assert.equal(MANIFEST.description, "Películas, series y TV en vivo para Kino. Entra con un toque.");
   assert.equal(MANIFEST.fetchHosts, "any", "github.com and *.githubusercontent.com (the Release's redirect) are covered");
   assert.equal(new URL(TL_HOME_URL).hostname, "github.com");
   for (const f of ["../kino-plugin.json", "../plugin.js", "../src/tlHome.js", "../src/names.js"]) assert.ok(!readFileSync(new URL(f, import.meta.url), "utf8").includes("\r"), f + " is LF");
   assert.match(readFileSync(new URL("../src/tlHome.js", import.meta.url), "utf8"), /"o2:tlh"/);
   const bundle = readFileSync(new URL("../plugin.js", import.meta.url), "utf8");
-  assert.ok(bundle.includes("o2:tlh") && bundle.includes('"3.1.19"'), "the bundle is rebuilt");
+  assert.ok(bundle.includes("o2:tlh") && bundle.includes('"3.1.20"'), "the bundle is rebuilt");
 });
