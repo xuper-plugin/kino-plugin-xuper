@@ -256,17 +256,6 @@ test("budget: ≤ 90 in all, unknown titles pass through (6 per source, 24 for x
   assert.equal(k.logs.filter((l) => /live: categories: \d+ exposed/.test(l)).length, 1, "logged once per change");
 });
 
-test("the index kill switch (live.off) hides a source from categories, channels and resolve", async () => {
-  const a = fakeSource("caracol", { code: true, cats: [{ id: "all", title: "A" }], codeList: () => true, lists: { all: chans(2) } });
-  const b = fakeSource("tvenvivo", { code: true, cats: [{ id: "x", title: "B" }], codeList: () => true, lists: { x: chans(2) } });
-  live._setSources([a, b]);
-  const ix = JSON.stringify({ schema: 2, live: { off: ["caracol"] } });
-  await device({ noFetch: true, storage: { "o2:ix": ix } });
-  assert.deepEqual((await live.liveCategories()).map((c) => c.id), ["tvenvivo." + hexEnc("x")]);
-  assert.deepEqual(await live.liveChannels({ categoryId: "caracol." + hexEnc("all") }), []);
-  await assert.rejects(() => live.resolveLive("L:caracol:c0"), /fuente de canal desconocida/);
-});
-
 // ── the gate: ≤ 5 in flight, clamped timeouts, nothing after the deadline ──
 
 test("gate: at most 5 requests in flight; timeoutMs = clamp(deadline − now, 1000, 4000); none started past the deadline", async () => {

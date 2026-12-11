@@ -2,8 +2,15 @@
 
 *English below.*
 
-Plugin de Kino: películas, series, anime y canales en vivo, con su propia pantalla (Inicio, Fútbol, En vivo y
-Ajustes), filas en el Inicio de Kino, búsqueda y reproducción en el reproductor de Kino.
+Plugin de Kino: canales en vivo, con su propia pantalla (Inicio, Fútbol, En vivo y Ajustes) y reproducción en el
+reproductor de Kino. Las películas y series volverán a Inicio pronto.
+
+## Xuper 3.2.0
+
+- **Oleada ya tiene su propio plugin:** el catálogo de películas y series que Xuper traía de Oleada salió de Xuper. Lo que
+  guardaste de ese catálogo (continuar viendo, favoritos, listas) ya no está en Xuper. Xuper conserva el en vivo (todas
+  sus fuentes) y lo que ya tenías de la versión 2.x. Inicio quedará vacío hasta que vuelva el catálogo de películas y
+  series. Fútbol muestra solo los canales (se quitó la agenda de Partidos).
 
 ## Xuper 3.1.4
 
@@ -120,7 +127,7 @@ Es una versión nueva por dentro, con el mismo plugin por fuera: mismo nombre, m
 | `kino-plugin.json` | El manifiesto (apiVersion 27, firmado). |
 | `src/` | El código; `plugin.js` es el paquete que instala Kino (`npm run build`). |
 | `test/` | Las pruebas (`npm test`). |
-| `tools/` | Empaquetar un `.kinoplugin` (`npm run pack`) y el publicador del catálogo (`tools/README-publish.md`). |
+| `tools/` | Empaquetar un `.kinoplugin` (`npm run pack`). |
 
 ```bash
 npm install
@@ -139,8 +146,15 @@ Este plugin se mantiene de forma independiente de Kino. Kino no aloja ni control
 
 # Xuper for Kino
 
-A Kino plugin: movies, series, anime and live channels, with its own screen (Home, Football, Live and Settings), rows
-on Kino's Home, search, and playback in Kino's player.
+A Kino plugin: live channels, with its own screen (Home, Football, Live and Settings) and playback in Kino's player.
+Movies and series will come back to Home soon.
+
+## Xuper 3.2.0
+
+- **Oleada now has its own plugin:** the movies and series catalog Xuper carried from Oleada left Xuper. What you saved
+  from that catalog (continue watching, favourites, lists) is no longer in Xuper. Xuper keeps live TV (all its sources)
+  and what you already had from version 2.x. Home stays empty until the movies and series catalog returns. Football
+  shows only the channels (the Matches agenda was removed).
 
 ## Xuper 3.1.4
 
@@ -255,7 +269,7 @@ New on the inside, the same plugin on the outside: same name, same id (`xuper`) 
 | `kino-plugin.json` | The manifest (apiVersion 27, signed). |
 | `src/` | The code; `plugin.js` is the bundle Kino installs (`npm run build`). |
 | `test/` | The tests (`npm test`). |
-| `tools/` | Packing a `.kinoplugin` (`npm run pack`) and the catalog publisher (`tools/README-publish.md`). |
+| `tools/` | Packing a `.kinoplugin` (`npm run pack`). |
 
 ```bash
 npm install

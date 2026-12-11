@@ -5,19 +5,14 @@
 // The bundle that went to the device (pre-fix 1.0.45) fails every test here except the guards marked "guard".
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { installKino, res } from "./helpers/fake-kino.mjs";
 
 globalThis.kino = { lang: "es", config: {} };
 const P = await import(process.env.XUPER_PLUGIN ? pathToFileURL(process.env.XUPER_PLUGIN).href : "../src/plugin.js");
-const { fromLegacyHome, fromLegacyMatches, seal } = await import("../src/v2.js");
 const { PLUGIN_VERSION } = await import("../src/config.js");
 
 const M = 60_000;
-const sha256 = (t) => createHash("sha256").update(t, "utf8").digest("hex");
-const legacy = JSON.parse(readFileSync(new URL("./fixtures/home.reduced.json", import.meta.url), "utf8"));
 const BACKEND = "https://x.xkplugins.site";
 const hex = (s) => Buffer.from(encodeURIComponent(s), "utf8").toString("hex");   // src/live.js hexEnc, for ASCII
 const liveRef = (src, ch) => `L:${src}:${encodeURIComponent(ch)}`;
@@ -32,20 +27,8 @@ function walk(node, fn, path = []) {
 const all = (tree, pred) => { const out = []; walk(tree, (n, path) => { if (pred(n)) out.push({ n, path }); }); return out; };
 const byKey = (tree, key) => (all(tree, (n) => n.key === key)[0] || {}).n;
 
-/** The catalog and matches stored as the plugin stores them (no request needed to draw the screen). */
-function storedCatalog() {
-  const cat = seal(fromLegacyHome(legacy), 1794844780749, sha256);
-  const mat = seal(fromLegacyMatches({ matches: [] }), 1794838230926, sha256);
-  const now = Date.now();
-  return {
-    "o2:mig": "1",
-    "o2:cat": JSON.stringify(cat),
-    "o2:catm": JSON.stringify({ h: cat.hash, gen: cat.gen, etag: '"e1"', lm: "", src: "rel", checkedAt: now, failAt: 0, failN: 0 }),
-    "o2:mat": JSON.stringify(mat),
-    "o2:matm": JSON.stringify({ h: mat.hash, gen: mat.gen, etag: '"m1"', lm: "", src: "rel", checkedAt: now, failAt: 0, failN: 0 }),
-    "o2:ixm": JSON.stringify({ checkedAt: now, missingUntil: now + 3600000 }),
-  };
-}
+/** What an existing install has stored besides the Bearer. */
+function storedCatalog() { return { "o2:mig": "1" }; }
 
 /**
  * A device: a fresh fake Kino, this runtime's Bearer memo cleared (the screen's own "Desconectar"), then `session`
@@ -94,8 +77,8 @@ test("BUG-1: a Bearer the moved backend refuses (401) → the loading screen, an
   const be = movedBackend();
   // An existing user (intro already seen): a cached catalog, a Bearer, and `o2:intro` set.
   const k = await device({ storage: { ...storedCatalog(), "o2:intro": "1" }, bearer: "old-bearer", routes: [be.route], identity: identityOk(ids) });
-  // The first call after the update meets the new backend: 401, the stored session is forgotten; the person reads why.
-  await assert.rejects(P.resolve("v:ABC123:1"), (e) => e.userMessage === "La sesión venció. Abre la pantalla de Xuper para reconectarte.");
+  // The first backend call after the update (Ajustes ▸ Dispositivos) meets the new backend: 401, the stored session is forgotten.
+  await P.screenEvent({ name: "devices", state: { nav: "config" } });
   assert.equal(k.store.get("o2:bearer"), undefined, "the refused Bearer is dropped (as designed)");
   // Opening Xuper with no Bearer (but the intro already seen): the loading screen while it signs in by itself — never
   // the one-time intro, and never a welcome/Activar.
@@ -111,7 +94,7 @@ test("BUG-1: a Bearer the moved backend refuses (401) → the loading screen, an
   assert.ok(out.state && out.state.auth > 0, "the answer re-renders the screen");
   const again = await P.screen({ state: out.state });
   assert.equal(byKey(again, "activate"), undefined);
-  assert.ok(all(again, (n) => n.type === "titleRail").length > 0, "the catalog is drawn once signed in");
+  assert.ok(byKey(again, "page"), "the app is drawn once signed in");
   // and nothing more on the next opening
   await P.screenEvent({ name: "open", state: {} });
   assert.equal(ids.length, 1);
@@ -127,7 +110,7 @@ test("BUG-1 guard: a first install shows the one-time intro and «Desconectar» 
   const be = movedBackend();
   // An existing user (intro seen) disconnects: it clears the Bearer AND the intro, back to the one-time welcome.
   const k = await device({ storage: { ...storedCatalog(), "o2:intro": "1" }, bearer: "old-bearer", routes: [be.route], identity: identityOk(ids) });
-  await assert.rejects(P.resolve("v:ABC123:1"));            // 401: a sign-in is pending
+  await P.screenEvent({ name: "devices", state: { nav: "config" } });   // 401: a sign-in is pending
   await P.screenEvent({ name: "disconnect", state: {} });    // the person disconnects anyway
   assert.ok(byKey(await P.screen({ state: {} }), "iEnter"), "disconnected: back to the one-time intro");
   await P.screenEvent({ name: "open", state: {} });
@@ -140,7 +123,7 @@ test("BUG-1: the person's identity says no → the retry surface with its error;
   const be = movedBackend();
   const refused = async () => { asked++; throw Object.assign(new Error("switched off"), { code: "permission_denied" }); };
   await device({ storage: { ...storedCatalog(), "o2:intro": "1" }, bearer: "old-bearer", routes: [be.route], identity: refused });
-  await assert.rejects(P.resolve("v:ABC123:1"));
+  await P.screenEvent({ name: "devices", state: { nav: "config" } });
   const out = await P.screenEvent({ name: "open", state: {} });
   assert.equal(asked, 1);
   assert.equal(out.state.actError, "consent");   // identity off/denied → the "turn it on in settings" banner
@@ -156,8 +139,8 @@ test("BUG-1: the person's identity says no → the retry surface with its error;
 
 test("BUG-8: no `go.search` with an empty query anywhere; the button opens a field whose submit searches", async () => {
   await device({ storage: storedCatalog(), noFetch: true });
-  for (const tab of ["populares", "pelicula", "series", "anime"]) {
-    const v = await P.screen({ state: { tab }, device: "phone" });
+  for (const tab of ["home"]) {
+    const v = await P.screen({ state: { nav: tab }, device: "phone" });
     const searches = all(v, (n) => n.go && n.go.search);
     for (const { n } of searches) assert.ok(String(n.go.search.q || "").trim().length > 0, "Kino drops go.search with q '' (" + tab + ")");
     const btn = byKey(v, "search");
@@ -179,32 +162,6 @@ test("BUG-8: no `go.search` with an empty query anywhere; the button opens a fie
   assert.deepEqual(await P.screenEvent({ name: "search", value: "   ", state: {} }), {}, "an empty field does nothing");
   const long = await P.screenEvent({ name: "search", value: "x".repeat(300), state: {} });
   assert.equal(long.go.search.q.length, 200, "Kino takes at most 200 characters");
-});
-
-// ═════════════════ PERF-1: catalog tabs held Kino's main thread 0.5–0.75 s ═════════════════
-
-test("PERF-1: a catalog tab is a lazy ListView (Kino composes only the rails in view); the sheets sit outside it", async () => {
-  await device({ storage: storedCatalog(), noFetch: true });
-  // The fixture holds Populares (hero + 4 rails) and Adultos (3 rails); a genre filter draws a grid in the same list.
-  for (const state of [{ tab: "populares" }, { tab: "adultos" }, { tab: "populares", fTag: "Action" }, { tab: "pelicula" }]) {
-    for (const deviceKind of ["phone", "tv"]) {
-      const v = await P.screen({ state, device: deviceKind });
-      const content = all(v, (n) => ["titleRail", "heroCard", "PageView", "titleGrid", "MaterialBanner"].includes(n.type) ||
-        ["fChip", "fEmpty", "empty"].includes(n.key));
-      assert.ok(content.length > 0, JSON.stringify(state));
-      for (const { n, path } of content) {
-        assert.ok(!path.some((p) => p.type === "SingleChildScrollView"), n.type + " drawn whole by a SingleChildScrollView");
-        assert.ok(path.some((p) => p.type === "ListView"), n.type + " inside the lazy list");
-      }
-      for (const key of ["searchSheet", "filterSheet"]) {
-        const sheet = all(v, (n) => n.key === key)[0];
-        if (sheet) assert.ok(!sheet.path.some((p) => p.type === "ListView" && p.key && p.key.startsWith("list-")), key + " outside the lazy list");
-      }
-      const list = all(v, (n) => n.type === "ListView" && String(n.key).startsWith("list-"))[0].n;
-      assert.equal(list.flex, 1);
-      assert.ok(list.items.length <= 500 && list.items.every((it) => typeof it.key === "string" && it.key), "every item has its own key");
-    }
-  }
 });
 
 // ═════════════════ BUG-3: blank logos on Fútbol ▸ Canales ═════════════════
@@ -359,23 +316,9 @@ test("PERF-2: a source that keeps failing is asked less and less often (10 → 3
 
 // ═════════════════ BUG-9: the search export read `query.text`, Kino sends `query.q` ═════════════════
 
-test("BUG-9: search reads Kino's `q` (KinoSearchQuery) and asks the backend once; an empty `q` asks nothing", async () => {
-  const asked = [];
-  const route = (url) => {
-    if (!url.startsWith(BACKEND)) return undefined;
-    const path = url.slice(BACKEND.length);
-    asked.push(path);
-    if (path.startsWith("/search?q=")) {
-      return res(200, JSON.stringify({ resourceResult: { list: [{ id: 101, name: "Matrix", type: 1, poster: "https://img.example/m.jpg" }] } }));
-    }
-    return res(404, "");
-  };
-  await device({ routes: [route] });
+test("BUG-9: search (a stub until the masnew VOD catalog, TODO masnewVod) answers [] and asks nothing", async () => {
+  await device({ noFetch: true });
   const q = { q: "Matrix", type: "any", year: 0, season: 0, episode: 0, tmdbId: 0, originalTitle: "", altTitles: [], cursor: null };
-  const items = await P.search(q);
-  assert.equal(asked.filter((p) => p.startsWith("/search?q=Matrix")).length, 1, `asked: ${JSON.stringify(asked)}`);
-  assert.ok(Array.isArray(items));
-  asked.length = 0;
+  assert.deepEqual(await P.search(q), []);
   assert.deepEqual(await P.search({ ...q, q: "  " }), []);
-  assert.equal(asked.length, 0);
 });

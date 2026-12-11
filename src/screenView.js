@@ -1,15 +1,14 @@
 // screenView.js — the PURE trees of the Xuper screen (no kino calls, no network; testable). Modelled on the ultra
-// plugin (`~/kino-plugin-ultrahd/src/screenView.js`): Scaffold + AppBar + hero (PageView) + titleRail + Skeleton.
+// plugin (`~/kino-plugin-ultrahd/src/screenView.js`): Scaffold + AppBar.
 // Palette: the theme's semantic colors (they adapt) + the xuper brand.
-// No view carries a 1 s timer: data is drawn from what is stored (src/data.js) in the first frame, a skeleton
-// appears only when nothing was ever stored, and slow events show the hidden `busy` bar through a local `ui` op.
-import { SECTIONS, lang, httpImages, SUPPORT_URL, canRelinkTelegram } from "./config.js";
+// No view carries a 1 s timer but the live tabs' one-shot ones: data is drawn from what is stored in the first frame,
+// and slow events show the hidden `busy` bar through a local `ui` op.
+import { lang, httpImages, SUPPORT_URL, canRelinkTelegram } from "./config.js";
 import { X_LOGO_DATA } from "./logo.js";
-import { isLiveMatch, matchStart, visibleMatches, LIVE_BEFORE_MS } from "./v2.js";
 import { KINO_GROUP_URL } from "./api.js";
 
 const en = () => lang() === "en";
-const HTTP = /^https?:\/\//;          // MagisPro serves http(s); both accepted for team crests
+const HTTP = /^https?:\/\//;          // an http(s) logo
 const PRESS_MS = 30_000;              // window for the identity consent (Activate)
 const MIN = 60_000;
 
@@ -268,71 +267,6 @@ function groupGateView(E, device) {
   };
 }
 
-// ── hero ──
-const HERO_H = { compact: 200, expanded: 240 };   // Kino's size scale (180/260 were dropped)
-
-const slideNode = (s) => ({
-  type: "heroCard", key: "slide-" + s.id, h: HERO_H,
-  title: s.title, ...(s.text ? { text: s.text } : {}), image: s.image,
-  buttons: [{ type: "ElevatedButton", key: "play-" + s.id, icon: "play",
-    labelText: en() ? "Play" : "Reproducir", labelTextEn: "Play",
-    onPressed: { go: { play: { ref: s.ref, kind: s.kind, id: s.id, title: s.title } } } }],
-});
-
-const hero = (slides) => (slides.length === 1 ? slideNode(slides[0])
-  : { type: "PageView", key: "hero" + slides.length, autoPlayMs: 6_000, children: slides.map(slideNode) });
-
-// The catalog list has no side padding of its own: the hero runs edge to edge (owner, 2026-11-22) and every other item
-// keeps the page's side room through this margin (12 on a phone, 24 on a large screen / TV).
-const SIDE = { compact: { x: 12 }, expanded: { x: 24 } };
-const inset = (node) => ({ ...node, margin: SIDE });
-
-const skeletonRail = (n) => ({
-  type: "Column", key: "skel" + n, gap: 8, children: [
-    { type: "Skeleton", key: "skl" + n, shape: "line", width: 160 },
-    { type: "Row", key: "skr" + n, gap: 12, children: [1, 2, 3, 4].map((i) => ({ type: "Skeleton", shape: "card", key: `sk${n}-${i}`, flex: 1 })) },
-  ],
-});
-
-// ── genre chips: the portal publishes English tags; the chips read in the person's language ──
-const GENRES = {
-  "Action": ["Acción", "Action"], "Adventure": ["Aventura", "Adventure"], "Animation": ["Animación", "Animation"],
-  "Adult": ["Adultos", "Adult"], "Anime": ["Anime", "Anime"], "Biography": ["Biografía", "Biography"],
-  "Cartoon": ["Dibujos animados", "Cartoon"], "Comedy": ["Comedia", "Comedy"], "Crime": ["Crimen", "Crime"],
-  "Documentary": ["Documental", "Documentary"], "Drama": ["Drama", "Drama"], "Family": ["Familia", "Family"],
-  "Fantasy": ["Fantasía", "Fantasy"], "History": ["Historia", "History"], "Horror": ["Terror", "Horror"],
-  "Kids": ["Infantil", "Kids"], "Music": ["Música", "Music"], "Musical": ["Musical", "Musical"],
-  "Mystery": ["Misterio", "Mystery"], "Nacional": ["Nacional", "National"], "News": ["Noticias", "News"],
-  "Reality": ["Reality", "Reality"], "Romance": ["Romance", "Romance"], "Sci-Fi": ["Ciencia ficción", "Sci-Fi"],
-  "Short": ["Cortometraje", "Short"], "Sport": ["Deporte", "Sport"], "Suspense": ["Suspenso", "Suspense"],
-  "Thriller": ["Thriller", "Thriller"], "War": ["Bélica", "War"], "Western": ["Western", "Western"],
-};
-/** A raw genre tag → [es, en] labels (unknown tags pass through unchanged). */
-export function genreLabels(g) {
-  const hit = GENRES[g];
-  return hit ? hit : [String(g), String(g)];
-}
-
-// Filter sheet (BottomSheet) with the genres, opened from the AppBar button. Filtering is client-side.
-function filterSheet(genres, fTag) {
-  const E = en();
-  const tile = (key, es, enLabel, val, sel) => ({
-    type: "ListTile", key, title: E ? enLabel : es, titleEn: enLabel, dense: true,
-    ...(sel ? { selected: true, trailing: { type: "Icon", name: "check" } } : {}),
-    onTap: { ui: [{ close: "filterSheet" }], event: "fTag", arg: val },
-  });
-  return {
-    type: "BottomSheet", key: "filterSheet", title: E ? "Genre" : "Género", titleEn: "Genre",
-    children: [{ type: "ListView", key: "filterList", items: [
-      tile("f-all", "Todos", "All", "", !fTag),
-      ...genres.map((g, i) => { const [es, enL] = genreLabels(g); return tile("f-" + i, es, enL, g, g === fTag); }),
-    ] }],
-  };
-}
-
-// With its `ref` (the row's portal column), Kino adds the row's «Ver más», which pages it through `browse`.
-const railNode = (r, i) => ({ type: "titleRail", key: "rail-" + i, ...(r.title ? { title: r.title, titleEn: r.title } : {}), ...(r.ref ? { ref: r.ref } : {}), items: r.items, size: "medium" });
-
 /** The search sheet's field key: its text reaches `screenEvent("search")` as `value` (and in `state.inputs`). */
 export const SEARCH_FIELD = "sq";
 
@@ -347,7 +281,7 @@ function searchSheet() {
     children: [
       {
         type: "TextField", key: SEARCH_FIELD, kind: "search", maxLength: 200,
-        labelText: E ? "Movies and series" : "Películas y series", labelTextEn: "Movies and series",
+        labelText: E ? "Search" : "Buscar", labelTextEn: "Search",
         trailingIcon: "search", trailingLabel: E ? "Search" : "Buscar", trailingLabelEn: "Search",
         onSubmitted: { event: "search" }, onTrailingTap: { event: "search" },
       },
@@ -361,242 +295,41 @@ function searchSheet() {
 }
 
 /**
- * The catalog (with a Bearer). `view` = `sectionView(v2, tab)` (src/v2.js), or null while nothing was ever stored
- * (skeleton, no timer: the screen's `open` is loading it), `failed` = nothing stored and the load failed.
- * The body is a lazy `ListView`: Kino composes only the hero and the rails in view. A `SingleChildScrollView` drew the
- * hero and every rail (10 to 12 on Películas / Series) in the first frame of each tab, which held Kino's main thread
- * 0.5–0.75 s on a Redmi Note 9 Pro (Choreographer: 32–45 skipped frames). The sheets stay outside the list, so they
- * open wherever the list is scrolled to.
+ * The Home tab (with a Bearer): masnew's VOD rows (`rows` from src/masnewVod.js homeRows: id, title, items, ref), each a
+ * title rail whose «Ver más» opens the `mnvcol:` browse; while `loading` a short note; with none (`failed`) the empty note.
+ * The search sheet stays outside the list.
  */
-export function catalogView({ tab, view, fTag = "", device = "phone", failed = false }) {
+export function catalogView({ device = "phone", rows = null, loading = false, failed = false } = {}) {
   const E = en();
-  const tabs = SECTIONS.map((s) => ({ value: s.name, label: E ? s.titleEn : s.title, labelEn: s.titleEn }));
-  const body = [];
-  let genres = [];
-  if (!view && failed) {
-    body.push({ type: "MaterialBanner", key: "failed", role: "error", margin: SIDE,
-      text: E ? "Could not load. Check your connection." : "No se pudo cargar. Revisa la conexión.",
-      textEn: "Could not load. Check your connection.",
-      action: { label: E ? "Retry" : "Reintentar", labelEn: "Retry", onTap: busyEvent("reload") } });
-  } else if (!view) {
-    body.push({ type: "Skeleton", key: "heroSkel", shape: "block", height: HERO_H },
-      inset(skeletonRail(1)), inset(skeletonRail(2)), inset(skeletonRail(3)));
-  } else {
-    const adult = tab === "adultos";
-    genres = view.genres || [];
-    if (fTag) {
-      const [es, enL] = genreLabels(fTag);
-      body.push({ type: "Row", key: "fChip", gap: 8, crossAxisAlignment: "center", margin: SIDE, children: [
-        { type: "Text", key: "fLabel", text: E ? `Genre: ${enL}` : `Género: ${es}`, textEn: `Genre: ${enL}`, style: "caption", color: "primary", flex: 1, maxLines: 1 },
-        { type: "TextButton", key: "fClear", labelText: E ? "Clear" : "Quitar", labelTextEn: "Clear", onPressed: { event: "fTag", arg: "" } },
-      ] });
-      const filtered = (view.all || []).filter((it) => (it.genres || []).includes(fTag));
-      body.push(inset(filtered.length
-        ? { type: "titleGrid", key: "fGrid", columns: { compact: 3, expanded: 6 }, items: filtered.slice(0, 60) }
-        : { type: "Text", key: "fEmpty", color: "muted", text: E ? "No results" : "Sin resultados", textEn: "No results" }));
-    } else {
-      // No hero on the adult tab (Kino does not gate a heroCard by 18+); its rail items carry adult:true.
-      if (!adult && view.slides && view.slides.length) body.push(hero(view.slides));
-      const rails = (view.rails || []).map(railNode).map(inset);
-      if (rails.length) body.push(...rails);
-      else body.push(inset({ type: "Text", key: "empty", color: "muted", text: E ? "No content" : "Sin contenido", textEn: "No content" }));
-    }
-  }
   const searchBtn = { type: "IconButton", key: "search", icon: "search", labelText: E ? "Search" : "Buscar", labelTextEn: "Search", tooltip: E ? "Search" : "Buscar", tooltipEn: "Search", onPressed: { ui: [{ open: "searchSheet" }] } };
-  const actions = [searchBtn];
-  const sheets = [searchSheet()];   // hidden until opened
-  if (genres.length) {
-    actions.push({ type: "IconButton", key: "filter", icon: "tune", labelText: E ? "Filter" : "Filtros", labelTextEn: "Filter", tooltip: E ? "Filter" : "Filtros", tooltipEn: "Filter", onPressed: { ui: [{ open: "filterSheet" }] } });
-    sheets.push(filterSheet(genres, fTag));
-  }
+  const note = (text, textEn) => ({ type: "Column", key: "homeEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 16, padding: { compact: 24, expanded: 48 }, children: [
+    { type: "Text", key: "empty", color: "muted", textAlign: "center", text: E ? textEn : text, textEn }] });
+  const content = rows && rows.length
+    ? { type: "SingleChildScrollView", key: "homeScroll", flex: 1, children: [{ type: "Column", key: "homeCol", gap: 12, children:
+        rows.map((r) => ({ type: "titleRail", key: "rail-" + r.id, title: r.title, titleEn: r.title, items: r.items, ...(r.ref ? { ref: r.ref } : {}) })) }] }
+    : loading ? note("Cargando películas y series…", "Loading movies and series…")
+    : note(failed ? "No se pudo cargar el catálogo. Vuelve a abrir Xuper en un momento." : "Aún no hay títulos. La TV en vivo está en En vivo.",
+      failed ? "Could not load the catalog. Reopen Xuper in a moment." : "No titles yet. Live TV is in En vivo.");
   return {
-    type: "Scaffold", ...scaffoldChrome(device, "home", actions),
-    body: { type: "Column", key: "page", children: [
-      busyBar(),
-      // Room above and below the section menu (the owner, 2026-11-18: it looked squeezed between the bar and the list). A
-      // margin, not a padding: Kino before its fix draws a TV TabBar without its padding.
-      { type: "TabBar", key: "tabs", divider: false, margin: { top: 8, bottom: 8 }, value: tab, onChanged: "tab", tabs },
-      { type: "ListView", key: "list-" + tab + (fTag ? "-f" : ""), flex: 1, padding: { compact: { bottom: 12 }, expanded: { bottom: 24 } }, gap: 16, items: body },
-      ...sheets,
-    ] },
+    type: "Scaffold", ...scaffoldChrome(device, "home", [searchBtn]),
+    body: { type: "Column", key: "page", children: [busyBar(), content, searchSheet()] },
   };
 }
 
-// ── Fútbol (bottom bar → "deportes"): the v2 matches, grouped by league ──
-
-function groupByLeague(matches) {
-  const order = [], byKey = new Map();
-  for (const m of matches || []) {
-    if (!m) continue;
-    const league = String(m.league || (en() ? "Other" : "Otros"));
-    if (!byKey.has(league)) { byKey.set(league, { league, matches: [] }); order.push(league); }
-    byKey.get(league).matches.push(m);
-  }
-  return order.map((k) => byKey.get(k));
-}
-
-// A match's kickoff in the device's own time: the published `time` is UTC (src/v2.js parseUtcTime), so the card's
-// hour, the date strip and "Hoy" (src/screen.js todayStr, device-local) all agree. Unparseable → the raw text.
-const pad2 = (n) => String(n).padStart(2, "0");
-function localStart(m) {
-  const t = matchStart(m);
-  if (!Number.isFinite(t)) return null;
-  const d = new Date(t);
-  return { date: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, hm: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
-}
-const hhmm = (m) => {
-  const l = localStart(m);
-  if (l) return l.hm;
-  const s = String((m && m.time) || ""); const i = s.indexOf(" "); return i >= 0 ? s.slice(i + 1, i + 6) : s.slice(0, 5);
-};
-const teamName = (t) => String((t && t.n) || "?");
-
-// Team cell (scoreboard): crest on top, name below, centered. One on the LEFT and one on the RIGHT.
-const teamCell = (t, n, side) => {
-  const logo = t && HTTP.test(t.l || "") ? t.l : null;
-  return {
-    type: "Column", key: `tc-${n}-${side}`, gap: 8, flex: 1, crossAxisAlignment: "center", children: [
-      logo ? { type: "Image", key: `fl-${n}-${side}`, url: logo, h: 32, aspect: "3:2", fit: "contain" }
-           : { type: "Icon", key: `fi-${n}-${side}`, name: "sports", size: 30 },
-      { type: "Text", key: `fn-${n}-${side}`, text: teamName(t).slice(0, 18), textEn: teamName(t).slice(0, 18), style: "caption", textAlign: "center", maxLines: 2 },
-    ],
-  };
-};
-
-function matchCard(m, n, now) {
-  const E = en();
-  const live = isLiveMatch(m, now);
-  const hasTeams = !!(m.a && m.b);
-  const titleFull = hasTeams ? `${teamName(m.a)} vs ${teamName(m.b)}` : String(m.title || "?").slice(0, 80);
-  // Center: the LIVE badge (from the kickoff time window; the data carries no live state and no score),
-  // or the kickoff time. "VS" separates the two teams.
-  const centerKids = live
-    ? [{ type: "Badge", key: "lb-" + n, text: E ? "LIVE" : "EN VIVO", textEn: "LIVE", color: "error" },
-       { type: "Icon", key: "pl-" + n, name: "play" }]
-    : [{ type: "Text", key: "tm-" + n, text: hhmm(m), textEn: hhmm(m), style: "h4", color: "primary" },
-       { type: "Text", key: "vs-" + n, text: "VS", textEn: "VS", style: "caption", color: "muted" }];
-  const center = { type: "Column", key: "ct-" + n, crossAxisAlignment: "center", mainAxisAlignment: "center", gap: 4, children: centerKids };
-  const top = hasTeams
-    ? { type: "Row", key: "tr-" + n, gap: 8, crossAxisAlignment: "center", children: [teamCell(m.a, n, "a"), center, teamCell(m.b, n, "b")] }
-    : { type: "Row", key: "tr-" + n, gap: 8, crossAxisAlignment: "center", children: [
-        { type: "Text", key: "gn-" + n, text: titleFull, textEn: titleFull, flex: 1, maxLines: 2 }, center] };
-  const ch = m.ch ? String(m.ch) : "";
-  const foot = live
-    ? (ch ? `▶ ${ch.slice(0, 34)}` : (E ? "Watch now" : "Mira ahora"))
-    : `${E ? "Upcoming" : "Próximamente"}${ch ? ` · ${ch.slice(0, 26)}` : ""}`;
-  const footEn = live ? (ch ? `▶ ${ch.slice(0, 34)}` : "Watch now") : `Upcoming${ch ? ` · ${ch.slice(0, 26)}` : ""}`;
-  return {
-    type: "Card", key: "match-" + n,
-    // Informative agenda: the old MagisPro live play is retired, so a match is not tappable.
-    children: [{ type: "Column", key: "mc-" + n, gap: 8, crossAxisAlignment: "center", children: [
-      top,
-      { type: "Text", key: "ft-" + n, text: foot, textEn: footEn, style: "caption", color: live ? "primary" : "muted", textAlign: "center", maxLines: 1 },
-    ] }],
-  };
-}
-
-const matchDate = (m) => { const l = localStart(m); return l ? l.date : String((m && m.time) || "").slice(0, 10); };   // "YYYY-MM-DD", device-local
-const DAYS_ES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
-const DAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-function dateLabel(d, today, E) {
-  if (d === today) return E ? "Today" : "Hoy";
-  const [y, m, day] = d.split("-").map(Number);
-  let dow = "";
-  try { const g = new Date(y, m - 1, day).getDay(); if (g >= 0 && g <= 6) dow = (E ? DAYS_EN : DAYS_ES)[g] + " "; } catch (_) { /* no weekday */ }
-  return `${dow}${String(day).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
-}
-const leagueHeader = (g, n) => ({
-  type: "Row", key: "lg-" + n, gap: 8, crossAxisAlignment: "center", children: [
-    // No matchLogo: its URLs are often broken and Kino draws a huge placeholder. A reliable icon instead.
-    { type: "Icon", key: "lgic-" + n, name: "sports", size: 20, color: "primary" },
-    { type: "Text", key: "lgname-" + n, text: g.league, textEn: g.league, style: "h4", flex: 1, maxLines: 1 },
-  ],
-});
-
-/** A signature of which matches are live now: the clock re-renders only when it changes. */
-export function liveSignature(matches, now) {
-  const out = [];
-  visibleMatches(matches, now).forEach((m, i) => { if (isLiveMatch(m, now)) out.push(i); });
-  return out.join(",");
-}
+// ── Fútbol (bottom bar → "deportes"): its football live channels ──
 
 /**
- * The `clock` timer of the Partidos tab: every 60 s while a match is in its live window; otherwise it wakes when
- * the next window opens, and at least every 30 min (it also revalidates the matches when they are due).
+ * Fútbol: the football live channels (src/live.js, no network while drawing): `cats` (no adult ones), `channels` (null = no
+ * stored list), `chLoading` = its one-shot load is about to run, `chFailed` = it failed, `chOffline` = a stale list whose
+ * refresh failed, `timers` = the live tab's one-shot timers.
  */
-export function clockMs(matches, now) {
-  const list = visibleMatches(matches, now);
-  if (list.some((m) => isLiveMatch(m, now))) return 60_000;
-  let next = Infinity;
-  for (const m of list) {
-    const t = matchStart(m);
-    if (Number.isFinite(t) && t - LIVE_BEFORE_MS > now) next = Math.min(next, t - LIVE_BEFORE_MS - now);
-  }
-  return Math.max(60_000, Math.min(30 * MIN, Number.isFinite(next) ? next + 1000 : 30 * MIN));
-}
-
-/**
- * Fútbol: tabs Partidos | Canales. `matches` = the v2 list (or null while nothing was ever stored), `failed` =
- * nothing stored and the load failed. Canales (src/live.js, no network while drawing): `cats` (no adult ones),
- * `channels` (null = no stored list), `chLoading` = its one-shot load is about to run, `chFailed` = it failed,
- * `chOffline` = a stale list whose refresh failed, `timers` = the live tab's one-shot timers.
- */
-export function deportesView({ matches, depDate, depView = "ligas", today = "", now = Date.now(), device = "phone", failed = false,
-  depTab = "partidos", cats, cat, channels, chLoading = false, chFailed = false, chOffline = false, timers = [], shown = LV_STEP, page = 0 }) {
-  const E = en();
-  const tab = depTab === "canales" ? "canales" : "partidos";
-  const body = [];
-  body.push({ type: "TabBar", key: "depTopTabs", divider: false, margin: { top: 8, bottom: 8 }, value: tab, onChanged: busyEvent("depTab"),
-    tabs: [{ value: "partidos", label: E ? "Matches" : "Partidos", labelEn: "Matches" }, { value: "canales", label: E ? "Channels" : "Canales", labelEn: "Channels" }] });
-  let every = null;
-
-  if (tab === "canales") {
-    // A live tab: no scroll around the grid (a list inside a scroll is drawn whole).
-    const head = [];
-    if (Array.isArray(cats) && cats.length > 1) head.push(categoryPicker("sportsCat", cats, cat));
-    return {
-      type: "Scaffold", ...scaffoldChrome(device, "deportes", []),
-      body: livePage("sp", [body[0], ...head], { channels, loading: chLoading, failed: chFailed, offline: chOffline, shown, page, cat, device }),
-      ...(timers && timers.length ? { every: timers } : {}),
-    };
-  } else if (!matches && failed) {
-    body.push({ type: "MaterialBanner", key: "depFail", role: "error",
-      text: E ? "Could not load matches." : "No se pudieron cargar los partidos.", textEn: "Could not load matches.",
-      action: { label: E ? "Retry" : "Reintentar", labelEn: "Retry", onTap: busyEvent("reloadDep") } });
-  } else if (!matches) {
-    body.push(skeletonRail(1), skeletonRail(2));
-  } else {
-    const list = visibleMatches(matches, now);
-    every = { ms: clockMs(matches, now), event: "clock" };
-    if (!list.length) {
-      body.push({ type: "Text", key: "depEmpty", color: "muted", text: E ? "No matches" : "Sin partidos", textEn: "No matches" });
-    } else {
-      const view = depView === "todos" ? "todos" : "ligas";
-      body.push({ type: "TabBar", key: "depTabs", divider: false, value: view, onChanged: "depView",
-        tabs: [{ value: "ligas", label: E ? "Leagues" : "Ligas", labelEn: "Leagues" }, { value: "todos", label: E ? "All" : "Todos", labelEn: "All" }] });
-      const dates = Array.from(new Set(list.map(matchDate).filter(Boolean))).sort();
-      const sel = (depDate && dates.includes(depDate)) ? depDate : (dates.includes(today) ? today : (dates[0] || ""));
-      if (dates.length > 1) {
-        body.push({ type: "SingleChildScrollView", key: "dateStrip", direction: "horizontal", children: [
-          { type: "Row", key: "dateRow", gap: 8, children: dates.map((d, i) => ({
-            type: d === sel ? "ElevatedButton" : "TextButton", key: "date-" + i, radius: "full",
-            labelText: dateLabel(d, today, E), labelTextEn: dateLabel(d, today, true), onPressed: { event: "depDate", arg: d } })) }] });
-      }
-      const day = sel ? list.filter((m) => matchDate(m) === sel) : list;
-      if (!day.length) {
-        body.push({ type: "Text", key: "depDayEmpty", color: "muted", text: E ? "No matches this day" : "Sin partidos ese día", textEn: "No matches this day" });
-      } else if (view === "todos") {
-        let n = 0; for (const m of day) body.push(matchCard(m, n++, now));
-      } else {
-        let n = 0;
-        for (const g of groupByLeague(day)) { body.push(leagueHeader(g, n)); for (const m of g.matches) body.push(matchCard(m, n++, now)); }
-      }
-    }
-  }
+export function deportesView({ device = "phone", cats, cat, channels, chLoading = false, chFailed = false, chOffline = false, timers = [], shown = LV_STEP, page = 0 }) {
+  const head = [];
+  if (Array.isArray(cats) && cats.length > 1) head.push(categoryPicker("sportsCat", cats, cat));
   return {
     type: "Scaffold", ...scaffoldChrome(device, "deportes", []),
-    body: scrollPage("dep-scroll", 12, body),
-    ...(every ? { every } : {}),
+    body: livePage("sp", head, { channels, loading: chLoading, failed: chFailed, offline: chOffline, shown, page, cat, device }),
+    ...(timers && timers.length ? { every: timers } : {}),
   };
 }
 
@@ -816,7 +549,7 @@ function livePage(p, head, opts) {
   };
 }
 
-// ── Ajustes (bottom bar → "config"): data ages, Disconnect, About ──
+// ── Ajustes (bottom bar → "config"): account, devices, seeds, Disconnect, About ──
 
 /** "hace 5 min" / "5 min ago". */
 export function agoText(ms, E) {
@@ -827,13 +560,6 @@ export function agoText(ms, E) {
   const h = Math.floor(m / 60);
   if (h < 48) return E ? `${h} h ago` : `hace ${h} h`;
   return E ? `${Math.floor(h / 24)} d ago` : `hace ${Math.floor(h / 24)} d`;
-}
-
-function ageLine(label, a, now, E) {
-  if (!a) return E ? `${label[1]}: no data yet` : `${label[0]}: sin datos todavía`;
-  const parts = [E ? `${label[1]}: checked ${agoText(now - a.checkedAt, true)}` : `${label[0]}: revisado ${agoText(now - a.checkedAt, false)}`];
-  if (a.gen) parts.push(E ? `published ${agoText(now - a.gen, true)}` : `publicado ${agoText(now - a.gen, false)}`);
-  return parts.join(" · ");
 }
 
 /** "3 h 12 min" / "45 min": a seed's time left. */
@@ -961,10 +687,8 @@ function devicesCard(d, now, device) {
   ] };
 }
 
-export function configView({ version, device = "phone", ages = null, now = Date.now(), seeds = null, contrib = null, devices = null } = {}) {
+export function configView({ version, device = "phone", now = Date.now(), seeds = null, contrib = null, devices = null } = {}) {
   const E = en();
-  const a = ages || {};
-  const lines = [[["Catálogo", "Catalog"], a.catalog], [["Partidos", "Matches"], a.matches]];
   return {
     type: "Scaffold", ...scaffoldChrome(device, "config", []),
     body: scrollPage("cfg-scroll", 16, [
@@ -992,11 +716,6 @@ export function configView({ version, device = "phone", ages = null, now = Date.
       ...(devices ? [devicesCard(devices, now, device)] : []),
       xuperSessionCard(seeds),
       contribCard(contrib, now),
-      { type: "Card", key: "cfgData", children: [
-        { type: "Text", key: "cfgDataTitle", style: "h4", text: E ? "Data" : "Datos", textEn: "Data" },
-        ...lines.map(([label, age], i) => ({ type: "Text", key: "cfgAge" + i, color: "muted", style: "caption",
-          text: ageLine(label, age, now, E), textEn: ageLine(label, age, now, true) })),
-      ] },
       { type: "Card", key: "cfgAbout", children: [
         { type: "Text", key: "cfgAboutTitle", style: "h4", text: E ? "About" : "Acerca de", textEn: "About" },
         { type: "Text", key: "cfgVer", color: "muted", text: `Xuper ${version || ""}`.trim(), textEn: `Xuper ${version || ""}`.trim() },

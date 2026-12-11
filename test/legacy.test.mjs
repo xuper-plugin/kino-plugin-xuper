@@ -23,8 +23,6 @@ const { hashId, normalizeChannels, _setSources } = await import("../src/live.js"
 const { clearBearer, notActivatedText } = await import("../src/api.js");
 const xmod = await import("../src/sources/xuper.js");
 const seeds = await import("../src/seeds.js");
-const { fromLegacyHome, fromLegacyMatches, seal } = await import("../src/v2.js");
-const { RELEASE_BASE, DATA_BASE } = await import("../src/config.js");
 
 const realNow = Date.now;
 test.afterEach(() => { Date.now = realNow; _setSources(null); });
@@ -64,14 +62,10 @@ test("decodeRef: 2.x's refs read as legacy (movie, chapter, gateway form) or leg
   assert.deepEqual(decodeRef(gateway), { kind: "legacy", contentId: "777", programType: "series", episode: 2, isSeries: true });
   assert.deepEqual(decodeRef("xlive1:odd code/1"), { kind: "legacyLive", code: "odd code/1" });
   assert.deepEqual(decodeRef("CH_123.hd"), { kind: "legacyLive", code: "CH_123.hd" });
-  // this version's own refs (each has a ':')
-  assert.equal(decodeRef("v:1:1").kind, "item");
-  assert.deepEqual(decodeRef("v:1:1|720p"), { kind: "item", id: "1", type: "1", quality: "720p" });
-  assert.equal(decodeRef("e:5:9").kind, "episode");
+  // this version's own refs (each has a ':'); the removed Oleada catalog's (v:, e:, cat:, col:) read as unknown
   assert.deepEqual(decodeRef("L:tvenvivo:https%3A%2F%2Fa.example%2Fx.m3u8"), { kind: "live", source: "tvenvivo", channel: "https://a.example/x.m3u8" });
   assert.equal(decodeRef("M:tvenvivo:a,caracol:b").members.length, 2);
-  assert.equal(decodeRef("cat:pelicula").kind, "category");
-  assert.equal(decodeRef("col:7").kind, "column");
+  for (const r of ["v:1:1", "v:1:1|720p", "e:5:9", "cat:pelicula", "col:7"]) assert.equal(decodeRef(r).kind, "unknown", r);
   // neither
   for (const r of ["", "~x", "magis1:movie", "plg1:xuper:eyJhIjoxfQ", "a b", "x".repeat(129)]) assert.equal(decodeRef(r).kind, "unknown", JSON.stringify(r));
 });
@@ -213,48 +207,6 @@ test("migrate answers native Xuper values in 2.x's terms (which this version pla
   }
   assert.equal(migrate({ kind: "live", provider: "xuper", code: "ch" }, () => { throw new Error("boom"); }), null, "never throws");
   assert.equal(w.portal.length, 0, "pure: no request");
-});
-
-// ═════════════ categories ═════════════
-
-const sha256 = (t) => createHash("sha256").update(t, "utf8").digest("hex");
-const legacyHome = JSON.parse(readFileSync(new URL("./fixtures/home.reduced.json", import.meta.url), "utf8"));
-function storedCatalog() {
-  const cat = seal(fromLegacyHome(legacyHome, { poster: "recommended" }), 1794844780749, sha256);
-  const now = Date.now();
-  return {
-    "o2:cat": JSON.stringify(cat),
-    "o2:catm": JSON.stringify({ h: cat.hash, gen: cat.gen, etag: '"e1"', lm: "", src: "rel", checkedAt: now, failAt: 0, failN: 0 }),
-    "o2:ixm": JSON.stringify({ checkedAt: now, missingUntil: now + 3600000 }),
-  };
-}
-
-test("categories: a tile per section of the stored catalog, opening its 'Ver más' (browse pages it); 18+ flagged; 0 requests", async () => {
-  const k = installKino({ storage: storedCatalog(), noFetch: true });
-  (await import("../src/data.js"))._resetMemory();
-  _resetUpgrade();
-  const tiles = await P.categories();
-  assert.deepEqual(tiles.map((t) => [t.id, t.title, t.ref, !!t.adult]), [
-    ["sec-populares", "Populares", "cat:populares", false],
-    ["sec-adultos", "Adultos", "cat:adultos", true],
-  ]);
-  assert.match(tiles[0].art, /^https:\/\//);
-  assert.equal(tiles[1].art, undefined, "no picture on the 18+ tile");
-  for (const t of tiles) assert.match(t.id, /^[A-Za-z0-9._~-]{1,128}$/);
-  const page = await P.browse(tiles[0].ref, null);
-  assert.ok(page.items.length > 0, "the tile's ref pages through browse");
-  k.kino.lang = "en";
-  assert.equal((await P.categories())[0].title, "Popular");
-  assert.equal(k.requests.length, 0);
-});
-
-test("categories with nothing stored: one revalidation, and a throw (Kino keeps its tiles) when it fails", async () => {
-  const k = installKino({ routes: [(url) => (url.startsWith(DATA_BASE) || url.startsWith(RELEASE_BASE) ? res(503, "") : undefined)] });
-  const data = await import("../src/data.js");
-  data._resetMemory();
-  _resetUpgrade();
-  await assert.rejects(P.categories(), (e) => e.code === "unavailable");
-  assert.ok(k.requests.some((r) => r.url.startsWith(RELEASE_BASE)));
 });
 
 // ═════════════ the sentences pass Kino's rules ═════════════

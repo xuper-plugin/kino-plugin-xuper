@@ -1,4 +1,4 @@
-// The restored season grouping + TMDB enrichment on the NEW masnew path (src/catalog.js toEpisodes, src/episodeEnrich.js,
+// The restored season grouping + TMDB enrichment kept for the masnew VOD catalog (src/episodeEnrich.js,
 // src/tmdb.js, src/seasonRuns.js), ported from Xuper 2.x. The portal detail already carries the chapter list, the season
 // number, the sibling seasons (sameSeasonSeriesList) and the IMDb id (keyWords); TMDB (through a fake kino.tmdb) adds the
 // stills, real names and synopses. The season chips need no TMDB.
@@ -6,7 +6,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 globalThis.kino = { lang: "es" };
-const { toEpisodes } = await import("../src/catalog.js");
 const { enrich, rawDetail, isGenericTitle } = await import("../src/episodeEnrich.js");
 const { makeTmdb, parseSeriesByImdb, parseSeasonEpisodes, pickSeriesByTitle } = await import("../src/tmdb.js");
 const { parseSeasonCounts, pickSeasonRun } = await import("../src/seasonRuns.js");
@@ -50,29 +49,6 @@ test("parseSeriesByImdb / parseSeasonEpisodes / pickSeriesByTitle", () => {
   // one clear exact-title match
   assert.equal(pickSeriesByTitle({ results: [{ id: 7, name: "Dragon Ball Kai" }, { id: 8, name: "Otra" }] }, "Dragón Ball Kai").tmdbId, 7);
   assert.equal(pickSeriesByTitle({ results: [{ id: 7, name: "A" }, { id: 8, name: "B" }] }, "Nada"), null);
-});
-
-// ── toEpisodes: season chips + each episode's season (no TMDB) ──
-test("toEpisodes: the sibling seasons become chips, and each episode carries its season", () => {
-  const out = toEpisodes({
-    name: "Serie", keyWords: "tt1234567",
-    simpleProgramList: [{ contentId: "E1", seriesNumber: "1", name: "One Piece_1" }, { contentId: "E2", seriesNumber: "2", name: "Un título" }],
-    sameSeasonSeriesList: [{ contentId: "S1", seasonNumber: "1" }, { contentId: "S2", seasonNumber: "2" }],
-  }, "S1", "0");
-  assert.deepEqual(out.seasons, [
-    { id: "S1", ref: "v:S1:0", title: "Temporada 1", number: 1, current: true },
-    { id: "S2", ref: "v:S2:0", title: "Temporada 2", number: 2, current: false },
-  ]);
-  assert.equal(out.episodes[0].season, 1);
-  assert.equal(out.episodes[0].number, 1);
-  assert.equal(out.episodes[0].title, "Capítulo 1");   // "One Piece_1" is a file name → numbered
-  assert.equal(out.episodes[1].title, "Un título");    // a real name stays
-});
-
-test("toEpisodes: no sameSeasonSeriesList is a single-season series (season 1, no chips)", () => {
-  const out = toEpisodes({ name: "Serie", simpleProgramList: [{ contentId: "E1", seriesNumber: "1", name: "x" }] }, "SOLO", "0");
-  assert.equal(out.seasons, undefined);
-  assert.equal(out.episodes[0].season, 1);
 });
 
 // ── enrich: TMDB stills/names/synopses matched by the IMDb id ──

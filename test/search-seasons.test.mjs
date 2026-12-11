@@ -1,6 +1,6 @@
 // Search shows one entry per series again (ported from Xuper 2.x): the portal lists each season as its own title
 // ("Lupin T1/T2/T3"); collapseSeasons keeps only the lowest, and displaySeriesTitle drops the season tag from the name.
-// The other seasons are the chips inside the detail (src/catalog.js toEpisodes).
+// The other seasons are the chips inside the detail (TODO masnewVod).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { displaySeriesTitle, seasonFromName, collapseSeasons } from "../src/titleClean.js";

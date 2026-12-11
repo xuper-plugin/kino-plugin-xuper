@@ -1,4 +1,4 @@
-// api.js — the client of the Xuper backend, plus the EGRESS RELAY.
+// api.js — the client of the Xuper backend (identity, Bearer, seeds, devices).
 // Auth: kino.identity only answers from screen/screenEvent (never from home/resolve). So:
 //   · ensureBearer()  → signs in through identity and stores the Bearer. Only the screen calls it (screen.js).
 //   · authed(...)     → uses the STORED Bearer; without one it fails with "open Xuper to activate it". Never signs in.
@@ -7,7 +7,6 @@
 import { serverUrl, lang, PLUGIN_ID, PLUGIN_VERSION } from "./config.js";
 import { getText, setText, getJson, setJson, remove } from "./store.js";
 import { kinoVersion, learnMinKino, updateKinoError, isUpdateKino } from "./kinoGate.js";
-import { once, inFlight, saneAt, callStartedAt } from "./flight.js";
 
 let _bearer = null;
 
@@ -295,7 +294,7 @@ export function activateBanner(e) {
 export async function currentBearer() { return storedBearer(); }
 
 /** Forgets the stored session: the screen goes back to Welcome/Activate. Ajustes' "Desconectar". */
-export async function clearBearer() { dropBearer(); remove(RELOGIN_KEY); remove(TRIAL_KEY); remove(NOT_MEMBER_KEY); }
+export async function clearBearer() { dropBearer(); remove(RELOGIN_KEY); remove(NOT_MEMBER_KEY); }
 
 /** Whether the screen's `open` signs in with no tap (RELOGIN_KEY above). */
 export function reloginPending() { return getText(RELOGIN_KEY) === "1"; }
@@ -372,7 +371,6 @@ export async function ensureBearer() {
       _bearer = bearer;
       setText(BEARER_KEY, String(bearer));
       remove(RELOGIN_KEY);
-      remove(TRIAL_KEY);   // a new session: the next `open` prepares its trial
       remove(REAUTH_KEY);  // signed in again: the re-authenticate reminder (if any) no longer applies
       remove(NOT_MEMBER_KEY);  // /session passed: the person is a group member again, lift the freeze
       return bearer;
@@ -398,7 +396,6 @@ export async function reauth() {
       _bearer = bearer;
       setText(BEARER_KEY, String(bearer));
       remove(RELOGIN_KEY);
-      remove(TRIAL_KEY);   // a new session: the next `open` prepares its trial
       remove(REAUTH_KEY);  // signed in again: the re-authenticate reminder (if any) no longer applies
       remove(NOT_MEMBER_KEY);  // /session passed: the person is a group member again, lift the freeze
       return bearer;
@@ -489,8 +486,7 @@ function rateLimited(fam) {
 }
 
 // ── region blocked (backend 6092526 region.py) ──
-// 451 {"detail":"region_blocked"}: the portal blocks this person's region and the backend could not get around it (its
-// own trials are spent for now, or the portal blocks the content itself from this address). Never retried by the plugin.
+// 451 {"detail":"region_blocked"}: the backend says this person's region is blocked. Never retried by the plugin.
 
 /** The sentence for a call the person's region blocks. `lng`: "es" | "en" (default: the visible one). */
 function regionBlockedText(lng) {
@@ -516,35 +512,15 @@ export function _resetRateLimit() { _rl = null; }
 /**
  * An authenticated GET/POST → JSON, with the STORED Bearer. No Bearer → `notActivated` (auth_required). A 429 (or a family still
  * in its wait) throws a rate-limited error (`isRateLimited`) with the "too many requests" sentence and is never retried.
- * `fam` names the rate-limit family when the path's first segment is not it (a flow's POST /egress/step). A 409
- * {"detail":"trial_needed"} (egress v2: the person's trial session is missing or expired) runs the trial flow (once per
- * plugin call, shared by parallel calls) and repeats this request once; a second 409 throws.
- * `deadline` (epoch ms, optional: a resolve's, src/catalog.js): each attempt's `timeoutMs` is cut to what is left of it,
- * and an attempt with less than MIN_LEFT_MS left is never sent (an out-of-time error instead). The repeat after the trial
- * is why: the trial may take up to 10 s of the call (TRIAL_BUDGET_MS), and the first attempt's timeout, computed before
- * it, would then end past Kino's 20 s. The trial itself ends by it too, when that is sooner than its own end (`trialFlow`).
+ * `fam` names the rate-limit family when the path's first segment is not it.
+ * `deadline` (epoch ms, optional): the request's `timeoutMs` is cut to what is left of it, and one with less than
+ * MIN_LEFT_MS left is never sent (an out-of-time error instead).
  */
 export async function authed(method, path, body, timeoutMs, fam, deadline) {
   const family = fam || familyOf(path);
-  try { return await authedOnce(method, path, body, timeoutBefore(deadline, timeoutMs, family), fam); }
-  catch (e) {
-    if (!trialNeeded(e)) throw e;
-  }
-  await trialForRetry(family, deadline);
-  try { return await authedOnce(method, path, body, timeoutBefore(deadline, timeoutMs, family), fam); }
-  catch (e) { throw trialNeeded(e) ? trialError(family) : e; }   // still no trial: never a second round
+  return authedOnce(method, path, body, timeoutBefore(deadline, timeoutMs, family), fam);
 }
 
-/**
- * A flow's step under `authed`, without its repeat: a 409 trial_needed on a step answers a portal reply from a trial
- * that is gone, and repeating that step made the backend renew the trial again, dropping the one just made (KALLEY,
- * 2026-11-18). The flow starts over from its start instead (`egressFlow`).
- */
-function authedStep(method, path, body, timeoutMs, fam, deadline) {
-  return authedOnce(method, path, body, timeoutBefore(deadline, timeoutMs, fam || familyOf(path)), fam);
-}
-
-/** `authed` without the 409 trial recovery (the trial flow itself, so it never recurses). */
 async function authedOnce(method, path, body, timeoutMs, fam) {
   const b = await storedBearer();
   if (!b) throw notActivated();
@@ -658,63 +634,7 @@ export async function fetchDevices(timeoutMs) {
   return { ok: true, used: Math.floor(used), max: Math.floor(max), devices: body.devices };
 }
 
-// ── egress (backend 5127e50 resolve, f545db3 search, b3f1849 + a11c604 egress v2) ──
-// Every start (POST /resolve/<id>, /search/egress, /column/egress, /item/egress, /trial/egress) answers the same
-// envelope: {results} (done, or the backend's cache) or {egress: {method, url, headers, body}, step}. While a ticket
-// comes, this device sends it to the portal from ITS address (kino.fetch, no cookies: the ticket brings its own headers)
-// and posts the raw answer to the flow's step path, which answers the same envelope again. The backend needs at most 4
-// steps a flow; 6 is the anti-loop guard. A step that expired, was used or belongs to another device (400 bad_step /
-// step_mismatch) starts the flow over once. Steps go to POST /egress/step (column, item, trial), /search/step (search:
-// an alias of /egress/step, kept until the backend says otherwise) and /resolve/step (resolve, prepare).
-// A 429 on a step counts against the flow's family (resolve, prepare, search, column, item, trial), never an "egress"
-// family of its own: a flow is one family from its start to its last step.
-// A resolve asks for the BATCH flow (backend b45b73e): POST /resolve/<id>?…&batch=1 answers {step, parallel, tickets:
-// [{id, method, url, headers, body}]} instead of {egress, step}. Every ticket of a step goes to the portal from this
-// device (all at once when `parallel`), and POST /resolve/step {step, answers: {<id>: {response}}} answers the next step
-// or {stream}; a step with an id missing is refused (400 bad_answer) and not used up. Ids: play (startPlayVOD), slb
-// (getSlbInfo), login (account mode), tok/act/free (the trial, made inside the resolve: a batch resolve never answers 409).
-// With the CDN authorization (slb) the backend cached for this person and device, a step is [play] alone; `fresh=1` makes
-// it ask for a new one (`relayResolve`'s `fresh`). A backend without batch ignores the parameter and answers the classic
-// envelope, which this flow runs as before.
-// An older backend: a start it lacks answers 404 with FastAPI's own detail "Not Found" (/trial/egress), or 405 when an
-// older GET route's pattern takes the path (POST /item/egress hits GET /item/{content_id}, POST /column/egress hits GET
-// /column/{column_id}). Either keeps that family's GET path for the rest of this runtime; a 404 with no JSON detail
-// (unsure: a proxy's page) takes the GET path this once; any other 404 detail is the backend's own answer (the item does
-// not exist) and throws. A missing /egress/step (404 "Not Found" or 405) sends the steps to its /search/step alias for
-// the rest of the runtime.
-const EGRESS_STEP = "/egress/step";
-const SEARCH_STEP = "/search/step";
-const RESOLVE_STEP = "/resolve/step";
-const ROUTE_MISSING = "Not Found";           // FastAPI's detail for a route this backend does not have
-const MAX_EGRESS_STEPS = 6;
-// A batch resolve's own guard: it needs up to 8 steps (a trial made inside it, made again once when the portal drops it
-// mid-play) and a login.
-const MAX_BATCH_STEPS = 10;
-const MIN_LEFT_MS = 800;                     // a flow under a deadline never starts a request with less than this left
-/**
- * One backend request under a call deadline (the relay's start and steps, a resolve's title lookup): at most this. With
- * no cap a stalled hop took rawBackend's 20 s, all of Kino's resolve (PluginContentSource.RESOLVE_TIMEOUT_MS): Kino timed
- * the call out instead of the plugin failing it.
- */
-export const BACKEND_HOP_TIMEOUT_MS = 8000;
-/** One portal call of the relay (login, startPlayVOD, getSlbInfo). It was 25 s: more than Kino's whole 20 s resolve. */
-const RESOLVE_PORTAL_TIMEOUT_MS = 10000;
-const SEARCH_PORTAL_TIMEOUT_MS = 8000;
-const CATALOG_PORTAL_TIMEOUT_MS = 8000;      // column, item
-const RESULT_KEYS = ["programResult", "seriesResult", "personResult", "resourceResult"];
-const _noRoute = {};                          // "search" | "column" | "item" | "trial" | "prepare" | "egressStep" → true: missing here
-
-/** Test helper: forget what this runtime learnt about the backend's egress routes. */
-export function _resetEgress() { for (const k of Object.keys(_noRoute)) delete _noRoute[k]; }
-/** Test helper (older name). */
-export const _resetSearchEgress = _resetEgress;
-
-const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-const detailOf = (e) => (e && typeof e.detail === "string" ? e.detail : "");
-const routeMissing = (e) => (backendStatus(e) === 404 && detailOf(e) === ROUTE_MISSING) || backendStatus(e) === 405;
-const staleStep = (e) => backendStatus(e) === 400 && (detailOf(e) === "bad_step" || detailOf(e) === "step_mismatch");
-const resultsOf = (r) => (r && isObj(r.results) ? r.results : null);
-const wasRefused = (e) => !!e && (typeof e.refused === "string" || / never sends /.test(String(e.message || "")));
+const MIN_LEFT_MS = 800;   // a request under a deadline is never sent with less than this left
 
 /**
  * The timeout of a request that must end by `deadline` (epoch ms): at most `max` (no `max`: what is left), or throws
@@ -726,385 +646,4 @@ function timeoutBefore(deadline, max, family) {
   const left = deadline - Date.now();
   if (left < MIN_LEFT_MS) throw kino.error("unavailable", "Xuper: " + family + " flow out of time");
   return max ? Math.min(max, left) : left;
-}
-
-/** A request's timeout under flow `o`'s deadline (at most `max`; no `max`: what is left), or throws when out of time. */
-function timeoutIn(o, max) { return timeoutBefore(o.deadline, max, o.family); }
-
-/**
- * Posts one step: `{step, response}` (a classic ticket's raw portal answer) or `{step, answers}` (a batch step's); a
- * backend with no /egress/step takes it on its /search/step alias.
- */
-async function postStep(body, o) {
-  const path = o.stepPath === EGRESS_STEP && _noRoute.egressStep ? SEARCH_STEP : o.stepPath;
-  const post = o.post === authed ? authedStep : o.post;   // a step is never repeated after a trial (`authedStep`)
-  try { return await post("POST", path, body, timeoutIn(o, o.backendTimeoutMs), o.family, o.deadline); }
-  catch (e) {
-    if (path !== EGRESS_STEP || !routeMissing(e)) throw e;
-    _noRoute.egressStep = true;
-    log("egress: the backend has no /egress/step: steps go to /search/step");
-    return post("POST", SEARCH_STEP, body, timeoutIn(o, o.backendTimeoutMs), o.family, o.deadline);
-  }
-}
-
-/**
- * While the answer carries portal work, the portal from this device, then the step: a classic `egress` ticket, or a batch
- * step's `tickets` (every one answered in the same step). Work the flow `refuses` stops it before the portal. → the last
- * answer.
- */
-async function runEgress(first, o) {
-  let r = first;
-  let n = 0;
-  while (r && (r.egress || Array.isArray(r.tickets))) {
-    if (n++ >= (o.maxSteps || MAX_EGRESS_STEPS)) throw kino.error("unavailable", "Xuper: too many egress steps (" + o.family + ")");
-    const refused = o.refuses ? o.refuses(r) : "";
-    if (refused) throw refusedStep(o.family, refused);
-    r = r.egress
-      ? await postStep({ step: r.step, response: await askPortal(r.egress, o) }, o)
-      : await postStep({ step: r.step, answers: await answerTickets(r.tickets, r.parallel === true, o) }, o);
-  }
-  return r;
-}
-
-/** The error of a step whose portal work its flow never sends (`refuses`: `what`): nothing of it left this device. */
-function refusedStep(family, what) {
-  const e = kino.error("unavailable", "Xuper: " + family + " never sends " + what);
-  try { e.refused = what; } catch (_) { /* frozen: the message says it */ }
-  return e;
-}
-
-/** One ticket's portal request from this device's address (no cookies: the ticket brings its own headers). → its raw text. */
-async function askPortal(tk, o) {
-  const resp = await kino.fetch(tk.url, {
-    method: tk.method || "POST",
-    headers: tk.headers || {},
-    body: tk.body,              // opaque ciphertext (string)
-    cookies: false,
-    timeoutMs: timeoutIn(o, o.portalTimeoutMs),
-  });
-  return resp.text();
-}
-
-/** A batch step's `answers` ({<id>: {response}}): every ticket asked, all at once when `parallel`, else in the order given. */
-async function answerTickets(tickets, parallel, o) {
-  if (!tickets.length || tickets.some((tk) => !isObj(tk) || !tk.id || !tk.url)) {
-    throw kino.error("unavailable", "Xuper: malformed batch step (" + o.family + ")");
-  }
-  const texts = [];
-  if (parallel) texts.push(...(await Promise.all(tickets.map((tk) => askPortal(tk, o)))));
-  else for (const tk of tickets) texts.push(await askPortal(tk, o));
-  const answers = {};
-  tickets.forEach((tk, i) => { answers[tk.id] = { response: texts[i] }; });
-  return answers;
-}
-
-/**
- * One egress flow. `o`: `start` (path), `family`, `stepPath`, `portalTimeoutMs`, `post` (`authed`, or `authedOnce` for
- * the trial), `maxSteps` (optional: the anti-loop guard, MAX_EGRESS_STEPS by default), `done(answer)` → the value or null (an answer without results throws), `getPath` (the family has a GET
- * path or can do without: a missing start answers null), `deadline` (epoch ms, optional; `authed` also cuts its repeat
- * after a trial to it, and the trial itself), `backendTimeoutMs` (optional: the start's and each step's most; none:
- * rawBackend's 20 s, or what is left of the deadline), `refuses(answer)` (optional: prepare's) → what of an answer's
- * portal work this flow never sends ("" for none), which fails the flow before the portal (`wasRefused`). → `done`'s
- * value, or null when this backend has no such start (the caller uses its GET path).
- */
-async function egressFlow(o) {
-  if (o.getPath && _noRoute[o.family]) return null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let r;
-    try { r = await o.post("POST", o.start, undefined, timeoutIn(o, o.backendTimeoutMs), o.family, o.deadline); }
-    catch (e) {
-      if (o.getPath && routeMissing(e)) { _noRoute[o.family] = true; log(o.family + ": the backend has no " + o.family + " egress: GET path"); return null; }
-      if (o.getPath && backendStatus(e) === 404 && !detailOf(e)) { log(o.family + ": 404 with no detail on the egress start: GET path this once"); return null; }
-      throw e;
-    }
-    try { r = await runEgress(r, o); }
-    catch (e) {
-      if (attempt === 0 && staleStep(e)) { log(o.family + ": step refused (" + detailOf(e) + "): starting over"); continue; }
-      if (o.post === authed && trialNeeded(e)) {
-        // The step carried a portal answer from a trial that is gone (`authedStep`): a new trial, then the flow anew.
-        if (attempt > 0) throw trialError(o.family);
-        await trialForRetry(o.family, o.deadline);
-        log(o.family + ": the trial was renewed mid-flow: starting over");
-        continue;
-      }
-      throw e;
-    }
-    const out = o.done(r);
-    if (out != null) return out;
-    throw kino.error("unavailable", "Xuper: " + o.family + " answer without results");
-  }
-  throw kino.error("unavailable", "Xuper: " + o.family + " step refused twice");
-}
-
-/**
- * EGRESS RELAY. `tail` = what follows /resolve/ (contentId [+ query]).
- * The backend builds each portal request (login→startPlayVOD→getSlbInfo), encrypted for the account; this device
- * posts it (from its own address) and the raw answer goes back to the backend, which decrypts it and moves on. At the
- * end it answers {stream:{url,...}} (or {results:{stream}}) signed for this device's address. Asks for the batch flow (see above);
- * `fresh`: the backend asks the portal for a new CDN authorization instead of the one it cached (`fresh=1`).
- * `deadline` (epoch ms): the plugin call's (src/catalog.js RESOLVE_BUDGET_MS). Every hop ends by it, each backend one in
- * at most BACKEND_HOP_TIMEOUT_MS and each portal one in at most RESOLVE_PORTAL_TIMEOUT_MS, so a stalled hop fails the call
- * with the plugin's own error inside Kino's 20 s instead of Kino timing the whole call out.
- */
-export async function relayResolve(tail, deadline, fresh = false) {
-  const r = await egressFlow({
-    start: "/resolve/" + tail + (tail.includes("?") ? "&" : "?") + "batch=1" + (fresh ? "&fresh=1" : ""), family: "resolve", stepPath: RESOLVE_STEP, backendTimeoutMs: BACKEND_HOP_TIMEOUT_MS, maxSteps: MAX_BATCH_STEPS,
-    portalTimeoutMs: RESOLVE_PORTAL_TIMEOUT_MS, post: authed, deadline, done: (x) => x || {},
-  });
-  const s = r.stream || (isObj(r.results) ? r.results.stream : null);
-  if (!s || !s.url) throw kino.error("unavailable", t("Xuper: no se pudo abrir el video", "Xuper: could not open the video"));
-  return s;
-}
-
-// ── prepare: a title page's play ahead (backend 7046b17, owner 2026-11-18) ──
-// Kino calls `prepare` while the person rests on a title page (src/catalog.js). A full resolve there would spend one of
-// /resolve's 60 an hour per account, and may spend one of the portal's free plays, on a title nobody may play: this plugin
-// never declares resolveAhead. POST /resolve/prepare readies the rest instead: the person's trial session and this
-// device's CDN authorization (slb). It answers {results: {ready: true, slbExpiresAt}} when all is ready (no portal call),
-// or the batch steps of a resolve without its play, through POST /resolve/step: tok → act → free (no trial), slb (no valid
-// authorization), login (account mode). Never a play ticket, and this device never sends one there (`prepareRefuses`).
-// Its own quota (30 an hour per account) and so its own family: a 429 there never holds up the person's resolve. After it,
-// the resolve brings only [play] while the slb lasts (~2.5–3 h; slbExpiresAt has a 5-minute margin off already), and until
-// then a prepare under the same Bearer asks nothing at all.
-const PREPARE_START = "/resolve/prepare";
-const PREPARE_FAMILY = "prepare";   // its rate-limit family, and its `_noRoute` latch
-/** An slb lasts about 2.5–3 h: an expiry further ahead than this is a clock (or a unit) gone wrong, never trusted. */
-const SLB_MAX_AHEAD_MS = 6 * 60 * 60_000;
-let _prepared = { bearer: "", until: 0 };   // the last prepare that was ready: its Bearer, and its slb's end (epoch ms)
-
-/** Test helper: forget what this runtime's prepares readied. */
-export function _resetPrepare() { _prepared = { bearer: "", until: 0 }; }
-
-/** The end (epoch ms) of the slb a prepare readied (`slbExpiresAt`: ms, seconds tolerated), or 0: none, past or absurd. */
-function slbUntil(v, now = Date.now()) {
-  const exp = epochMs(v);
-  return exp > now && exp - now <= SLB_MAX_AHEAD_MS ? exp : 0;
-}
-
-/**
- * Portal work a prepare never sends ("" when there is none): a classic ticket (prepare answers batch steps only, so this is
- * an older backend's POST /resolve/{content_id} taking the path) or a play (startPlayVOD may spend a free play), known by
- * its ticket id or by the portal request it names.
- */
-function prepareRefuses(r) {
-  if (r.egress || !Array.isArray(r.tickets)) return "a classic ticket";
-  const plays = (tk) => isObj(tk) && (String(tk.id).toLowerCase() === "play" || /startplay/i.test(String(tk.url || "")));
-  return r.tickets.some(plays) ? "a play" : "";
-}
-
-/**
- * Readies the person's trial session and this device's CDN authorization for the plays that follow (above). Every hop ends
- * by `deadline` (epoch ms: src/catalog.js PREPARE_BUDGET_MS), a backend one in at most BACKEND_HOP_TIMEOUT_MS and a portal
- * one in at most RESOLVE_PORTAL_TIMEOUT_MS, as the relay's. While the slb of the last ready prepare under this Bearer lasts,
- * nothing is asked. → the results ({ready, slbExpiresAt}; the remembered ones when nothing was asked), or null when this
- * backend has no prepare: 404 "Not Found" or 405 on the start, or portal work prepare never sends (nothing of it is sent),
- * both for the rest of this runtime (a 404 with no detail: this once). Throws like `authed` (401, 429, 5xx, out of time).
- */
-export async function prepareRelay(deadline) {
-  const b = await storedBearer();
-  const now = Date.now();
-  if (b && b === _prepared.bearer && now < _prepared.until) {
-    log("prepare: still ready for " + Math.round((_prepared.until - now) / 60000) + " min: nothing asked");
-    return { ready: true, slbExpiresAt: _prepared.until };
-  }
-  let res;
-  try {
-    res = await egressFlow({
-      start: PREPARE_START, family: PREPARE_FAMILY, stepPath: RESOLVE_STEP, backendTimeoutMs: BACKEND_HOP_TIMEOUT_MS, maxSteps: MAX_BATCH_STEPS,
-      portalTimeoutMs: RESOLVE_PORTAL_TIMEOUT_MS, post: authed, getPath: true, deadline, done: resultsOf, refuses: prepareRefuses,
-    });
-  } catch (e) {
-    if (!wasRefused(e)) throw e;
-    _noRoute[PREPARE_FAMILY] = true;   // a backend that asked for it once would ask again: no more prepares on this runtime
-    log("prepare: the backend asked for " + (e.refused || "work prepare never sends") + ": nothing sent, no prepare for the rest of this runtime");
-    return null;
-  }
-  if (res == null) return null;
-  if (res.ready !== true) { log("prepare: the backend answered not ready"); return res; }
-  const until = slbUntil(res.slbExpiresAt);
-  if (until) _prepared = { bearer: b, until };
-  log("prepare: ready" + (until ? ", " + Math.round((until - Date.now()) / 60000) + " min of CDN authorization left" : ""));
-  return res;
-}
-
-/**
- * The search results for `q` through this device ({programResult, seriesResult, personResult, resourceResult}), or null
- * when the backend has no /search/egress (the caller then uses GET /search). Throws like `authed` (401, 429, 5xx).
- */
-export async function egressSearch(q) {
-  return egressFlow({
-    start: "/search/egress?q=" + encodeURIComponent(q) + "&page=1&size=25", family: "search", stepPath: SEARCH_STEP,
-    portalTimeoutMs: SEARCH_PORTAL_TIMEOUT_MS, post: authed, getPath: true,
-    done: (r) => resultsOf(r) || (isObj(r) && RESULT_KEYS.some((k) => k in r) ? r : null),   // a bare body: tolerated
-  });
-}
-
-/**
- * One page of a column through this device: what GET /column/{id} answers ({items, total, channels, channelsTotal,
- * page, size}), or null when the backend has no /column/egress (the caller then uses GET /column/{id}).
- */
-export async function egressColumn(columnId, page, size) {
-  return egressFlow({
-    start: "/column/egress?column_id=" + encodeURIComponent(columnId) + "&page=" + page + "&size=" + size, family: "column",
-    stepPath: EGRESS_STEP, portalTimeoutMs: CATALOG_PORTAL_TIMEOUT_MS, post: authed, getPath: true, done: resultsOf,
-  });
-}
-
-/**
- * An item's detail through this device: what GET /item/{id} answers ({detail, related}), or null when the backend has
- * no /item/egress (or a 404 with no detail: the caller then uses GET /item/{id}). An item that does not exist throws (404).
- * `deadline` (epoch ms, optional: a resolve's title lookup for the masnew fallback): every hop ends by it, each backend
- * one in at most BACKEND_HOP_TIMEOUT_MS. Without it (Kino's detail page) the backend hops keep rawBackend's 20 s.
- */
-export async function egressItem(contentId, type, deadline) {
-  return egressFlow({
-    start: "/item/egress?content_id=" + encodeURIComponent(contentId) + "&language=en&type=" + encodeURIComponent(type == null ? "" : type),
-    family: "item", stepPath: EGRESS_STEP, portalTimeoutMs: CATALOG_PORTAL_TIMEOUT_MS, post: authed, getPath: true, done: resultsOf,
-    deadline, backendTimeoutMs: deadline ? BACKEND_HOP_TIMEOUT_MS : undefined,
-  });
-}
-
-// ── the person's trial session (egress v2) ──
-// The catalog and the relay run on the person's own trial session, created FROM THIS DEVICE: POST /trial/egress →
-// three portal steps (v3/snToken → v8/active → v2/getFree) → {results: {ready: true, expiresAt: epoch ms}}, or
-// {results} at once while one is still valid. Two triggers only: a 409 {"detail":"trial_needed"} on any backend call
-// (`authed` runs the flow once per plugin call, then repeats that call once), and the screen's `open` event (after the
-// sign-in) at most once every 6 h and never while the stored expiry is still ahead. Never from timers, Home or search
-// on their own. The stored stamp: {"expiresAt": epoch ms, "openAt": epoch ms of the last attempt from `open`}.
-export const TRIAL_KEY = "o2:trial";
-const TRIAL_FLIGHT = "xuper:trial";
-const TRIAL_BUDGET_MS = 10_000;              // the whole flow (start + 3 portal calls + 3 steps)
-const TRIAL_CALL_BUDGET_MS = 16_000;         // and never past this much of the plugin call (Kino cuts at 15–20 s)
-const TRIAL_PORTAL_TIMEOUT_MS = 6000;
-const TRIAL_OPEN_EVERY_MS = 6 * 60 * 60_000;
-const TRIAL_MARGIN_MS = 60_000;              // an expiry closer than this is already gone
-const TRIAL_MAX_AHEAD_MS = 30 * 24 * 60 * 60_000;   // an expiry further than this is a clock (or a unit) gone wrong
-
-/** The sentence for a call whose trial session could not be prepared. `lng`: "es" | "en" (default: the visible one). */
-export function trialFailedText(lng) {
-  const es = "No se pudo preparar tu sesión de Xuper. Inténtalo de nuevo en un momento.";
-  const enText = "Could not prepare your Xuper session. Try again in a moment.";
-  return lng === "en" ? enText : lng === "es" ? es : t(es, enText);
-}
-
-const trialNeeded = (e) => backendStatus(e) === 409 && detailOf(e) === "trial_needed";
-
-function trialStamp() {
-  const s = getJson(TRIAL_KEY);
-  return isObj(s) ? s : {};
-}
-
-/** Epoch ms from the backend's `expiresAt` (ms; seconds tolerated), or 0. */
-function epochMs(v) {
-  const n = Number(v);
-  if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.floor(n < 1e12 ? n * 1000 : n);
-}
-
-/** Whether the stored trial is still valid at `now` (more than a minute left, and not absurdly far ahead). */
-export function trialValid(now = Date.now()) {
-  const exp = Number(trialStamp().expiresAt) || 0;
-  return exp - now > TRIAL_MARGIN_MS && exp - now <= TRIAL_MAX_AHEAD_MS;
-}
-
-/**
- * The trial flow. → true when the trial is ready (its expiry stored), false when this backend has no /trial/egress.
- * `cap` (epoch ms, optional): the deadline of the call that needs the trial, when it comes before TRIAL_CALL_BUDGET_MS.
- * A prepare's does (src/catalog.js PREPARE_BUDGET_MS, 12 s): Kino gives that background call 15 s, and a call it times out
- * loses its runtime, so the person's play that follows would open a cold one.
- */
-async function trialFlow(cap) {
-  const deadline = Math.min(Date.now() + TRIAL_BUDGET_MS, callStartedAt() + TRIAL_CALL_BUDGET_MS, cap || Infinity);
-  const res = await egressFlow({
-    start: "/trial/egress", family: "trial", stepPath: EGRESS_STEP, portalTimeoutMs: TRIAL_PORTAL_TIMEOUT_MS,
-    post: authedOnce, getPath: true, deadline, done: resultsOf,
-  });
-  if (res == null) return false;
-  if (res.ready !== true) throw kino.error("unavailable", "Xuper: trial answer not ready");
-  const expiresAt = epochMs(res.expiresAt);
-  setJson(TRIAL_KEY, { ...trialStamp(), expiresAt });
-  log("trial: ready" + (expiresAt ? ", " + Math.round((expiresAt - Date.now()) / 60000) + " min left" : ""));
-  return true;
-}
-
-/**
- * The 409 recovery: the trial flow (shared by every call of this plugin call), or throws why the call cannot go on.
- * `deadline` (epoch ms, optional): the call's, which the trial never outlasts (`trialFlow`'s `cap`).
- */
-async function trialForRetry(fam, deadline) {
-  log("backend 409 trial_needed on /" + fam + ": preparing the trial session");
-  // The stored expiry was wrong: `open` may try again (unless this call's flow already ran and stored a new one).
-  if (!inFlight(TRIAL_FLIGHT)) setJson(TRIAL_KEY, { ...trialStamp(), expiresAt: 0 });
-  let ok = false;
-  try { ok = await once(TRIAL_FLIGHT, () => trialFlow(deadline)); }
-  catch (e) {
-    // Their own sentences: wait / sign in again / not in this region (never "could not prepare your session").
-    if (isRateLimited(e) || backendStatus(e) === 401 || backendStatus(e) === 451) throw e;
-    log("trial: failed (" + ((e && (e.code || e.message)) || e) + ")");
-  }
-  if (!ok) throw trialError(fam);
-}
-
-/** The error of a call that needs a trial session this device could not prepare (409 trial_needed, localized). */
-function trialError(fam) {
-  const e = kino.error("unavailable", "Xuper: backend 409 trial_needed " + fam + " (trial not ready)", { userMessage: trialFailedText() });
-  try { e.status = 409; e.detail = "trial_needed"; } catch (_) { /* frozen: the message says it */ }
-  return e;
-}
-
-/**
- * The screen's `open` (after the sign-in): prepares the trial session unless the stored one is still valid or `open`
- * already tried in the last 6 h. Never throws. → "ready" | "valid" | "recent" | "skip" (no Bearer, or no /trial/egress
- * on this backend) | "failed".
- */
-export async function trialAtOpen() {
-  try {
-    if (!(await storedBearer()) || _noRoute.trial) return "skip";
-    const now = Date.now();
-    if (trialValid(now)) return "valid";
-    const s = trialStamp();
-    const last = saneAt(s.openAt, now);
-    if (last && now - last < TRIAL_OPEN_EVERY_MS) return "recent";
-    setJson(TRIAL_KEY, { ...s, openAt: now });
-    return (await once(TRIAL_FLIGHT, trialFlow)) ? "ready" : "skip";
-  } catch (e) {
-    log("trial at open: failed (" + ((e && (e.code || e.message)) || e) + ")");
-    return "failed";
-  }
-}
-
-// ── the trial contribution (backend f69e68d: POST /trial/egress?contrib=1) ──
-// A device whose region is not blocked now and then runs ONE extra trial flow that is not its own: the same classic
-// tickets (v3/snToken → v8/active → v2/getFree through /egress/step) on a brand-new device the backend makes up, which
-// the backend keeps in its contrib_trials pool for accounts blocked by region. The tokens never reach this device. Its
-// own rate-limit family ("contrib"), so a 429 there never holds up the person's trial or catalog. The answers:
-//   {results: {ready: true, contributed: true}}                    → contributed
-//   {results: {ready: true, contributed: false, reason: "pool_full"}} → nothing asked of the portal (the pool is full)
-//   {results: {ready: false, contributed: false, reason: "region"}}  → the portal refused it by region (portal100024)
-//   409 {"detail":"contrib_not_needed"}                             → this account is blocked by region itself
-//   429 {"detail":"rate_limited"}                                   → one every 3 h per account
-const CONTRIB_TRIAL_START = "/trial/egress?contrib=1";
-const CONTRIB_FAMILY = "contrib";
-
-/**
- * One trial contribution, every hop ending by `deadline` (epoch ms). Never throws. → `{ ok: true, contributed, reason }`
- * (the backend's results) or `{ ok: false, status }` with `status` "nobearer", "noroute" (an older backend), "blocked"
- * (409 contrib_not_needed), 401, 429, another HTTP status, or "error" (network, out of time, a malformed flow).
- */
-export async function contribTrial(deadline) {
-  if (!(await storedBearer())) return { ok: false, status: "nobearer" };
-  if (_noRoute[CONTRIB_FAMILY]) return { ok: false, status: "noroute" };
-  try {
-    const r = await egressFlow({
-      start: CONTRIB_TRIAL_START, family: CONTRIB_FAMILY, stepPath: EGRESS_STEP, portalTimeoutMs: TRIAL_PORTAL_TIMEOUT_MS,
-      backendTimeoutMs: BACKEND_HOP_TIMEOUT_MS, post: authedOnce, deadline, done: resultsOf,
-    });
-    return { ok: true, contributed: r.contributed === true, reason: typeof r.reason === "string" ? r.reason : "" };
-  } catch (e) {
-    if (routeMissing(e)) { _noRoute[CONTRIB_FAMILY] = true; return { ok: false, status: "noroute" }; }
-    const st = backendStatus(e);
-    if (st === 409 && detailOf(e) === "contrib_not_needed") return { ok: false, status: "blocked" };
-    if (isRateLimited(e)) return { ok: false, status: 429 };
-    return { ok: false, status: st || "error" };
-  }
 }

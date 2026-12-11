@@ -1,3 +1,4 @@
+// NOTE: Season-run matching: no importer since the Oleada catalog left (3.2.0); kept for the masnew VOD catalog (TODO masnewVod).
 // A portal season that TMDB splits into several (ported from Xuper 2.x seasonRuns.js). The portal lists "Dragon Ball Kai"
 // as T1 with 98 chapters and T2 with 69, TMDB as seasons of ~26: crossing a chapter's number with TMDB's season of the same
 // number is wrong, so stills are not attached when the totals differ. When SEVERAL CONSECUTIVE TMDB seasons add up to EXACTLY

@@ -77,7 +77,7 @@ test("the manifest version equals PLUGIN_VERSION (bumped together)", async () =>
   const m = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url)));
   const { PLUGIN_VERSION } = await import("../src/config.js");
   assert.equal(m.version, PLUGIN_VERSION);
-  assert.equal(m.version, "3.1.18");
+  assert.equal(m.version, "3.2.1");
 });
 
 test("the manifest id equals PLUGIN_ID, the id the session request declares", async () => {
@@ -102,15 +102,6 @@ test("every storage key in the sources starts with o2: (src/store.js sweepOld re
   assert.ok(found.length > 20, "the scan finds the keys");
   const bad = found.filter(([, k]) => !k.startsWith(KEY_PREFIX)).map(([f, k]) => f + ": " + k);
   assert.deepEqual(bad, []);
-});
-
-test("the published data, the Release and the publisher all name this repository", async () => {
-  const { DATA_BASE, RELEASE_BASE } = await import("../src/config.js");
-  assert.equal(DATA_BASE, "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-xuper/data/");
-  assert.equal(RELEASE_BASE, "https://github.com/xuper-plugin/kino-plugin-xuper/releases/download/catalog");
-  const { REPO } = await import("../tools/publish-data.mjs");
-  assert.equal(REPO, "xuper-plugin/kino-plugin-xuper");
-  assert.match(readFileSync(new URL("../tools/publish.sh", import.meta.url), "utf8"), /^REPO="xuper-plugin\/kino-plugin-xuper"$/m);
 });
 
 test("no kino.storage call outside src/store.js (every value goes through the text-only helpers)", () => {
@@ -194,15 +185,14 @@ test("SOURCES: every connector has the contract; cncverse-tv is gone; code-only 
     ["tvenvivo", "caracol", "cablevisionhd", "futbollibre", "nuvio-sports"]);
 });
 
-test("no dead code from the cache pass: every export of its modules has a caller in src/ or tools/, and no re-export kept for tests", () => {
+test("no dead code from the cache pass: every export of its modules has a caller in src/, and no re-export kept for tests", () => {
   const read = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
-  const NEW = ["src/flight.js", "src/liveGate.js", "src/liveStore.js", "src/store.js", "src/net.js", "src/data.js", "src/v2.js",
-    "src/items.js", "src/live.js", "src/liveMap.js", "src/liveMerge.js", "src/liveTitles.js", "src/sources/adult.js", "src/sources/panels.js", "src/seeds.js", "src/seedContrib.js",
+  const NEW = ["src/flight.js", "src/liveGate.js", "src/liveStore.js", "src/store.js", "src/net.js",
+    "src/live.js", "src/liveMap.js", "src/liveMerge.js", "src/liveTitles.js", "src/sources/adult.js", "src/sources/panels.js", "src/seeds.js", "src/seedContrib.js",
     "src/legacy.js", "src/upgrade.js"];
   const ALL = [...NEW, "src/api.js", "src/catalog.js", "src/config.js", "src/plugin.js", "src/refs.js", "src/screen.js", "src/screenView.js",
     ...["cablevisionhd", "caracol", "cncverse", "deportv", "futbollibre", "index", "m3u", "nuvio-sports", "panels", "sports", "stremio", "supertv",
-      "tvenvivo", "xtream", "xuper"].map((s) => "src/sources/" + s + ".js"),
-    "tools/to-v2.mjs", "tools/publish-data.mjs", "tools/golden.mjs", "tools/publish-state.mjs"];
+      "tvenvivo", "xtream", "xuper"].map((s) => "src/sources/" + s + ".js")];
   const text = Object.fromEntries(ALL.map((f) => [f, read(f)]));
   const dead = [];
   for (const f of NEW) {

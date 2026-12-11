@@ -15,7 +15,7 @@
 //              stamped either, and nothing is fetched: Home never waits on the backend for a contribution.
 // Never throws, never fails Home, never asks the backend for a seed or the portal secret.
 import { mintAnonymous, portalReady } from "./sources/xuper.js";
-import { postSeed, contribTrial } from "./api.js";
+import { postSeed } from "./api.js";
 import { within } from "./liveGate.js";
 import { getText, setText } from "./store.js";
 
@@ -119,66 +119,11 @@ export async function maybeContribute({ deadline = Infinity } = {}) {
   }
 }
 
-// ── the trial contribution (the new Xuper's sessions: src/api.js contribTrial) ──
-// Same switch (`contributeSeeds`), same budget after Home, its own window: at most one try per profile every
-// CONTRIB_INTERVAL_MS (`o2:contribTrialAt`, stamped before the flow: the backend allows one every 3 h per account and
-// sends no Retry-After). An account the backend says is blocked by region itself (409 contrib_not_needed) is not asked
-// again for TRIAL_BLOCKED_MS (the backend keeps that mark 7 days). An older backend without the route: not for this runtime.
-export const TRIAL_AT_KEY = "o2:contribTrialAt";
-export const TRIAL_OFF_KEY = "o2:contribTrialOff";   // epoch ms until which this account is blocked by region
-export const TRIAL_BLOCKED_MS = 7 * 24 * 3600_000;
-const TRIAL_MIN_WINDOW_MS = 6_000;   // start + 3 portal calls + 3 steps: less than this is not worth starting
-
-const readStamp = (key) => { const v = Number(getText(key)); return Number.isFinite(v) && v > 0 ? v : null; };
-const trialDue = (now) => {
-  const last = readStamp(TRIAL_AT_KEY);
-  if (last !== null && now - last >= 0 && now - last < CONTRIB_INTERVAL_MS) return false;
-  const off = readStamp(TRIAL_OFF_KEY);
-  return !(off !== null && now < off && off - now <= TRIAL_BLOCKED_MS);
-};
-const seedDue = (now) => { const last = readAt(); return !(last !== null && now - last >= 0 && now - last < CONTRIB_INTERVAL_MS); };
-
 /**
- * One opportunity to contribute a trial session (the backend runs it on a made-up device and pools it), every hop ending
- * by `deadline`. Best-effort, never throws. → true when the backend says it was contributed, else false.
- */
-export async function maybeContributeTrial({ deadline = Infinity } = {}) {
-  if (running) return false;
-  running = true;
-  try {
-    if (!enabled()) { trace("trial_skip", { why: "off" }); return false; }
-    const now = Date.now();
-    if (!trialDue(now)) { trace("trial_skip", { why: "rate" }); return false; }
-    const end = Math.min(now + TOTAL_MS, Number.isFinite(deadline) ? deadline : Infinity);
-    if (end - now < TRIAL_MIN_WINDOW_MS) { trace("trial_skip", { why: "time" }); return false; }
-    setText(TRIAL_AT_KEY, String(now));
-    const r = await contribTrial(end);
-    if (!r.ok) {
-      if (r.status === "blocked") setText(TRIAL_OFF_KEY, String(now + TRIAL_BLOCKED_MS));
-      trace("trial_send", { ok: false, code: r.status });
-      return false;
-    }
-    trace("trial_done", { ok: r.contributed ? 1 : 0, why: r.reason || undefined });
-    return r.contributed;
-  } catch (_) {
-    return false;   // a contribution never throws into Home
-  } finally {
-    running = false;
-  }
-}
-
-/**
- * The opportunity after a Home that started at `homeStartedAt`, bounded by Home's own budget: ONE contribution per Home,
- * the masnew seed when its window is open, else the trial (each keeps its own 3 h window, so both happen as Homes come).
- * A masnew seed that was not even tried (no portal secret stored yet, the switch off) leaves the time to the trial.
- * → the masnew seed sent, true (a trial contributed), or null/false.
+ * The opportunity after a Home that started at `homeStartedAt`, bounded by Home's own budget: the masnew seed, when its
+ * window is open. → the seed sent, or null.
  */
 export async function afterHome(homeStartedAt) {
   const deadline = Math.min(Date.now() + CONTRIB_WINDOW_MS, homeStartedAt + HOME_CONTRIB_END_MS);
-  if (seedDue(Date.now())) {
-    const before = getText(AT_KEY);
-    const seed = await maybeContribute({ deadline });
-    if (seed || getText(AT_KEY) !== before) return seed;   // tried (sent or not): this Home's contribution is spent
-  }
-  return (await maybeContributeTrial({ deadline })) || null;
+  return maybeContribute({ deadline });
 }

@@ -1,12 +1,14 @@
+var __defProp = Object.defineProperty;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __esm = (fn, res) => function __init() {
+  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+};
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
 // src/config.js
-var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.18";
-var MIN_KINO_FLOOR = "0.9.91";
-var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
-var PLUGIN_ID = "xuper";
-var DRM_DECLARED = true;
-var DATA_BASE = typeof XUPER_DATA_BASE === "string" ? XUPER_DATA_BASE : "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-xuper/data/";
-var RELEASE_BASE = typeof XUPER_RELEASE_BASE === "string" ? XUPER_RELEASE_BASE : "https://github.com/xuper-plugin/kino-plugin-xuper/releases/download/catalog";
 function serverUrl() {
   return DEFAULT_SERVER;
 }
@@ -24,7 +26,6 @@ function httpImages() {
     return false;
   }
 }
-var RELINK_TELEGRAM_API_VERSION = 29;
 function canRelinkTelegram() {
   try {
     return typeof kino !== "undefined" && !!kino && typeof kino.pluginApiVersion === "number" && kino.pluginApiVersion >= RELINK_TELEGRAM_API_VERSION;
@@ -36,17 +37,20 @@ function localTitle(t2) {
   if (t2 && typeof t2 === "object") return String((lang() === "en" ? t2.en : t2.es) || t2.es || t2.en || "");
   return String(t2 == null ? "" : t2);
 }
-var SECTIONS = [
-  { name: "populares", title: "Populares", titleEn: "Popular", genre: "otros" },
-  { name: "pelicula", title: "Pel\xEDculas", titleEn: "Movies", genre: "peliculas" },
-  { name: "series", title: "Series", titleEn: "Series", genre: "series" },
-  { name: "anime", title: "Anime", titleEn: "Anime", genre: "anime" },
-  { name: "ninos", title: "Ni\xF1os", titleEn: "Kids", genre: "infantil" },
-  { name: "adultos", title: "Adultos", titleEn: "Adults", genre: "otros", adult: true }
-];
+var DEFAULT_SERVER, PLUGIN_VERSION, MIN_KINO_FLOOR, SUPPORT_URL, PLUGIN_ID, DRM_DECLARED, RELINK_TELEGRAM_API_VERSION;
+var init_config = __esm({
+  "src/config.js"() {
+    DEFAULT_SERVER = "https://x.xkplugins.site";
+    PLUGIN_VERSION = "3.2.1";
+    MIN_KINO_FLOOR = "0.9.91";
+    SUPPORT_URL = "https://ko-fi.com/xuperplugins";
+    PLUGIN_ID = "xuper";
+    DRM_DECLARED = true;
+    RELINK_TELEGRAM_API_VERSION = 29;
+  }
+});
 
 // src/store.js
-var KEY_PREFIX = "o2:";
 function storage() {
   return typeof kino !== "undefined" && kino && kino.storage ? kino.storage : null;
 }
@@ -120,10 +124,14 @@ function sweepOld() {
   if (n) log("removed " + n + " keys an older version left");
   return n;
 }
+var KEY_PREFIX;
+var init_store = __esm({
+  "src/store.js"() {
+    KEY_PREFIX = "o2:";
+  }
+});
 
 // src/kinoGate.js
-var MIN_KEY = "o2:minKino";
-var VER = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})/;
 function parseVersion(v) {
   const m = typeof v === "string" ? VER.exec(v.trim()) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -192,61 +200,23 @@ function updateKinoTextIn(lng) {
   const need2 = minKino();
   return lng === "en" ? `Xuper needs Kino ${need2} or newer. Open Settings \u25B8 App \u25B8 Settings for all profiles \u25B8 Updates and tap "Check for updates".` : `Para usar Xuper necesitas Kino ${need2} o m\xE1s reciente. Abre Ajustes \u25B8 App \u25B8 Ajustes de todos los perfiles \u25B8 Actualizaciones y toca \xABBuscar actualizaciones\xBB.`;
 }
-
-// src/flight.js
-var flights = /* @__PURE__ */ new Map();
-var seq = 0;
-var startedAt = 0;
-function beginCall() {
-  flights.clear();
-  seq++;
-  startedAt = Date.now();
-}
-function once(key, fn, opts) {
-  const force = !!(opts && opts.force);
-  let p = force ? void 0 : flights.get(key);
-  if (!p) {
-    p = Promise.resolve().then(fn);
-    flights.set(key, p);
+var MIN_KEY, VER;
+var init_kinoGate = __esm({
+  "src/kinoGate.js"() {
+    init_config();
+    init_store();
+    MIN_KEY = "o2:minKino";
+    VER = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})/;
   }
-  return p;
-}
-function inFlight(key) {
-  return flights.has(key);
-}
-function callStartedAt() {
-  return startedAt || Date.now();
-}
-var CLOCK_SKEW_MS = 60 * 1e3;
-function saneAt(at2, now) {
-  const n = Number(at2) || 0;
-  return n > (now === void 0 ? Date.now() : now) + CLOCK_SKEW_MS ? 0 : n;
-}
-function callSeq() {
-  return seq;
-}
-var purpose = { seq: -1, name: "" };
-function callFor(name) {
-  purpose = { seq, name: String(name || "") };
-}
-function callName() {
-  return purpose.seq === seq ? purpose.name : "";
-}
+});
 
 // src/api.js
-var _bearer = null;
-var BEARER_KEY = "o2:bearer";
-var RELOGIN_KEY = "o2:relogin";
-var REAUTH_KEY = "o2:reauth";
-var NOT_MEMBER_KEY = "o2:notmember";
-var KINO_GROUP_URL = "https://t.me/Kinoapptv";
 function log2(m) {
   try {
     kino.log("" + m);
   } catch (_) {
   }
 }
-var t = (es, en6) => lang() === "en" ? en6 : es;
 function jsonBody(body) {
   return body === void 0 ? void 0 : { json: body };
 }
@@ -422,10 +392,9 @@ function identityWhy(e) {
   if (m.includes("attest")) return "no_attest";
   return "unknown";
 }
-var VIA = { enter: "in", open: "op", activate: "ac", reauth: "ra" };
 function reportActivate(e, via) {
-  const why4 = identityWhy(e);
-  const line = "activate_fail cause=" + activateCause(e) + (why4 ? " why=" + why4 : "") + (VIA[via] ? " via=" + VIA[via] : "") + attemptFacts(e);
+  const why5 = identityWhy(e);
+  const line = "activate_fail cause=" + activateCause(e) + (why5 ? " why=" + why5 : "") + (VIA[via] ? " via=" + VIA[via] : "") + attemptFacts(e);
   try {
     kino.log.report(line);
   } catch (_) {
@@ -444,7 +413,6 @@ async function currentBearer() {
 async function clearBearer() {
   dropBearer();
   remove(RELOGIN_KEY);
-  remove(TRIAL_KEY);
   remove(NOT_MEMBER_KEY);
 }
 function forgetRelogin() {
@@ -462,7 +430,6 @@ function markNotMember() {
 function notMemberActive() {
   return getText(NOT_MEMBER_KEY) === "1";
 }
-var INTRO_KEY = "o2:intro";
 function introSeen() {
   return getText(INTRO_KEY) === "1";
 }
@@ -494,7 +461,6 @@ async function markRelogin() {
   setText(RELOGIN_KEY, "1");
   return true;
 }
-var _minting = null;
 async function ensureBearer() {
   const b = await storedBearer();
   if (b) return b;
@@ -505,7 +471,6 @@ async function ensureBearer() {
       _bearer = bearer;
       setText(BEARER_KEY, String(bearer));
       remove(RELOGIN_KEY);
-      remove(TRIAL_KEY);
       remove(REAUTH_KEY);
       remove(NOT_MEMBER_KEY);
       return bearer;
@@ -523,7 +488,6 @@ async function reauth() {
       _bearer = bearer;
       setText(BEARER_KEY, String(bearer));
       remove(RELOGIN_KEY);
-      remove(TRIAL_KEY);
       remove(REAUTH_KEY);
       remove(NOT_MEMBER_KEY);
       return bearer;
@@ -545,10 +509,6 @@ function bearerRefused(b) {
     setText(RELOGIN_KEY, "1");
   } else if (_bearer === b) _bearer = null;
 }
-var RL_KEY = "o2:rl";
-var RL_MIN_MS = 6e4;
-var RL_MAX_MS = 10 * 6e4;
-var _rl = null;
 function familyOf(path) {
   const m = /^\/*([^/?#]+)/.exec(String(path == null ? "" : path));
   return m ? m[1].toLowerCase() : "";
@@ -608,25 +568,9 @@ function regionBlocked(fam) {
   }
   return e;
 }
-function isRateLimited(e) {
-  return !!e && (e.rateLimited === true || /rate limited \(429\)/.test(String(e.message || "")));
-}
 async function authed(method, path, body, timeoutMs, fam, deadline2) {
   const family = fam || familyOf(path);
-  try {
-    return await authedOnce(method, path, body, timeoutBefore(deadline2, timeoutMs, family), fam);
-  } catch (e) {
-    if (!trialNeeded(e)) throw e;
-  }
-  await trialForRetry(family, deadline2);
-  try {
-    return await authedOnce(method, path, body, timeoutBefore(deadline2, timeoutMs, family), fam);
-  } catch (e) {
-    throw trialNeeded(e) ? trialError(family) : e;
-  }
-}
-function authedStep(method, path, body, timeoutMs, fam, deadline2) {
-  return authedOnce(method, path, body, timeoutBefore(deadline2, timeoutMs, fam || familyOf(path)), fam);
+  return authedOnce(method, path, body, timeoutBefore(deadline2, timeoutMs, family), fam);
 }
 async function authedOnce(method, path, body, timeoutMs, fam) {
   const b = await storedBearer();
@@ -670,13 +614,6 @@ async function authedOnce(method, path, body, timeoutMs, fam) {
   }
   return res.json();
 }
-function backendStatus(e) {
-  if (e && Number(e.status) > 0) return Number(e.status);
-  const m = /backend (\d{3})\b/.exec(String(e && e.message || ""));
-  return m ? Number(m[1]) : 0;
-}
-var SEED_MIN_REMAINING_S = 120;
-var seedField = (v) => typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
 async function fetchSeed(timeoutMs, fresh = false) {
   const b = await storedBearer();
   if (!b) return { ok: false, status: "nobearer" };
@@ -717,12 +654,12 @@ async function fetchSeed(timeoutMs, fresh = false) {
   if (!seed || typeof seed !== "object" || Array.isArray(seed)) return { ok: false, status: "bad" };
   const out = { sn: seedField(seed.sn), userId: seedField(seed.userId), userToken: seedField(seed.userToken) };
   if (!out.sn || !out.userId || !out.userToken) return { ok: false, status: "bad" };
-  const remaining3 = Number(body.remaining_s);
-  if (!Number.isFinite(remaining3) || remaining3 <= SEED_MIN_REMAINING_S) return { ok: false, status: "bad" };
+  const remaining2 = Number(body.remaining_s);
+  if (!Number.isFinite(remaining2) || remaining2 <= SEED_MIN_REMAINING_S) return { ok: false, status: "bad" };
   const minted = Number(seed.mintedAt);
   if (Number.isFinite(minted) && minted > 0) out.mintedAt = Math.floor(minted);
   const expiresAt = Number(body.expires_at);
-  return { ok: true, seed: out, lifeMs: Math.floor(remaining3 * 1e3), expiresAt: Number.isFinite(expiresAt) ? expiresAt : 0 };
+  return { ok: true, seed: out, lifeMs: Math.floor(remaining2 * 1e3), expiresAt: Number.isFinite(expiresAt) ? expiresAt : 0 };
 }
 async function postSeed(seed, timeoutMs) {
   const b = await storedBearer();
@@ -772,661 +709,84 @@ async function fetchDevices(timeoutMs) {
   if (!body || !Array.isArray(body.devices) || !Number.isFinite(used) || !Number.isFinite(max) || used < 0 || max <= 0) return { ok: false, status: "bad" };
   return { ok: true, used: Math.floor(used), max: Math.floor(max), devices: body.devices };
 }
-var EGRESS_STEP = "/egress/step";
-var SEARCH_STEP = "/search/step";
-var RESOLVE_STEP = "/resolve/step";
-var ROUTE_MISSING = "Not Found";
-var MAX_EGRESS_STEPS = 6;
-var MAX_BATCH_STEPS = 10;
-var MIN_LEFT_MS = 800;
-var BACKEND_HOP_TIMEOUT_MS = 8e3;
-var RESOLVE_PORTAL_TIMEOUT_MS = 1e4;
-var SEARCH_PORTAL_TIMEOUT_MS = 8e3;
-var CATALOG_PORTAL_TIMEOUT_MS = 8e3;
-var RESULT_KEYS = ["programResult", "seriesResult", "personResult", "resourceResult"];
-var _noRoute = {};
-var isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-var detailOf = (e) => e && typeof e.detail === "string" ? e.detail : "";
-var routeMissing = (e) => backendStatus(e) === 404 && detailOf(e) === ROUTE_MISSING || backendStatus(e) === 405;
-var staleStep = (e) => backendStatus(e) === 400 && (detailOf(e) === "bad_step" || detailOf(e) === "step_mismatch");
-var resultsOf = (r) => r && isObj(r.results) ? r.results : null;
-var wasRefused = (e) => !!e && (typeof e.refused === "string" || / never sends /.test(String(e.message || "")));
 function timeoutBefore(deadline2, max, family) {
   if (!deadline2) return max;
-  const left = deadline2 - Date.now();
-  if (left < MIN_LEFT_MS) throw kino.error("unavailable", "Xuper: " + family + " flow out of time");
-  return max ? Math.min(max, left) : left;
+  const left2 = deadline2 - Date.now();
+  if (left2 < MIN_LEFT_MS) throw kino.error("unavailable", "Xuper: " + family + " flow out of time");
+  return max ? Math.min(max, left2) : left2;
 }
-function timeoutIn(o, max) {
-  return timeoutBefore(o.deadline, max, o.family);
-}
-async function postStep(body, o) {
-  const path = o.stepPath === EGRESS_STEP && _noRoute.egressStep ? SEARCH_STEP : o.stepPath;
-  const post = o.post === authed ? authedStep : o.post;
-  try {
-    return await post("POST", path, body, timeoutIn(o, o.backendTimeoutMs), o.family, o.deadline);
-  } catch (e) {
-    if (path !== EGRESS_STEP || !routeMissing(e)) throw e;
-    _noRoute.egressStep = true;
-    log2("egress: the backend has no /egress/step: steps go to /search/step");
-    return post("POST", SEARCH_STEP, body, timeoutIn(o, o.backendTimeoutMs), o.family, o.deadline);
+var _bearer, BEARER_KEY, RELOGIN_KEY, REAUTH_KEY, NOT_MEMBER_KEY, KINO_GROUP_URL, t, VIA, INTRO_KEY, _minting, RL_KEY, RL_MIN_MS, RL_MAX_MS, _rl, SEED_MIN_REMAINING_S, seedField, MIN_LEFT_MS;
+var init_api = __esm({
+  "src/api.js"() {
+    init_config();
+    init_store();
+    init_kinoGate();
+    _bearer = null;
+    BEARER_KEY = "o2:bearer";
+    RELOGIN_KEY = "o2:relogin";
+    REAUTH_KEY = "o2:reauth";
+    NOT_MEMBER_KEY = "o2:notmember";
+    KINO_GROUP_URL = "https://t.me/Kinoapptv";
+    t = (es, en6) => lang() === "en" ? en6 : es;
+    VIA = { enter: "in", open: "op", activate: "ac", reauth: "ra" };
+    INTRO_KEY = "o2:intro";
+    _minting = null;
+    RL_KEY = "o2:rl";
+    RL_MIN_MS = 6e4;
+    RL_MAX_MS = 10 * 6e4;
+    _rl = null;
+    SEED_MIN_REMAINING_S = 120;
+    seedField = (v) => typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
+    MIN_LEFT_MS = 800;
   }
-}
-async function runEgress(first, o) {
-  let r = first;
-  let n = 0;
-  while (r && (r.egress || Array.isArray(r.tickets))) {
-    if (n++ >= (o.maxSteps || MAX_EGRESS_STEPS)) throw kino.error("unavailable", "Xuper: too many egress steps (" + o.family + ")");
-    const refused2 = o.refuses ? o.refuses(r) : "";
-    if (refused2) throw refusedStep(o.family, refused2);
-    r = r.egress ? await postStep({ step: r.step, response: await askPortal(r.egress, o) }, o) : await postStep({ step: r.step, answers: await answerTickets(r.tickets, r.parallel === true, o) }, o);
-  }
-  return r;
-}
-function refusedStep(family, what) {
-  const e = kino.error("unavailable", "Xuper: " + family + " never sends " + what);
-  try {
-    e.refused = what;
-  } catch (_) {
-  }
-  return e;
-}
-async function askPortal(tk, o) {
-  const resp = await kino.fetch(tk.url, {
-    method: tk.method || "POST",
-    headers: tk.headers || {},
-    body: tk.body,
-    // opaque ciphertext (string)
-    cookies: false,
-    timeoutMs: timeoutIn(o, o.portalTimeoutMs)
-  });
-  return resp.text();
-}
-async function answerTickets(tickets, parallel, o) {
-  if (!tickets.length || tickets.some((tk) => !isObj(tk) || !tk.id || !tk.url)) {
-    throw kino.error("unavailable", "Xuper: malformed batch step (" + o.family + ")");
-  }
-  const texts = [];
-  if (parallel) texts.push(...await Promise.all(tickets.map((tk) => askPortal(tk, o))));
-  else for (const tk of tickets) texts.push(await askPortal(tk, o));
-  const answers = {};
-  tickets.forEach((tk, i) => {
-    answers[tk.id] = { response: texts[i] };
-  });
-  return answers;
-}
-async function egressFlow(o) {
-  if (o.getPath && _noRoute[o.family]) return null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let r;
-    try {
-      r = await o.post("POST", o.start, void 0, timeoutIn(o, o.backendTimeoutMs), o.family, o.deadline);
-    } catch (e) {
-      if (o.getPath && routeMissing(e)) {
-        _noRoute[o.family] = true;
-        log2(o.family + ": the backend has no " + o.family + " egress: GET path");
-        return null;
-      }
-      if (o.getPath && backendStatus(e) === 404 && !detailOf(e)) {
-        log2(o.family + ": 404 with no detail on the egress start: GET path this once");
-        return null;
-      }
-      throw e;
-    }
-    try {
-      r = await runEgress(r, o);
-    } catch (e) {
-      if (attempt === 0 && staleStep(e)) {
-        log2(o.family + ": step refused (" + detailOf(e) + "): starting over");
-        continue;
-      }
-      if (o.post === authed && trialNeeded(e)) {
-        if (attempt > 0) throw trialError(o.family);
-        await trialForRetry(o.family, o.deadline);
-        log2(o.family + ": the trial was renewed mid-flow: starting over");
-        continue;
-      }
-      throw e;
-    }
-    const out = o.done(r);
-    if (out != null) return out;
-    throw kino.error("unavailable", "Xuper: " + o.family + " answer without results");
-  }
-  throw kino.error("unavailable", "Xuper: " + o.family + " step refused twice");
-}
-async function relayResolve(tail, deadline2, fresh = false) {
-  const r = await egressFlow({
-    start: "/resolve/" + tail + (tail.includes("?") ? "&" : "?") + "batch=1" + (fresh ? "&fresh=1" : ""),
-    family: "resolve",
-    stepPath: RESOLVE_STEP,
-    backendTimeoutMs: BACKEND_HOP_TIMEOUT_MS,
-    maxSteps: MAX_BATCH_STEPS,
-    portalTimeoutMs: RESOLVE_PORTAL_TIMEOUT_MS,
-    post: authed,
-    deadline: deadline2,
-    done: (x) => x || {}
-  });
-  const s = r.stream || (isObj(r.results) ? r.results.stream : null);
-  if (!s || !s.url) throw kino.error("unavailable", t("Xuper: no se pudo abrir el video", "Xuper: could not open the video"));
-  return s;
-}
-var PREPARE_START = "/resolve/prepare";
-var PREPARE_FAMILY = "prepare";
-var SLB_MAX_AHEAD_MS = 6 * 60 * 6e4;
-var _prepared = { bearer: "", until: 0 };
-function slbUntil(v, now = Date.now()) {
-  const exp = epochMs(v);
-  return exp > now && exp - now <= SLB_MAX_AHEAD_MS ? exp : 0;
-}
-function prepareRefuses(r) {
-  if (r.egress || !Array.isArray(r.tickets)) return "a classic ticket";
-  const plays = (tk) => isObj(tk) && (String(tk.id).toLowerCase() === "play" || /startplay/i.test(String(tk.url || "")));
-  return r.tickets.some(plays) ? "a play" : "";
-}
-async function prepareRelay(deadline2) {
-  const b = await storedBearer();
-  const now = Date.now();
-  if (b && b === _prepared.bearer && now < _prepared.until) {
-    log2("prepare: still ready for " + Math.round((_prepared.until - now) / 6e4) + " min: nothing asked");
-    return { ready: true, slbExpiresAt: _prepared.until };
-  }
-  let res;
-  try {
-    res = await egressFlow({
-      start: PREPARE_START,
-      family: PREPARE_FAMILY,
-      stepPath: RESOLVE_STEP,
-      backendTimeoutMs: BACKEND_HOP_TIMEOUT_MS,
-      maxSteps: MAX_BATCH_STEPS,
-      portalTimeoutMs: RESOLVE_PORTAL_TIMEOUT_MS,
-      post: authed,
-      getPath: true,
-      deadline: deadline2,
-      done: resultsOf,
-      refuses: prepareRefuses
-    });
-  } catch (e) {
-    if (!wasRefused(e)) throw e;
-    _noRoute[PREPARE_FAMILY] = true;
-    log2("prepare: the backend asked for " + (e.refused || "work prepare never sends") + ": nothing sent, no prepare for the rest of this runtime");
-    return null;
-  }
-  if (res == null) return null;
-  if (res.ready !== true) {
-    log2("prepare: the backend answered not ready");
-    return res;
-  }
-  const until = slbUntil(res.slbExpiresAt);
-  if (until) _prepared = { bearer: b, until };
-  log2("prepare: ready" + (until ? ", " + Math.round((until - Date.now()) / 6e4) + " min of CDN authorization left" : ""));
-  return res;
-}
-async function egressSearch(q) {
-  return egressFlow({
-    start: "/search/egress?q=" + encodeURIComponent(q) + "&page=1&size=25",
-    family: "search",
-    stepPath: SEARCH_STEP,
-    portalTimeoutMs: SEARCH_PORTAL_TIMEOUT_MS,
-    post: authed,
-    getPath: true,
-    done: (r) => resultsOf(r) || (isObj(r) && RESULT_KEYS.some((k) => k in r) ? r : null)
-    // a bare body: tolerated
-  });
-}
-async function egressColumn(columnId, page, size) {
-  return egressFlow({
-    start: "/column/egress?column_id=" + encodeURIComponent(columnId) + "&page=" + page + "&size=" + size,
-    family: "column",
-    stepPath: EGRESS_STEP,
-    portalTimeoutMs: CATALOG_PORTAL_TIMEOUT_MS,
-    post: authed,
-    getPath: true,
-    done: resultsOf
-  });
-}
-async function egressItem(contentId, type, deadline2) {
-  return egressFlow({
-    start: "/item/egress?content_id=" + encodeURIComponent(contentId) + "&language=en&type=" + encodeURIComponent(type == null ? "" : type),
-    family: "item",
-    stepPath: EGRESS_STEP,
-    portalTimeoutMs: CATALOG_PORTAL_TIMEOUT_MS,
-    post: authed,
-    getPath: true,
-    done: resultsOf,
-    deadline: deadline2,
-    backendTimeoutMs: deadline2 ? BACKEND_HOP_TIMEOUT_MS : void 0
-  });
-}
-var TRIAL_KEY = "o2:trial";
-var TRIAL_FLIGHT = "xuper:trial";
-var TRIAL_BUDGET_MS = 1e4;
-var TRIAL_CALL_BUDGET_MS = 16e3;
-var TRIAL_PORTAL_TIMEOUT_MS = 6e3;
-var TRIAL_OPEN_EVERY_MS = 6 * 60 * 6e4;
-var TRIAL_MARGIN_MS = 6e4;
-var TRIAL_MAX_AHEAD_MS = 30 * 24 * 60 * 6e4;
-function trialFailedText(lng) {
-  const es = "No se pudo preparar tu sesi\xF3n de Xuper. Int\xE9ntalo de nuevo en un momento.";
-  const enText = "Could not prepare your Xuper session. Try again in a moment.";
-  return lng === "en" ? enText : lng === "es" ? es : t(es, enText);
-}
-var trialNeeded = (e) => backendStatus(e) === 409 && detailOf(e) === "trial_needed";
-function trialStamp() {
-  const s = getJson(TRIAL_KEY);
-  return isObj(s) ? s : {};
-}
-function epochMs(v) {
-  const n = Number(v);
-  if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.floor(n < 1e12 ? n * 1e3 : n);
-}
-function trialValid(now = Date.now()) {
-  const exp = Number(trialStamp().expiresAt) || 0;
-  return exp - now > TRIAL_MARGIN_MS && exp - now <= TRIAL_MAX_AHEAD_MS;
-}
-async function trialFlow(cap) {
-  const deadline2 = Math.min(Date.now() + TRIAL_BUDGET_MS, callStartedAt() + TRIAL_CALL_BUDGET_MS, cap || Infinity);
-  const res = await egressFlow({
-    start: "/trial/egress",
-    family: "trial",
-    stepPath: EGRESS_STEP,
-    portalTimeoutMs: TRIAL_PORTAL_TIMEOUT_MS,
-    post: authedOnce,
-    getPath: true,
-    deadline: deadline2,
-    done: resultsOf
-  });
-  if (res == null) return false;
-  if (res.ready !== true) throw kino.error("unavailable", "Xuper: trial answer not ready");
-  const expiresAt = epochMs(res.expiresAt);
-  setJson(TRIAL_KEY, { ...trialStamp(), expiresAt });
-  log2("trial: ready" + (expiresAt ? ", " + Math.round((expiresAt - Date.now()) / 6e4) + " min left" : ""));
-  return true;
-}
-async function trialForRetry(fam, deadline2) {
-  log2("backend 409 trial_needed on /" + fam + ": preparing the trial session");
-  if (!inFlight(TRIAL_FLIGHT)) setJson(TRIAL_KEY, { ...trialStamp(), expiresAt: 0 });
-  let ok = false;
-  try {
-    ok = await once(TRIAL_FLIGHT, () => trialFlow(deadline2));
-  } catch (e) {
-    if (isRateLimited(e) || backendStatus(e) === 401 || backendStatus(e) === 451) throw e;
-    log2("trial: failed (" + (e && (e.code || e.message) || e) + ")");
-  }
-  if (!ok) throw trialError(fam);
-}
-function trialError(fam) {
-  const e = kino.error("unavailable", "Xuper: backend 409 trial_needed " + fam + " (trial not ready)", { userMessage: trialFailedText() });
-  try {
-    e.status = 409;
-    e.detail = "trial_needed";
-  } catch (_) {
-  }
-  return e;
-}
-async function trialAtOpen() {
-  try {
-    if (!await storedBearer() || _noRoute.trial) return "skip";
-    const now = Date.now();
-    if (trialValid(now)) return "valid";
-    const s = trialStamp();
-    const last = saneAt(s.openAt, now);
-    if (last && now - last < TRIAL_OPEN_EVERY_MS) return "recent";
-    setJson(TRIAL_KEY, { ...s, openAt: now });
-    return await once(TRIAL_FLIGHT, trialFlow) ? "ready" : "skip";
-  } catch (e) {
-    log2("trial at open: failed (" + (e && (e.code || e.message) || e) + ")");
-    return "failed";
-  }
-}
-var CONTRIB_TRIAL_START = "/trial/egress?contrib=1";
-var CONTRIB_FAMILY = "contrib";
-async function contribTrial(deadline2) {
-  if (!await storedBearer()) return { ok: false, status: "nobearer" };
-  if (_noRoute[CONTRIB_FAMILY]) return { ok: false, status: "noroute" };
-  try {
-    const r = await egressFlow({
-      start: CONTRIB_TRIAL_START,
-      family: CONTRIB_FAMILY,
-      stepPath: EGRESS_STEP,
-      portalTimeoutMs: TRIAL_PORTAL_TIMEOUT_MS,
-      backendTimeoutMs: BACKEND_HOP_TIMEOUT_MS,
-      post: authedOnce,
-      deadline: deadline2,
-      done: resultsOf
-    });
-    return { ok: true, contributed: r.contributed === true, reason: typeof r.reason === "string" ? r.reason : "" };
-  } catch (e) {
-    if (routeMissing(e)) {
-      _noRoute[CONTRIB_FAMILY] = true;
-      return { ok: false, status: "noroute" };
-    }
-    const st = backendStatus(e);
-    if (st === 409 && detailOf(e) === "contrib_not_needed") return { ok: false, status: "blocked" };
-    if (isRateLimited(e)) return { ok: false, status: 429 };
-    return { ok: false, status: st || "error" };
-  }
-}
+});
 
-// src/legacy.js
-var MAGIS_PREFIX = "magis1";
-var LIVE_PREFIX = "xlive1:";
-var SERIES = /* @__PURE__ */ new Set(["teleplay", "series", "variety"]);
-var INT = /^[+-]?\d+$/;
-var CHANNEL_CODE = /^[A-Za-z0-9._~-]{1,128}$/;
-var ITEM_ID = /^[A-Za-z0-9._~-]{1,128}$/;
-var MAX_CODE_CHARS = 2e3;
-var MAX_NUMBER = 99999;
-var MAX_SEASON = 999;
-var str = (v) => v === null || v === void 0 ? "" : typeof v === "string" ? v : String(v);
-var blank = (v) => typeof v !== "string" || v.trim() === "";
-var isObj2 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-function toIntOrNull(v) {
-  const text2 = typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : null;
-  if (text2 === null || !INT.test(text2)) return null;
-  const n = Number(text2);
-  return n >= -2147483648 && n <= 2147483647 ? n || 0 : null;
+// src/flight.js
+function beginCall() {
+  flights.clear();
+  seq++;
+  startedAt = Date.now();
 }
-var make = (contentId, programType, episode) => ({ contentId, programType, episode, isSeries: SERIES.has(programType) });
-function encodeMagis({ contentId, programType = "movie", episode = 0 }) {
-  return `${MAGIS_PREFIX}:${programType || "movie"}:${episode}:${contentId}`;
-}
-function encodeChapter(seriesNumber, seasonContentId) {
-  return encodeMagis({ contentId: seasonContentId, programType: "teleplay", episode: seriesNumber });
-}
-var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-function base64UrlToText(data) {
-  const body = data.replace(/={1,2}$/, "");
-  if (body.length % 4 === 1 || /[^A-Za-z0-9_-]/.test(body)) return null;
-  const bytes = [];
-  let acc = 0, bits = 0;
-  for (const ch of body) {
-    acc = acc << 6 | ALPHABET.indexOf(ch);
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      bytes.push(acc >> bits & 255);
-      acc &= (1 << bits) - 1;
-    }
+function once(key, fn, opts) {
+  const force = !!(opts && opts.force);
+  let p = force ? void 0 : flights.get(key);
+  if (!p) {
+    p = Promise.resolve().then(fn);
+    flights.set(key, p);
   }
-  return utf8(bytes);
+  return p;
 }
-function utf8(bytes) {
-  let out = "";
-  for (let i = 0; i < bytes.length; ) {
-    const b = bytes[i];
-    if (b < 128) {
-      out += String.fromCharCode(b);
-      i++;
-      continue;
-    }
-    const need2 = b >= 194 && b < 224 ? 1 : b >= 224 && b < 240 ? 2 : b >= 240 && b < 245 ? 3 : 0;
-    if (need2 === 0 || i + need2 > bytes.length - 1) {
-      out += "\uFFFD";
-      i++;
-      continue;
-    }
-    let cp = b & 255 >> need2 + 2;
-    let ok = true;
-    for (let k = 1; k <= need2; k++) {
-      const c = bytes[i + k];
-      if ((c & 192) !== 128) {
-        ok = false;
-        break;
-      }
-      cp = cp << 6 | c & 63;
-    }
-    if (!ok || cp > 1114111) {
-      out += "\uFFFD";
-      i++;
-      continue;
-    }
-    out += String.fromCodePoint(cp);
-    i += need2 + 1;
+function inFlight(key) {
+  return flights.has(key);
+}
+function callStartedAt() {
+  return startedAt || Date.now();
+}
+function saneAt(at, now) {
+  const n = Number(at) || 0;
+  return n > (now === void 0 ? Date.now() : now) + CLOCK_SKEW_MS ? 0 : n;
+}
+function callSeq() {
+  return seq;
+}
+function callFor(name) {
+  purpose = { seq, name: String(name || "") };
+}
+function callName() {
+  return purpose.seq === seq ? purpose.name : "";
+}
+var flights, seq, startedAt, CLOCK_SKEW_MS, purpose;
+var init_flight = __esm({
+  "src/flight.js"() {
+    flights = /* @__PURE__ */ new Map();
+    seq = 0;
+    startedAt = 0;
+    CLOCK_SKEW_MS = 60 * 1e3;
+    purpose = { seq: -1, name: "" };
   }
-  return out;
-}
-function optInt(v) {
-  if (typeof v === "number" && Number.isFinite(v)) return Math.trunc(v);
-  if (typeof v === "string") {
-    const n = Number(v.trim());
-    return v.trim() !== "" && Number.isFinite(n) ? Math.trunc(n) : 0;
-  }
-  return 0;
-}
-function fromGatewayRef(ref) {
-  const dot = ref.indexOf(".");
-  if (dot <= 0) return null;
-  const text2 = base64UrlToText(ref.slice(0, dot));
-  let json;
-  try {
-    json = text2 === null ? null : JSON.parse(text2);
-  } catch (_) {
-    return null;
-  }
-  if (!isObj2(json) || str(json.s) !== "magis" || !isObj2(json.p)) return null;
-  const contentId = str(json.p.content_id);
-  if (blank(contentId)) return null;
-  return make(contentId, str(json.p.program_type).trim() === "" ? "movie" : str(json.p.program_type), optInt(json.p.episode));
-}
-function decodeMagis(ref) {
-  if (typeof ref !== "string" || blank(ref) || ref.startsWith("plg1:")) return null;
-  if (ref.startsWith(MAGIS_PREFIX + ":")) {
-    const parts2 = ref.split(":");
-    if (parts2.length < 4) return null;
-    const contentId = parts2.slice(3).join(":");
-    if (blank(contentId)) return null;
-    const type = parts2[1];
-    return make(contentId, type.trim() === "" ? "movie" : type, toIntOrNull(parts2[2]) ?? 0);
-  }
-  return fromGatewayRef(ref);
-}
-function legacyLiveCode(ref) {
-  if (typeof ref !== "string") return null;
-  if (ref.startsWith(LIVE_PREFIX)) {
-    const code = ref.slice(LIVE_PREFIX.length);
-    return code.trim() !== "" && code.length <= MAX_CODE_CHARS ? code : null;
-  }
-  if (!CHANNEL_CODE.test(ref) || ref.startsWith("~") || decodeMagis(ref) !== null) return null;
-  return ref;
-}
-var MAX_SEASON_CHIPS = 200;
-function parseSeasonList(list, ownId) {
-  let own = null;
-  const all = [];
-  const entries = Array.isArray(list) ? list : [];
-  for (const entry of entries) {
-    if (!isObj2(entry)) continue;
-    const id = typeof entry.contentId === "string" ? entry.contentId : typeof entry.contentId === "number" ? String(entry.contentId) : "";
-    const number = toIntOrNull(entry.seasonNumber);
-    if (id === ownId) own = number;
-    if (id.trim() !== "" && number !== null) all.push({ id, number });
-  }
-  if (own === null && entries.length === 0) own = 1;
-  all.sort((a, b) => a.number - b.number);
-  return { own, all };
-}
-function chaptersOf(assetData, seriesId) {
-  const d = isObj2(assetData) ? assetData : {};
-  const items = (Array.isArray(d.simpleProgramList) ? d.simpleProgramList : []).filter(isObj2).map((it) => ({
-    seriesNumber: typeof it.seriesNumber === "string" ? it.seriesNumber : typeof it.seriesNumber === "number" ? String(it.seriesNumber) : null,
-    contentId: typeof it.contentId === "string" ? it.contentId : typeof it.contentId === "number" ? String(it.contentId) : "",
-    name: typeof it.name === "string" ? it.name : ""
-  }));
-  const seasons = parseSeasonList(d.sameSeasonSeriesList, seriesId);
-  return { items, season: seasons.own, seasons: seasons.all };
-}
-function findChapter(items, episode) {
-  if (!Array.isArray(items) || !items.length) return void 0;
-  if (!(episode > 0)) return items[0];
-  return items.find((it) => typeof it.seriesNumber === "string" && it.seriesNumber.trim() === String(episode));
-}
-var GENERIC_TITLE = /^(?:(?:capitulo|episodio|chapter|episode|cap|ep|e)\.?\s*#?\s*)?\d*$/;
-var TRAILING_NUMBER = /[\s._-]*\d+$/;
-var plainTitle = (s) => s.toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/\s+/g, " ").trim();
-function isGenericTitle(s) {
-  if (typeof s !== "string") return true;
-  const t2 = plainTitle(s);
-  if (GENERIC_TITLE.test(t2)) return true;
-  const cut = t2.lastIndexOf("_");
-  if (cut < 0) return false;
-  const series = t2.slice(0, cut).trim();
-  const rest = t2.slice(cut + 1).trim();
-  return GENERIC_TITLE.test(rest) || TRAILING_NUMBER.test(rest) && rest.replace(TRAILING_NUMBER, "").trim() === series;
-}
-function episodesAnswer(m, raw, english) {
-  const chapterN = (n) => (english ? "Episode " : "Cap\xEDtulo ") + n;
-  const seasonN = (n) => (english ? "Season " : "Temporada ") + n;
-  const episodes3 = raw.items.slice(0, 5e3).map((it) => {
-    const number = toIntOrNull(it.seriesNumber) ?? 0;
-    const numbered = number > 0 && it.name.includes("_") && isGenericTitle(it.name);
-    const ep = { number, title: it.name.trim() !== "" && !numbered ? it.name : chapterN(number), ref: encodeChapter(number, m.contentId) };
-    if (raw.season !== null) ep.season = raw.season;
-    return ep;
-  });
-  const out = { episodes: episodes3 };
-  if (raw.seasons.length > 0) {
-    out.seasons = raw.seasons.slice(0, MAX_SEASON_CHIPS).map((s) => ({
-      id: s.id,
-      // A season is a portal title of the same kind: its ref is what 2.x's search gave it.
-      ref: encodeMagis({ contentId: s.id, programType: m.programType, episode: 0 }),
-      title: seasonN(s.number),
-      number: s.number,
-      current: s.id === m.contentId
-    }));
-  }
-  return out;
-}
-var LIVE_PROVIDERS = /* @__PURE__ */ new Set(["xuper", "legacy"]);
-var whole = (v, max) => Number.isInteger(v) && v >= 1 && v <= max ? v : null;
-function migrateTitle(input) {
-  const m = decodeMagis(input.ref);
-  if (!m || !ITEM_ID.test(m.contentId)) return null;
-  return { kind: m.isSeries ? "series" : "movie", id: m.contentId, ref: encodeMagis({ contentId: m.contentId, programType: m.programType, episode: 0 }) };
-}
-function migrateChapter(input) {
-  const m = decodeMagis(input.ref);
-  if (!m || !ITEM_ID.test(m.contentId)) return null;
-  const number = whole(m.episode, MAX_NUMBER) ?? whole(input.episode, MAX_NUMBER) ?? 1;
-  const out = { kind: "episode", ref: encodeChapter(number, m.contentId), number };
-  const season = whole(input.season, MAX_SEASON);
-  if (season !== null) out.season = season;
-  return out;
-}
-function migrateLive(input, liveIdOf) {
-  if (!LIVE_PROVIDERS.has(input.provider) || typeof input.code !== "string") return null;
-  const code = input.code;
-  if (code.trim() === "" || code.length > MAX_CODE_CHARS) return null;
-  const id = liveIdOf(code);
-  return typeof id === "string" && ITEM_ID.test(id) ? { kind: "live", code: id } : null;
-}
-function migrate(input, liveIdOf) {
-  try {
-    if (!isObj2(input)) return null;
-    if (input.kind === "title") return migrateTitle(input);
-    if (input.kind === "chapter") return migrateChapter(input);
-    if (input.kind === "live") return migrateLive(input, liveIdOf);
-    return null;
-  } catch (_) {
-    return null;
-  }
-}
-
-// src/refs.js
-function itemRef(contentId, type) {
-  return `v:${contentId}:${type == null ? "" : type}`;
-}
-function episodeRef(episodeId, seriesId) {
-  return `e:${episodeId}:${seriesId || ""}`;
-}
-function colRef(columnId, adult = false) {
-  return `col:${columnId}${adult ? ":a" : ""}`;
-}
-function liveRef(source, channel) {
-  return `L:${source}:${encodeURIComponent(channel == null ? "" : String(channel))}`;
-}
-function withQuality(ref, quality) {
-  return quality ? `${ref}|${quality}` : ref;
-}
-function mergedRef(members) {
-  return "M:" + members.map((r) => {
-    const s = String(r);
-    return s.startsWith("L:") ? s.slice(2) : s;
-  }).join(",");
-}
-var MEMBER_ID = /^([a-z0-9-]{1,40})_([0-9a-z]{1,16})$/;
-function liveMember(part) {
-  const j = part.indexOf(":");
-  if (j < 0) {
-    const m = MEMBER_ID.exec(part);
-    if (m) return { source: m[1], channel: null, id: part, ref: null };
-  }
-  const source = j < 0 ? part : part.slice(0, j);
-  let channel = j < 0 ? "" : part.slice(j + 1);
-  try {
-    channel = decodeURIComponent(channel);
-  } catch (_) {
-  }
-  return { source, channel, ref: "L:" + part };
-}
-function decodeRef(ref) {
-  const raw = String(ref || "");
-  let s = raw;
-  let quality = "";
-  const bar = s.indexOf("|");
-  if (bar >= 0) {
-    quality = s.slice(bar + 1);
-    s = s.slice(0, bar);
-  }
-  const i = s.indexOf(":");
-  const kind = i < 0 ? s : s.slice(0, i);
-  const rest = i < 0 ? "" : s.slice(i + 1);
-  if (kind === "v") {
-    const j = rest.lastIndexOf(":");
-    const out = { kind: "item", id: j < 0 ? rest : rest.slice(0, j), type: j < 0 ? "" : rest.slice(j + 1) };
-    if (quality) out.quality = quality;
-    return out;
-  }
-  if (kind === "e") {
-    const j = rest.indexOf(":");
-    const out = { kind: "episode", id: j < 0 ? rest : rest.slice(0, j), series: j < 0 ? "" : rest.slice(j + 1) };
-    if (quality) out.quality = quality;
-    return out;
-  }
-  if (kind === "cat") return { kind: "category", name: rest };
-  if (kind === "col") {
-    const j = rest.indexOf(":");
-    if (j < 0) return { kind: "column", columnId: rest };
-    const out = { kind: "column", columnId: rest.slice(0, j) };
-    if (rest.slice(j + 1) === "a") out.adult = true;
-    return out;
-  }
-  if (kind === "L") {
-    const m = liveMember(rest);
-    return { kind: "live", source: m.source, channel: m.channel };
-  }
-  if (kind === "M") {
-    const members = rest.split(",").filter(Boolean).map(liveMember);
-    if (!members.length) return legacyRef(raw) || { kind: "unknown", raw: s };
-    return { kind: "live", source: members[0].source, channel: members[0].channel, members };
-  }
-  return legacyRef(raw) || { kind: "unknown", raw: s };
-}
-function legacyRef(raw) {
-  const m = decodeMagis(raw);
-  if (m) return { kind: "legacy", ...m };
-  const code = legacyLiveCode(raw);
-  return code !== null ? { kind: "legacyLive", code } : null;
-}
+});
 
 // src/liveGate.js
-var MAX_IN_FLIGHT = 5;
-var MAX_PER_HOST = 4;
-var CALL_BUDGET_MS = 16e3;
-var MIN_TIMEOUT_MS = 1e3;
-var MAX_STARTED = 50;
-var DEFAULT_TIMEOUT_MS = 1e4;
-var gate = null;
 function current() {
   const seq2 = callSeq();
   if (!gate || gate.seq !== seq2) {
@@ -1444,8 +804,6 @@ function budgetError() {
   e.code = "budget";
   return e;
 }
-var limit = (g) => g.soft > 0 ? Math.min(g.soft, g.deadline) : g.deadline;
-var startFloor = (g) => g.soft > 0 && g.strict ? MIN_TIMEOUT_MS : 0;
 async function within(ms, fn, opts) {
   const g = current();
   const before = g.soft, beforeStrict = g.strict;
@@ -1481,17 +839,16 @@ function inStrictBudget() {
 }
 function timeoutFor(wantedMs) {
   const g = current();
-  const left = limit(g) - Date.now();
-  if (left <= 0 || left < startFloor(g)) throw deadlineError();
+  const left2 = limit(g) - Date.now();
+  if (left2 <= 0 || left2 < startFloor(g)) throw deadlineError();
   const want = wantedMs > 0 ? wantedMs : DEFAULT_TIMEOUT_MS;
   const cap = g.maxTimeoutMs > 0 ? Math.min(want, g.maxTimeoutMs) : want;
-  return Math.max(Math.min(MIN_TIMEOUT_MS, cap), Math.min(left, cap));
+  return Math.max(Math.min(MIN_TIMEOUT_MS, cap), Math.min(left2, cap));
 }
 function hostOf(url) {
   const m = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?(\[[^\]]*\]|[^:/?#]*)/i.exec(String(url == null ? "" : url));
   return m ? m[1].toLowerCase() : "";
 }
-var fits = (g, host) => g.inFlight < MAX_IN_FLIGHT && (g.hosts.get(host) || 0) < MAX_PER_HOST;
 function take(g, host) {
   g.inFlight++;
   g.hosts.set(host, (g.hosts.get(host) || 0) + 1);
@@ -1547,10 +904,24 @@ function limitedTimeout(e) {
   if (e.limited === true) return e;
   return Object.assign(new Error(String(e.message || "timeout")), { code: "timeout", limited: true });
 }
+var MAX_IN_FLIGHT, MAX_PER_HOST, CALL_BUDGET_MS, MIN_TIMEOUT_MS, MAX_STARTED, DEFAULT_TIMEOUT_MS, gate, limit, startFloor, fits;
+var init_liveGate = __esm({
+  "src/liveGate.js"() {
+    init_flight();
+    MAX_IN_FLIGHT = 5;
+    MAX_PER_HOST = 4;
+    CALL_BUDGET_MS = 16e3;
+    MIN_TIMEOUT_MS = 1e3;
+    MAX_STARTED = 50;
+    DEFAULT_TIMEOUT_MS = 1e4;
+    gate = null;
+    limit = (g) => g.soft > 0 ? Math.min(g.soft, g.deadline) : g.deadline;
+    startFloor = (g) => g.soft > 0 && g.strict ? MIN_TIMEOUT_MS : 0;
+    fits = (g, host) => g.inFlight < MAX_IN_FLIGHT && (g.hosts.get(host) || 0) < MAX_PER_HOST;
+  }
+});
 
 // src/sources/xuper-crypto.js
-var _enc = new TextEncoder();
-var _dec = new TextDecoder("utf-8", { fatal: false });
 function utf8Bytes(str6) {
   return _enc.encode(str6);
 }
@@ -1587,7 +958,6 @@ function hexToAscii(hex) {
   }
   return out;
 }
-var B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 function bytesToBase64(bytes) {
   let out = "";
   const len = bytes.length;
@@ -1602,11 +972,6 @@ function bytesToBase64(bytes) {
   }
   return out;
 }
-var B64_LOOKUP = (() => {
-  const t2 = new Int16Array(256).fill(-1);
-  for (let i = 0; i < B64_ALPHABET.length; i++) t2[B64_ALPHABET.charCodeAt(i)] = i;
-  return t2;
-})();
 function base64ToBytes(b642) {
   let clean = "";
   for (let i = 0; i < b642.length; i++) {
@@ -1818,14 +1183,6 @@ function md5Hex(input) {
   const bytes = typeof input === "string" ? utf8Bytes(input) : input;
   return bytesToHex(md5Bytes(bytes));
 }
-var _spfunction1 = [16843776, 0, 65536, 16843780, 16842756, 66564, 4, 65536, 1024, 16843776, 16843780, 1024, 16778244, 16842756, 16777216, 4, 1028, 16778240, 16778240, 66560, 66560, 16842752, 16842752, 16778244, 65540, 16777220, 16777220, 65540, 0, 1028, 66564, 16777216, 65536, 16843780, 4, 16842752, 16843776, 16777216, 16777216, 1024, 16842756, 65536, 66560, 16777220, 1024, 4, 16778244, 66564, 16843780, 65540, 16842752, 16778244, 16777220, 1028, 66564, 16843776, 1028, 16778240, 16778240, 0, 65540, 66560, 0, 16842756];
-var _spfunction2 = [-2146402272, -2147450880, 32768, 1081376, 1048576, 32, -2146435040, -2147450848, -2147483616, -2146402272, -2146402304, -2147483648, -2147450880, 1048576, 32, -2146435040, 1081344, 1048608, -2147450848, 0, -2147483648, 32768, 1081376, -2146435072, 1048608, -2147483616, 0, 1081344, 32800, -2146402304, -2146435072, 32800, 0, 1081376, -2146435040, 1048576, -2147450848, -2146435072, -2146402304, 32768, -2146435072, -2147450880, 32, -2146402272, 1081376, 32, 32768, -2147483648, 32800, -2146402304, 1048576, -2147483616, 1048608, -2147450848, -2147483616, 1048608, 1081344, 0, -2147450880, 32800, -2147483648, -2146435040, -2146402272, 1081344];
-var _spfunction3 = [520, 134349312, 0, 134348808, 134218240, 0, 131592, 134218240, 131080, 134217736, 134217736, 131072, 134349320, 131080, 134348800, 520, 134217728, 8, 134349312, 512, 131584, 134348800, 134348808, 131592, 134218248, 131584, 131072, 134218248, 8, 134349320, 512, 134217728, 134349312, 134217728, 131080, 520, 131072, 134349312, 134218240, 0, 512, 131080, 134349320, 134218240, 134217736, 512, 0, 134348808, 134218248, 131072, 134217728, 134349320, 8, 131592, 131584, 134217736, 134348800, 134218248, 520, 134348800, 131592, 8, 134348808, 131584];
-var _spfunction4 = [8396801, 8321, 8321, 128, 8396928, 8388737, 8388609, 8193, 0, 8396800, 8396800, 8396929, 129, 0, 8388736, 8388609, 1, 8192, 8388608, 8396801, 128, 8388608, 8193, 8320, 8388737, 1, 8320, 8388736, 8192, 8396928, 8396929, 129, 8388736, 8388609, 8396800, 8396929, 129, 0, 0, 8396800, 8320, 8388736, 8388737, 1, 8396801, 8321, 8321, 128, 8396929, 129, 1, 8192, 8388609, 8193, 8396928, 8388737, 8193, 8320, 8388608, 8396801, 128, 8388608, 8192, 8396928];
-var _spfunction5 = [256, 34078976, 34078720, 1107296512, 524288, 256, 1073741824, 34078720, 1074266368, 524288, 33554688, 1074266368, 1107296512, 1107820544, 524544, 1073741824, 33554432, 1074266112, 1074266112, 0, 1073742080, 1107820800, 1107820800, 33554688, 1107820544, 1073742080, 0, 1107296256, 34078976, 33554432, 1107296256, 524544, 524288, 1107296512, 256, 33554432, 1073741824, 34078720, 1107296512, 1074266368, 33554688, 1073741824, 1107820544, 34078976, 1074266368, 256, 33554432, 1107820544, 1107820800, 524544, 1107296256, 1107820800, 34078720, 0, 1074266112, 1107296256, 524544, 33554688, 1073742080, 524288, 0, 1074266112, 34078976, 1073742080];
-var _spfunction6 = [536870928, 541065216, 16384, 541081616, 541065216, 16, 541081616, 4194304, 536887296, 4210704, 4194304, 536870928, 4194320, 536887296, 536870912, 16400, 0, 4194320, 536887312, 16384, 4210688, 536887312, 16, 541065232, 541065232, 0, 4210704, 541081600, 16400, 4210688, 541081600, 536870912, 536887296, 16, 541065232, 4210688, 541081616, 4194304, 16400, 536870928, 4194304, 536887296, 536870912, 16400, 536870928, 541081616, 4210688, 541065216, 4210704, 541081600, 0, 541065232, 16, 16384, 541065216, 4210704, 16384, 4194320, 536887312, 0, 541081600, 536870912, 4194320, 536887312];
-var _spfunction7 = [2097152, 69206018, 67110914, 0, 2048, 67110914, 2099202, 69208064, 69208066, 2097152, 0, 67108866, 2, 67108864, 69206018, 2050, 67110912, 2099202, 2097154, 67110912, 67108866, 69206016, 69208064, 2097154, 69206016, 2048, 2050, 69208066, 2099200, 2, 67108864, 2099200, 67108864, 2099200, 2097152, 67110914, 67110914, 69206018, 69206018, 2, 2097154, 67108864, 67110912, 2097152, 69208064, 2050, 2099202, 69208064, 2050, 67108866, 69208066, 69206016, 2099200, 0, 2, 69208066, 0, 2099202, 69206016, 2048, 67108866, 67110912, 2048, 2097154];
-var _spfunction8 = [268439616, 4096, 262144, 268701760, 268435456, 268439616, 64, 268435456, 262208, 268697600, 268701760, 266240, 268701696, 266304, 4096, 64, 268697600, 268435520, 268439552, 4160, 266240, 262208, 268697664, 268701696, 4160, 0, 0, 268697664, 268435520, 268439552, 266304, 262144, 266304, 262144, 268701696, 4096, 64, 268697664, 4096, 266304, 268439552, 64, 268435520, 268697600, 268697664, 268435456, 262144, 268439616, 0, 268701760, 262208, 268435520, 268697600, 268439552, 268439616, 0, 268701760, 266240, 266240, 4160, 4160, 262208, 268435456, 268701696];
 function desCreateKeys(key) {
   const pc2bytes0 = [0, 4, 536870912, 536870916, 65536, 65540, 536936448, 536936452, 512, 516, 536871424, 536871428, 66048, 66052, 536936960, 536936964];
   const pc2bytes1 = [0, 1, 1048576, 1048577, 67108864, 67108865, 68157440, 68157441, 256, 257, 1048832, 1048833, 67109120, 67109121, 68157696, 68157697];
@@ -1846,43 +1203,43 @@ function desCreateKeys(key) {
   const shifts = [0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0];
   let m = 0, n = 0;
   for (let j = 0; j < iterations; j++) {
-    let left = key[m++] << 24 | key[m++] << 16 | key[m++] << 8 | key[m++];
+    let left2 = key[m++] << 24 | key[m++] << 16 | key[m++] << 8 | key[m++];
     let right = key[m++] << 24 | key[m++] << 16 | key[m++] << 8 | key[m++];
-    let temp = (left >>> 4 ^ right) & 252645135;
+    let temp = (left2 >>> 4 ^ right) & 252645135;
     right ^= temp;
-    left ^= temp << 4;
-    temp = (right >>> -16 ^ left) & 65535;
-    left ^= temp;
+    left2 ^= temp << 4;
+    temp = (right >>> -16 ^ left2) & 65535;
+    left2 ^= temp;
     right ^= temp << -16;
-    temp = (left >>> 2 ^ right) & 858993459;
+    temp = (left2 >>> 2 ^ right) & 858993459;
     right ^= temp;
-    left ^= temp << 2;
-    temp = (right >>> -16 ^ left) & 65535;
-    left ^= temp;
+    left2 ^= temp << 2;
+    temp = (right >>> -16 ^ left2) & 65535;
+    left2 ^= temp;
     right ^= temp << -16;
-    temp = (left >>> 1 ^ right) & 1431655765;
+    temp = (left2 >>> 1 ^ right) & 1431655765;
     right ^= temp;
-    left ^= temp << 1;
-    temp = (right >>> 8 ^ left) & 16711935;
-    left ^= temp;
+    left2 ^= temp << 1;
+    temp = (right >>> 8 ^ left2) & 16711935;
+    left2 ^= temp;
     right ^= temp << 8;
-    temp = (left >>> 1 ^ right) & 1431655765;
+    temp = (left2 >>> 1 ^ right) & 1431655765;
     right ^= temp;
-    left ^= temp << 1;
-    temp = left << 8 | right >>> 20 & 240;
-    left = right << 24 | right << 8 & 16711680 | right >>> 8 & 65280 | right >>> 24 & 240;
+    left2 ^= temp << 1;
+    temp = left2 << 8 | right >>> 20 & 240;
+    left2 = right << 24 | right << 8 & 16711680 | right >>> 8 & 65280 | right >>> 24 & 240;
     right = temp;
     for (let i = 0; i < shifts.length; i++) {
       if (shifts[i]) {
-        left = left << 2 | left >>> 26;
+        left2 = left2 << 2 | left2 >>> 26;
         right = right << 2 | right >>> 26;
       } else {
-        left = left << 1 | left >>> 27;
+        left2 = left2 << 1 | left2 >>> 27;
         right = right << 1 | right >>> 27;
       }
-      left &= -15;
+      left2 &= -15;
       right &= -15;
-      const lefttemp = pc2bytes0[left >>> 28 & 15] | pc2bytes1[left >>> 24 & 15] | pc2bytes2[left >>> 20 & 15] | pc2bytes3[left >>> 16 & 15] | pc2bytes4[left >>> 12 & 15] | pc2bytes5[left >>> 8 & 15] | pc2bytes6[left >>> 4 & 15];
+      const lefttemp = pc2bytes0[left2 >>> 28 & 15] | pc2bytes1[left2 >>> 24 & 15] | pc2bytes2[left2 >>> 20 & 15] | pc2bytes3[left2 >>> 16 & 15] | pc2bytes4[left2 >>> 12 & 15] | pc2bytes5[left2 >>> 8 & 15] | pc2bytes6[left2 >>> 4 & 15];
       const righttemp = pc2bytes7[right >>> 28 & 15] | pc2bytes8[right >>> 24 & 15] | pc2bytes9[right >>> 20 & 15] | pc2bytes10[right >>> 16 & 15] | pc2bytes11[right >>> 12 & 15] | pc2bytes12[right >>> 8 & 15] | pc2bytes13[right >>> 4 & 15];
       temp = (righttemp >>> 16 ^ lefttemp) & 65535;
       keys2[n++] = lefttemp ^ temp;
@@ -1899,24 +1256,24 @@ function desCrypt(keys2, bytes, encrypt) {
   const out = new Uint8Array(bytes.length);
   let o = 0;
   for (let pos = 0; pos < bytes.length; pos += 8) {
-    let left = bytes[pos] << 24 | bytes[pos + 1] << 16 | bytes[pos + 2] << 8 | bytes[pos + 3];
+    let left2 = bytes[pos] << 24 | bytes[pos + 1] << 16 | bytes[pos + 2] << 8 | bytes[pos + 3];
     let right = bytes[pos + 4] << 24 | bytes[pos + 5] << 16 | bytes[pos + 6] << 8 | bytes[pos + 7];
-    let temp = (left >>> 4 ^ right) & 252645135;
+    let temp = (left2 >>> 4 ^ right) & 252645135;
     right ^= temp;
-    left ^= temp << 4;
-    temp = (left >>> 16 ^ right) & 65535;
+    left2 ^= temp << 4;
+    temp = (left2 >>> 16 ^ right) & 65535;
     right ^= temp;
-    left ^= temp << 16;
-    temp = (right >>> 2 ^ left) & 858993459;
-    left ^= temp;
+    left2 ^= temp << 16;
+    temp = (right >>> 2 ^ left2) & 858993459;
+    left2 ^= temp;
     right ^= temp << 2;
-    temp = (right >>> 8 ^ left) & 16711935;
-    left ^= temp;
+    temp = (right >>> 8 ^ left2) & 16711935;
+    left2 ^= temp;
     right ^= temp << 8;
-    temp = (left >>> 1 ^ right) & 1431655765;
+    temp = (left2 >>> 1 ^ right) & 1431655765;
     right ^= temp;
-    left ^= temp << 1;
-    left = left << 1 | left >>> 31;
+    left2 ^= temp << 1;
+    left2 = left2 << 1 | left2 >>> 31;
     right = right << 1 | right >>> 31;
     for (let j = 0; j < iterations; j += 3) {
       const endloop = looping[j + 1];
@@ -1924,35 +1281,35 @@ function desCrypt(keys2, bytes, encrypt) {
       for (let i = looping[j]; i !== endloop; i += loopinc) {
         const right1 = right ^ keys2[i];
         const right2 = (right >>> 4 | right << 28) ^ keys2[i + 1];
-        temp = left;
-        left = right;
+        temp = left2;
+        left2 = right;
         right = temp ^ (_spfunction2[right1 >>> 24 & 63] | _spfunction4[right1 >>> 16 & 63] | _spfunction6[right1 >>> 8 & 63] | _spfunction8[right1 & 63] | _spfunction1[right2 >>> 24 & 63] | _spfunction3[right2 >>> 16 & 63] | _spfunction5[right2 >>> 8 & 63] | _spfunction7[right2 & 63]);
       }
-      temp = left;
-      left = right;
+      temp = left2;
+      left2 = right;
       right = temp;
     }
-    left = left >>> 1 | left << 31;
+    left2 = left2 >>> 1 | left2 << 31;
     right = right >>> 1 | right << 31;
-    temp = (left >>> 1 ^ right) & 1431655765;
+    temp = (left2 >>> 1 ^ right) & 1431655765;
     right ^= temp;
-    left ^= temp << 1;
-    temp = (right >>> 8 ^ left) & 16711935;
-    left ^= temp;
+    left2 ^= temp << 1;
+    temp = (right >>> 8 ^ left2) & 16711935;
+    left2 ^= temp;
     right ^= temp << 8;
-    temp = (right >>> 2 ^ left) & 858993459;
-    left ^= temp;
+    temp = (right >>> 2 ^ left2) & 858993459;
+    left2 ^= temp;
     right ^= temp << 2;
-    temp = (left >>> 16 ^ right) & 65535;
+    temp = (left2 >>> 16 ^ right) & 65535;
     right ^= temp;
-    left ^= temp << 16;
-    temp = (left >>> 4 ^ right) & 252645135;
+    left2 ^= temp << 16;
+    temp = (left2 >>> 4 ^ right) & 252645135;
     right ^= temp;
-    left ^= temp << 4;
-    out[o++] = left >>> 24 & 255;
-    out[o++] = left >>> 16 & 255;
-    out[o++] = left >>> 8 & 255;
-    out[o++] = left & 255;
+    left2 ^= temp << 4;
+    out[o++] = left2 >>> 24 & 255;
+    out[o++] = left2 >>> 16 & 255;
+    out[o++] = left2 >>> 8 & 255;
+    out[o++] = left2 & 255;
     out[o++] = right >>> 24 & 255;
     out[o++] = right >>> 16 & 255;
     out[o++] = right >>> 8 & 255;
@@ -2000,174 +1357,29 @@ function randomHex(nBytes) {
   for (let i = 0; i < nBytes; i++) out += Math.floor(Math.random() * 256).toString(16).padStart(2, "0");
   return out;
 }
+var _enc, _dec, B64_ALPHABET, B64_LOOKUP, _spfunction1, _spfunction2, _spfunction3, _spfunction4, _spfunction5, _spfunction6, _spfunction7, _spfunction8;
+var init_xuper_crypto = __esm({
+  "src/sources/xuper-crypto.js"() {
+    _enc = new TextEncoder();
+    _dec = new TextDecoder("utf-8", { fatal: false });
+    B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    B64_LOOKUP = (() => {
+      const t2 = new Int16Array(256).fill(-1);
+      for (let i = 0; i < B64_ALPHABET.length; i++) t2[B64_ALPHABET.charCodeAt(i)] = i;
+      return t2;
+    })();
+    _spfunction1 = [16843776, 0, 65536, 16843780, 16842756, 66564, 4, 65536, 1024, 16843776, 16843780, 1024, 16778244, 16842756, 16777216, 4, 1028, 16778240, 16778240, 66560, 66560, 16842752, 16842752, 16778244, 65540, 16777220, 16777220, 65540, 0, 1028, 66564, 16777216, 65536, 16843780, 4, 16842752, 16843776, 16777216, 16777216, 1024, 16842756, 65536, 66560, 16777220, 1024, 4, 16778244, 66564, 16843780, 65540, 16842752, 16778244, 16777220, 1028, 66564, 16843776, 1028, 16778240, 16778240, 0, 65540, 66560, 0, 16842756];
+    _spfunction2 = [-2146402272, -2147450880, 32768, 1081376, 1048576, 32, -2146435040, -2147450848, -2147483616, -2146402272, -2146402304, -2147483648, -2147450880, 1048576, 32, -2146435040, 1081344, 1048608, -2147450848, 0, -2147483648, 32768, 1081376, -2146435072, 1048608, -2147483616, 0, 1081344, 32800, -2146402304, -2146435072, 32800, 0, 1081376, -2146435040, 1048576, -2147450848, -2146435072, -2146402304, 32768, -2146435072, -2147450880, 32, -2146402272, 1081376, 32, 32768, -2147483648, 32800, -2146402304, 1048576, -2147483616, 1048608, -2147450848, -2147483616, 1048608, 1081344, 0, -2147450880, 32800, -2147483648, -2146435040, -2146402272, 1081344];
+    _spfunction3 = [520, 134349312, 0, 134348808, 134218240, 0, 131592, 134218240, 131080, 134217736, 134217736, 131072, 134349320, 131080, 134348800, 520, 134217728, 8, 134349312, 512, 131584, 134348800, 134348808, 131592, 134218248, 131584, 131072, 134218248, 8, 134349320, 512, 134217728, 134349312, 134217728, 131080, 520, 131072, 134349312, 134218240, 0, 512, 131080, 134349320, 134218240, 134217736, 512, 0, 134348808, 134218248, 131072, 134217728, 134349320, 8, 131592, 131584, 134217736, 134348800, 134218248, 520, 134348800, 131592, 8, 134348808, 131584];
+    _spfunction4 = [8396801, 8321, 8321, 128, 8396928, 8388737, 8388609, 8193, 0, 8396800, 8396800, 8396929, 129, 0, 8388736, 8388609, 1, 8192, 8388608, 8396801, 128, 8388608, 8193, 8320, 8388737, 1, 8320, 8388736, 8192, 8396928, 8396929, 129, 8388736, 8388609, 8396800, 8396929, 129, 0, 0, 8396800, 8320, 8388736, 8388737, 1, 8396801, 8321, 8321, 128, 8396929, 129, 1, 8192, 8388609, 8193, 8396928, 8388737, 8193, 8320, 8388608, 8396801, 128, 8388608, 8192, 8396928];
+    _spfunction5 = [256, 34078976, 34078720, 1107296512, 524288, 256, 1073741824, 34078720, 1074266368, 524288, 33554688, 1074266368, 1107296512, 1107820544, 524544, 1073741824, 33554432, 1074266112, 1074266112, 0, 1073742080, 1107820800, 1107820800, 33554688, 1107820544, 1073742080, 0, 1107296256, 34078976, 33554432, 1107296256, 524544, 524288, 1107296512, 256, 33554432, 1073741824, 34078720, 1107296512, 1074266368, 33554688, 1073741824, 1107820544, 34078976, 1074266368, 256, 33554432, 1107820544, 1107820800, 524544, 1107296256, 1107820800, 34078720, 0, 1074266112, 1107296256, 524544, 33554688, 1073742080, 524288, 0, 1074266112, 34078976, 1073742080];
+    _spfunction6 = [536870928, 541065216, 16384, 541081616, 541065216, 16, 541081616, 4194304, 536887296, 4210704, 4194304, 536870928, 4194320, 536887296, 536870912, 16400, 0, 4194320, 536887312, 16384, 4210688, 536887312, 16, 541065232, 541065232, 0, 4210704, 541081600, 16400, 4210688, 541081600, 536870912, 536887296, 16, 541065232, 4210688, 541081616, 4194304, 16400, 536870928, 4194304, 536887296, 536870912, 16400, 536870928, 541081616, 4210688, 541065216, 4210704, 541081600, 0, 541065232, 16, 16384, 541065216, 4210704, 16384, 4194320, 536887312, 0, 541081600, 536870912, 4194320, 536887312];
+    _spfunction7 = [2097152, 69206018, 67110914, 0, 2048, 67110914, 2099202, 69208064, 69208066, 2097152, 0, 67108866, 2, 67108864, 69206018, 2050, 67110912, 2099202, 2097154, 67110912, 67108866, 69206016, 69208064, 2097154, 69206016, 2048, 2050, 69208066, 2099200, 2, 67108864, 2099200, 67108864, 2099200, 2097152, 67110914, 67110914, 69206018, 69206018, 2, 2097154, 67108864, 67110912, 2097152, 69208064, 2050, 2099202, 69208064, 2050, 67108866, 69208066, 69206016, 2099200, 0, 2, 69208066, 0, 2099202, 69206016, 2048, 67108866, 67110912, 2048, 2097154];
+    _spfunction8 = [268439616, 4096, 262144, 268701760, 268435456, 268439616, 64, 268435456, 262208, 268697600, 268701760, 266240, 268701696, 266304, 4096, 64, 268697600, 268435520, 268439552, 4160, 266240, 262208, 268697664, 268701696, 4160, 0, 0, 268697664, 268435520, 268439552, 266304, 262144, 266304, 262144, 268701696, 4096, 64, 268697664, 4096, 266304, 268439552, 64, 268435520, 268697600, 268697664, 268435456, 262144, 268439616, 0, 268701760, 262208, 268435520, 268697600, 268439552, 268439616, 0, 268701760, 266240, 266240, 4160, 4160, 262208, 268435456, 268701696];
+  }
+});
 
 // src/sources/xuper-sign.js
-var LIVE_USER_AGENT = "Ranger/4.9.4-17294ac0";
-var LIVE_APP = "com.android.msandroid";
-var LIVE_APP_VERSION = "49902";
-var LIVE_X_BUFFER = "0";
-var K = [
-  3614090360,
-  3905402710,
-  606105819,
-  3250441966,
-  4118548399,
-  1200080426,
-  2821735955,
-  4249261313,
-  1770035416,
-  2336552879,
-  4294925233,
-  2304563134,
-  1804603682,
-  4254626195,
-  2792965006,
-  1236535329,
-  4129170786,
-  3225465664,
-  643717713,
-  3921069994,
-  3593408605,
-  38016083,
-  3634488961,
-  3889429448,
-  568446438,
-  3275163606,
-  4107603335,
-  1163531501,
-  2850285829,
-  4243563512,
-  1735328473,
-  2368359562,
-  4294588738,
-  2272392833,
-  1839030562,
-  4259657740,
-  2763975236,
-  1272893353,
-  4139469664,
-  3200236656,
-  681279174,
-  3936430074,
-  3564056709,
-  76029189,
-  // [42] tweaked
-  3654602809,
-  3871185381,
-  530742520,
-  3299628645,
-  // [45] tweaked
-  4096336452,
-  1126891415,
-  2878612391,
-  4237533241,
-  1700485571,
-  2399980690,
-  4293706877,
-  2240044497,
-  // [54] tweaked
-  1873313359,
-  4264355552,
-  2734768916,
-  1309151649,
-  4149444226,
-  3174756917,
-  765973179,
-  3951481745
-  // [62] tweaked
-];
-var S = [
-  7,
-  12,
-  17,
-  22,
-  7,
-  12,
-  17,
-  22,
-  7,
-  12,
-  17,
-  22,
-  7,
-  12,
-  17,
-  22,
-  5,
-  9,
-  14,
-  20,
-  5,
-  9,
-  14,
-  20,
-  5,
-  9,
-  14,
-  20,
-  5,
-  9,
-  14,
-  20,
-  4,
-  11,
-  16,
-  23,
-  4,
-  11,
-  16,
-  23,
-  4,
-  11,
-  16,
-  23,
-  4,
-  11,
-  16,
-  23,
-  6,
-  10,
-  15,
-  21,
-  6,
-  10,
-  15,
-  21,
-  6,
-  10,
-  15,
-  21,
-  6,
-  10,
-  15,
-  21
-];
-var ROUND1 = [10, 11, 12, 13, 14, 15, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5];
-var G = Array.from({ length: 64 }, (_, i) => i < 16 ? ROUND1[i] : i < 32 ? (5 * i + 1) % 16 : i < 48 ? (3 * i + 5) % 16 : 7 * i % 16);
-var SALT = new Uint8Array([
-  115,
-  97,
-  108,
-  116,
-  51,
-  51,
-  51,
-  51,
-  61,
-  52,
-  152,
-  13,
-  10,
-  21,
-  50,
-  201,
-  195,
-  130,
-  23,
-  8,
-  192
-]);
-var rotl = (x, n) => (x << n | x >>> 32 - n) >>> 0;
 function compress(state2, block, off) {
   const m = new Array(16);
   for (let j = 0; j < 16; j++) {
@@ -2219,20 +1431,15 @@ function signO3(token, startMomentMs) {
   msg.set(SALT, head2.length);
   return digestHex(msg);
 }
-var MAX_CONTEXT_CHARS = 4096;
-var TOKEN = /token=([0-9A-Fa-f]{32})/;
-var HEX32 = /^[0-9A-Fa-f]{32}$/;
-var URL_AUTHORITY = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#]*)/;
 function tokenOf(authBase) {
   const m = TOKEN.exec(typeof authBase === "string" ? authBase : "");
   return m ? m[1] : "";
 }
-var normalize = (authority) => String(authority).toLowerCase().replace(/:80$/, "");
 function authorityOf(url) {
   const m = URL_AUTHORITY.exec(typeof url === "string" ? url : "");
   if (!m) return "";
-  const at2 = m[1].lastIndexOf("@");
-  return normalize(at2 >= 0 ? m[1].slice(at2 + 1) : m[1]);
+  const at = m[1].lastIndexOf("@");
+  return normalize(at >= 0 ? m[1].slice(at + 1) : m[1]);
 }
 function buildSignContext(license, cdns, builtAtMs) {
   const built = Number.isFinite(builtAtMs) ? { b: Math.trunc(builtAtMs / 1e3) } : {};
@@ -2279,44 +1486,196 @@ function signRequest({ url, context }, nowMs) {
     }
   };
 }
+var LIVE_USER_AGENT, LIVE_APP, LIVE_APP_VERSION, LIVE_X_BUFFER, K, S, ROUND1, G, SALT, rotl, MAX_CONTEXT_CHARS, TOKEN, HEX32, URL_AUTHORITY, normalize;
+var init_xuper_sign = __esm({
+  "src/sources/xuper-sign.js"() {
+    LIVE_USER_AGENT = "Ranger/4.9.4-17294ac0";
+    LIVE_APP = "com.android.msandroid";
+    LIVE_APP_VERSION = "49902";
+    LIVE_X_BUFFER = "0";
+    K = [
+      3614090360,
+      3905402710,
+      606105819,
+      3250441966,
+      4118548399,
+      1200080426,
+      2821735955,
+      4249261313,
+      1770035416,
+      2336552879,
+      4294925233,
+      2304563134,
+      1804603682,
+      4254626195,
+      2792965006,
+      1236535329,
+      4129170786,
+      3225465664,
+      643717713,
+      3921069994,
+      3593408605,
+      38016083,
+      3634488961,
+      3889429448,
+      568446438,
+      3275163606,
+      4107603335,
+      1163531501,
+      2850285829,
+      4243563512,
+      1735328473,
+      2368359562,
+      4294588738,
+      2272392833,
+      1839030562,
+      4259657740,
+      2763975236,
+      1272893353,
+      4139469664,
+      3200236656,
+      681279174,
+      3936430074,
+      3564056709,
+      76029189,
+      // [42] tweaked
+      3654602809,
+      3871185381,
+      530742520,
+      3299628645,
+      // [45] tweaked
+      4096336452,
+      1126891415,
+      2878612391,
+      4237533241,
+      1700485571,
+      2399980690,
+      4293706877,
+      2240044497,
+      // [54] tweaked
+      1873313359,
+      4264355552,
+      2734768916,
+      1309151649,
+      4149444226,
+      3174756917,
+      765973179,
+      3951481745
+      // [62] tweaked
+    ];
+    S = [
+      7,
+      12,
+      17,
+      22,
+      7,
+      12,
+      17,
+      22,
+      7,
+      12,
+      17,
+      22,
+      7,
+      12,
+      17,
+      22,
+      5,
+      9,
+      14,
+      20,
+      5,
+      9,
+      14,
+      20,
+      5,
+      9,
+      14,
+      20,
+      5,
+      9,
+      14,
+      20,
+      4,
+      11,
+      16,
+      23,
+      4,
+      11,
+      16,
+      23,
+      4,
+      11,
+      16,
+      23,
+      4,
+      11,
+      16,
+      23,
+      6,
+      10,
+      15,
+      21,
+      6,
+      10,
+      15,
+      21,
+      6,
+      10,
+      15,
+      21,
+      6,
+      10,
+      15,
+      21
+    ];
+    ROUND1 = [10, 11, 12, 13, 14, 15, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5];
+    G = Array.from({ length: 64 }, (_, i) => i < 16 ? ROUND1[i] : i < 32 ? (5 * i + 1) % 16 : i < 48 ? (3 * i + 5) % 16 : 7 * i % 16);
+    SALT = new Uint8Array([
+      115,
+      97,
+      108,
+      116,
+      51,
+      51,
+      51,
+      51,
+      61,
+      52,
+      152,
+      13,
+      10,
+      21,
+      50,
+      201,
+      195,
+      130,
+      23,
+      8,
+      192
+    ]);
+    rotl = (x, n) => (x << n | x >>> 32 - n) >>> 0;
+    MAX_CONTEXT_CHARS = 4096;
+    TOKEN = /token=([0-9A-Fa-f]{32})/;
+    HEX32 = /^[0-9A-Fa-f]{32}$/;
+    URL_AUTHORITY = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#]*)/;
+    normalize = (authority) => String(authority).toLowerCase().replace(/:80$/, "");
+  }
+});
 
 // src/sources/adult.js
-var ADULT_RE = /adult|xxx|porn|erotic|erotik|hentai|playboy|hustler|brazzers|\+ ?18(?!\d)|(?:^|\D)18 ?\+|(?:^|[^a-z])sex(?:y|o)?(?![a-z])/;
 function isAdultTitle(title) {
   const t2 = String(title == null ? "" : title).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   return ADULT_RE.test(t2);
 }
+var ADULT_RE;
+var init_adult = __esm({
+  "src/sources/adult.js"() {
+    ADULT_RE = /adult|xxx|porn|erotic|erotik|hentai|playboy|hustler|brazzers|\+ ?18(?!\d)|(?:^|\D)18 ?\+|(?:^|[^a-z])sex(?:y|o)?(?![a-z])/;
+  }
+});
 
 // src/seeds.js
-var SEED_KEY = "o2:xseed";
-var STATE_KEY = "o2:xseedSt";
-var LEASE_KEY = "o2:xseedLease";
-var MIN = 6e4;
-var H = 60 * MIN;
-var MIN_USE_MS = 2 * MIN;
-var RENEW_LEFT_MS = 30 * MIN;
-var RENEW_EVERY_MS = 30 * MIN;
-var AUTO_PER_HOUR = 3;
-var MANUAL_PER_HOUR = 2;
-var MANUAL_GAP_MS = 10 * MIN;
-var PER_CALL = 2;
-var GET_MS = 5e3;
-var GET_MIN_MS = 3e3;
-var LEASE_MS = 15e3;
-var LEASE_WAIT_MS = 3e3;
-var LEASE_STEP_MS = 250;
-var BACKOFF_503_MIN = [2, 4, 8, 16, 30];
-var BACKOFF_SHORT_MS = MIN;
-var MANUAL_503_GAP_MS = 15e3;
-var JITTER_429_MS = 12e4;
-var MAX_429_MS = 62 * MIN;
-var MAX_BACK_MS = 63 * MIN;
-var ASKING_CALLS = /* @__PURE__ */ new Set(["resolve", "liveCategories", "liveChannels"]);
-var str2 = (v) => typeof v === "string" ? v : v === null || v === void 0 ? "" : String(v);
-var isObj3 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-var sleep = (ms) => typeof kino !== "undefined" && kino && typeof kino.sleep === "function" ? kino.sleep(ms) : Promise.resolve();
-var E = () => lang() === "en";
-var WORD = /^[A-Za-z0-9_-]{1,24}$/;
 function word(v) {
   const s = typeof v === "number" ? Number.isFinite(v) ? String(Math.round(v)) : "?" : str2(v);
   return WORD.test(s) ? s : "?";
@@ -2337,19 +1696,11 @@ function writeState(patch) {
   setJson(STATE_KEY, s);
   return s;
 }
-var hourWin = (now) => now - now % H;
-var hourCount = (st, now) => isObj3(st.hour) && st.hour.win === hourWin(now) ? Number(st.hour.n) || 0 : 0;
-var manCount = (st, now) => isObj3(st.man) && st.man.win === hourWin(now) ? Number(st.man.n) || 0 : 0;
-var counted = (st, now, manual) => ({
-  hour: { win: hourWin(now), n: hourCount(st, now) + 1 },
-  ...manual ? { man: { win: hourWin(now), n: manCount(st, now) + 1, at: now } } : {}
-});
-var toNextHour = (now) => hourWin(now) + H - now;
 function manualBudget(st, now) {
   if (manCount(st, now) >= MANUAL_PER_HOUR) return { why: "cap", ms: toNextHour(now) };
   if (hourCount(st, now) >= AUTO_PER_HOUR - 1) return { why: "reserve", ms: toNextHour(now) };
-  const at2 = isObj3(st.man) ? saneAt(st.man.at, now) : 0;
-  return at2 > 0 && now - at2 < MANUAL_GAP_MS ? { why: "soon", ms: MANUAL_GAP_MS - (now - at2) } : null;
+  const at = isObj3(st.man) ? saneAt(st.man.at, now) : 0;
+  return at > 0 && now - at < MANUAL_GAP_MS ? { why: "soon", ms: MANUAL_GAP_MS - (now - at) } : null;
 }
 function backoff(st, now) {
   const b = st.back;
@@ -2373,26 +1724,15 @@ function held(now = Date.now()) {
   const s = readSeed();
   return s && leftOf(s, now) >= MIN_USE_MS ? s : null;
 }
-var same = (a, b) => !!a && !!b && a.gotAt === b.gotAt && a.userToken === b.userToken;
 function needOf() {
   const n = readState().need;
   return n === "geo" || n === "mint" || n === "dead" ? n : null;
 }
-var perCall = { seq: -1, n: 0 };
-var callCount = () => perCall.seq === callSeq() ? perCall.n : 0;
-var bumpCall = () => {
-  perCall = { seq: callSeq(), n: callCount() + 1 };
-};
-var gen = 0;
-var ending = { seq: -1, gotAt: 0 };
-var inflight = null;
-var runtimeId = "";
-var myId = () => runtimeId || (runtimeId = Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
 function foreignLease(now) {
   const l = getJson(LEASE_KEY);
   if (!isObj3(l) || str2(l.id) === myId()) return false;
-  const at2 = saneAt(l.at, now);
-  return at2 > 0 && now - at2 < LEASE_MS;
+  const at = saneAt(l.at, now);
+  return at > 0 && now - at < LEASE_MS;
 }
 async function takeLease(now, replacing) {
   if (!foreignLease(now)) {
@@ -2413,10 +1753,6 @@ function dropLease() {
   const l = getJson(LEASE_KEY);
   if (isObj3(l) && str2(l.id) === myId()) remove(LEASE_KEY);
 }
-var skip = (why4, ms) => {
-  log3("seed:skip why=" + word(why4) + (ms > 0 ? " min=" + Math.ceil(ms / MIN) : ""));
-  return { seed: null, why: why4, min: ms > 0 ? Math.ceil(ms / MIN) : 0 };
-};
 async function joined(replacing) {
   const r = await inflight;
   const h = held();
@@ -2495,30 +1831,29 @@ function landed(r, manual, fresh) {
   const status2 = r ? r.status : "network";
   let back = null;
   let patch = {};
-  let why4;
+  let why5;
   if (status2 === 401 || status2 === "nobearer") {
-    why4 = "nobearer";
+    why5 = "nobearer";
   } else if (status2 === 429) {
-    why4 = "429";
+    why5 = "429";
     const until = Math.min(hourWin(now) + H + Math.floor(Math.random() * JITTER_429_MS), now + MAX_429_MS);
-    back = { until, why: why4, n: 1 };
+    back = { until, why: why5, n: 1 };
     patch = counted(st, now, manual);
   } else if (status2 === 503) {
-    why4 = "503";
+    why5 = "503";
     const n = (Number(st.n503) || 0) + 1;
-    back = { until: now + BACKOFF_503_MIN[Math.min(n, BACKOFF_503_MIN.length) - 1] * MIN, why: why4, n };
+    back = { until: now + BACKOFF_503_MIN[Math.min(n, BACKOFF_503_MIN.length) - 1] * MIN, why: why5, n };
     patch = { n503: n };
   } else {
-    why4 = status2 === "network" ? "net" : "bad";
-    back = { until: now + BACKOFF_SHORT_MS, why: why4, n: 1 };
+    why5 = status2 === "network" ? "net" : "bad";
+    back = { until: now + BACKOFF_SHORT_MS, why: why5, n: 1 };
     patch = counted(st, now, manual);
   }
   writeState({ ...patch, ...back ? { back } : {} });
   const min = back ? Math.ceil((back.until - now) / MIN) : 0;
   log3("seed:get fail status=" + word(status2) + (min ? " back_min=" + min : "") + (manual ? " manual=1" : "") + (fresh ? " fresh=1" : ""), true);
-  return { seed: null, why: why4, min };
+  return { seed: null, why: why5, min };
 }
-var endingNow = (h) => !!h && ending.seq === callSeq() && ending.gotAt === h.gotAt;
 function atEnd(h) {
   if (endingNow(h)) return true;
   const now = Date.now();
@@ -2546,7 +1881,7 @@ function need(reason) {
     return kept && same(kept, cur) ? { seed: kept } : r;
   });
 }
-function drop(s, why4) {
+function drop(s, why5) {
   const cur = readSeed();
   if (!same(cur, s)) return false;
   remove(SEED_KEY);
@@ -2554,8 +1889,8 @@ function drop(s, why4) {
   const st = readState();
   const doa = st.okGot !== s.gotAt;
   if (doa) writeState({ doa: (Number(st.doa) || 0) + 1 });
-  if (why4 === "geo") writeState({ fresh: true });
-  log3("seed:drop why=" + word(why4) + " doa=" + (doa ? 1 : 0), doa);
+  if (why5 === "geo") writeState({ fresh: true });
+  log3("seed:drop why=" + word(why5) + " doa=" + (doa ? 1 : 0), doa);
   return true;
 }
 function seedOk(s) {
@@ -2582,10 +1917,10 @@ function status(ownHeld, now = Date.now()) {
   let wait = null;
   if (back && (back.why === "503" || back.why === "429")) wait = { why: back.why, min: minTo(back.until) };
   else if (hourCount(st, now) >= AUTO_PER_HOUR) wait = { why: "cap", min: minTo(hourWin(now) + H) };
-  const left = h ? leftOf(h, now) : 0;
+  const left2 = h ? leftOf(h, now) : 0;
   return {
     kind: h ? "seed" : ownHeld ? "own" : "none",
-    leftMin: h ? Number.isFinite(left) ? Math.max(0, Math.floor(left / MIN)) : null : 0,
+    leftMin: h ? Number.isFinite(left2) ? Math.max(0, Math.floor(left2 / MIN)) : null : 0,
     geo: st.need === "geo",
     wait
   };
@@ -2613,14 +1948,14 @@ async function manualChange() {
   }
 }
 function noSeedText(reason, r) {
-  const en6 = E();
-  const why4 = r && r.why;
-  if (why4 === "call") return null;
-  if (why4 === "call_cap" || why4 === "bad") {
+  const en6 = E2();
+  const why5 = r && r.why;
+  if (why5 === "call") return null;
+  if (why5 === "call_cap" || why5 === "bad") {
     return en6 ? "The backup sessions did not work either right now. Try again in a while." : "Las sesiones de respaldo tampoco funcionaron ahora. Vuelve a intentar en un rato.";
   }
   const p = reason === "geo" ? en6 ? "Xuper blocks your region" : "Xuper bloquea tu zona" : en6 ? "Xuper does not open a session on this device" : "Xuper no abre una sesi\xF3n en este aparato";
-  switch (why4) {
+  switch (why5) {
     case "503":
       return en6 ? `${p} and there are no free backup sessions right now. Try again in a few minutes.` : `${p} y ahora no hay sesiones de respaldo libres. Vuelve a intentar en unos minutos.`;
     case "429":
@@ -2636,59 +1971,89 @@ function noSeedText(reason, r) {
       return en6 ? `${p}. Try again in a few seconds.` : `${p}. Vuelve a intentar en unos segundos.`;
   }
 }
+var SEED_KEY, STATE_KEY, LEASE_KEY, MIN, H, MIN_USE_MS, RENEW_LEFT_MS, RENEW_EVERY_MS, AUTO_PER_HOUR, MANUAL_PER_HOUR, MANUAL_GAP_MS, PER_CALL, GET_MS, GET_MIN_MS, LEASE_MS, LEASE_WAIT_MS, LEASE_STEP_MS, BACKOFF_503_MIN, BACKOFF_SHORT_MS, MANUAL_503_GAP_MS, JITTER_429_MS, MAX_429_MS, MAX_BACK_MS, ASKING_CALLS, str2, isObj3, sleep, E2, WORD, hourWin, hourCount, manCount, counted, toNextHour, same, perCall, callCount, bumpCall, gen, ending, inflight, runtimeId, myId, skip, endingNow;
+var init_seeds = __esm({
+  "src/seeds.js"() {
+    init_api();
+    init_store();
+    init_flight();
+    init_liveGate();
+    init_config();
+    SEED_KEY = "o2:xseed";
+    STATE_KEY = "o2:xseedSt";
+    LEASE_KEY = "o2:xseedLease";
+    MIN = 6e4;
+    H = 60 * MIN;
+    MIN_USE_MS = 2 * MIN;
+    RENEW_LEFT_MS = 30 * MIN;
+    RENEW_EVERY_MS = 30 * MIN;
+    AUTO_PER_HOUR = 3;
+    MANUAL_PER_HOUR = 2;
+    MANUAL_GAP_MS = 10 * MIN;
+    PER_CALL = 2;
+    GET_MS = 5e3;
+    GET_MIN_MS = 3e3;
+    LEASE_MS = 15e3;
+    LEASE_WAIT_MS = 3e3;
+    LEASE_STEP_MS = 250;
+    BACKOFF_503_MIN = [2, 4, 8, 16, 30];
+    BACKOFF_SHORT_MS = MIN;
+    MANUAL_503_GAP_MS = 15e3;
+    JITTER_429_MS = 12e4;
+    MAX_429_MS = 62 * MIN;
+    MAX_BACK_MS = 63 * MIN;
+    ASKING_CALLS = /* @__PURE__ */ new Set(["resolve", "liveCategories", "liveChannels"]);
+    str2 = (v) => typeof v === "string" ? v : v === null || v === void 0 ? "" : String(v);
+    isObj3 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+    sleep = (ms) => typeof kino !== "undefined" && kino && typeof kino.sleep === "function" ? kino.sleep(ms) : Promise.resolve();
+    E2 = () => lang() === "en";
+    WORD = /^[A-Za-z0-9_-]{1,24}$/;
+    hourWin = (now) => now - now % H;
+    hourCount = (st, now) => isObj3(st.hour) && st.hour.win === hourWin(now) ? Number(st.hour.n) || 0 : 0;
+    manCount = (st, now) => isObj3(st.man) && st.man.win === hourWin(now) ? Number(st.man.n) || 0 : 0;
+    counted = (st, now, manual) => ({
+      hour: { win: hourWin(now), n: hourCount(st, now) + 1 },
+      ...manual ? { man: { win: hourWin(now), n: manCount(st, now) + 1, at: now } } : {}
+    });
+    toNextHour = (now) => hourWin(now) + H - now;
+    same = (a, b) => !!a && !!b && a.gotAt === b.gotAt && a.userToken === b.userToken;
+    perCall = { seq: -1, n: 0 };
+    callCount = () => perCall.seq === callSeq() ? perCall.n : 0;
+    bumpCall = () => {
+      perCall = { seq: callSeq(), n: callCount() + 1 };
+    };
+    gen = 0;
+    ending = { seq: -1, gotAt: 0 };
+    inflight = null;
+    runtimeId = "";
+    myId = () => runtimeId || (runtimeId = Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+    skip = (why5, ms) => {
+      log3("seed:skip why=" + word(why5) + (ms > 0 ? " min=" + Math.ceil(ms / MIN) : ""));
+      return { seed: null, why: why5, min: ms > 0 ? Math.ceil(ms / MIN) : 0 };
+    };
+    endingNow = (h) => !!h && ending.seq === callSeq() && ending.gotAt === h.gotAt;
+  }
+});
 
 // src/sources/xuper.js
-var HOSTS = ["osuhk.m3x8o50te.com", "oogoy.f30c96w8.com"];
-var APP_ID = "com.android.msandroid";
-var APK_VERSION = "49902";
-var PORTAL_CODE = "masnew";
-var SPKG_VER = "2025-08-07 05:40:11_36_16_";
-var APK_VER_HEADER = "43404";
-var USER_AGENT = "okhttp/3.12.12";
-var CONTENT_TYPE = "application/json;charset=utf-8";
-var SNTOKEN_SALT = "ntFT65w6itH!lHCPw7D=@qnsFC5adD28";
-var PASSWORD_SALT = "cloudstream";
-var FIXED_MAC = "02:00:00:00:00:00";
-var LIVE_ROOT = "masnew_live";
-var REQUEST_TIMEOUT_MS = 2e4;
-var RATE_LIMIT_MS = 400;
-var LIST_PAGE_SIZE = 250;
-var LIST_MAX_PAGES = 20;
-var CATEGORIES_PAGE_SIZE = 200;
-var DEVICE_FIXED = {
-  loginType: "2",
-  appLanguage: "en",
-  hardwareInfo: "ranchu",
-  model: "sdk_gphone64_arm64",
-  product: "sdk_gphone64_arm64",
-  cpu: "arm64-v8a",
-  B29: "",
-  reserve1: "",
-  deviceToken: "",
-  drmId: "",
-  sdkVer: 36
-};
-var FINGERPRINT_FIXED = {
-  board: "goldfish_arm64",
-  brand: "google",
-  cpuAbi: "arm64-v8a",
-  device: "emu64a",
-  diskInfo: "8GB",
-  display: "sdk_gphone64_arm64",
-  fingerprint: "google/sdk_gphone64_arm64/emu64a:14/UE1A.230829.036/11228894:user/release-keys",
-  hardware: "ranchu",
-  host: "abfarm",
-  manufacturer: "Google",
-  ramSize: "4GB",
-  romSize: "8GB",
-  tags: "release-keys",
-  verId: ""
-};
-var str3 = (v) => typeof v === "string" ? v : v === null || v === void 0 ? "" : String(v);
-var blank2 = (v) => str3(v).trim() === "";
-var notBlank = (v) => str3(v).trim() !== "";
-var isObj4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-var sleep2 = (ms) => ms > 0 && typeof kino !== "undefined" && kino.sleep ? kino.sleep(ms) : Promise.resolve();
+var xuper_exports = {};
+__export(xuper_exports, {
+  CFG_KEY: () => CFG_KEY,
+  PART_KEY: () => PART_KEY,
+  SESS_KEY: () => SESS_KEY,
+  SN_KEY: () => SN_KEY,
+  _resetSession: () => _resetSession,
+  chapterList: () => chapterList,
+  default: () => xuper_default,
+  mintAnonymous: () => mintAnonymous,
+  openBlob: () => openBlob,
+  portalCodeOf: () => portalCodeOf,
+  portalReady: () => portalReady,
+  portalRequest: () => portalRequest,
+  resolveVod: () => resolveVod,
+  searchVod: () => searchVod,
+  sessionStatus: () => sessionStatus
+});
 function rhex(n) {
   try {
     if (typeof kino !== "undefined" && kino.crypto && typeof kino.crypto.randomBytes === "function") return String(kino.crypto.randomBytes(n, "hex"));
@@ -2713,8 +2078,6 @@ function fingerprint() {
 function activateBean(snToken) {
   return { snToken, authVersion: "", authCode: "", preCode: "", macAddr: FIXED_MAC, reserve1: "", openNum: 4, channel: "default", matadata: "", signdata: "" };
 }
-var snFrom = (j, snToken) => (blank2(j.sn) ? md5Hex(snToken + SNTOKEN_SALT) : str3(j.sn)).toLowerCase();
-var WORD2 = /^[A-Za-z0-9_-]{1,24}$/;
 function codeOf(e) {
   const c = e instanceof PortalError ? e.code : e && typeof e.code === "string" ? e.code : e && e.name || "error";
   return WORD2.test(str3(c)) ? str3(c) : "?";
@@ -2725,15 +2088,16 @@ function log4(line) {
   } catch (_) {
   }
 }
-var state = { sn: "", own: null, epoch: 0, preferredHost: null, nextSlotAt: 0, sharedSeq: -1, ownGeoSeq: -1, ownFailSeq: -1 };
-var PortalError = class extends Error {
-  constructor(code, message, path) {
-    super(message || code);
-    this.name = "PortalError";
-    this.code = code;
-    this.path = path || "";
-  }
-};
+function _resetSession() {
+  state.sn = "";
+  state.own = null;
+  state.epoch++;
+  state.preferredHost = null;
+  state.nextSlotAt = 0;
+  state.sharedSeq = -1;
+  state.ownGeoSeq = -1;
+  state.ownFailSeq = -1;
+}
 function deviceDict(sn) {
   return { ...DEVICE_FIXED, apkVersion: APK_VERSION, sysVersion: SPKG_VER, appId: APP_ID, sn: str3(sn) };
 }
@@ -2741,17 +2105,10 @@ function hostOrder() {
   if (!state.preferredHost) return HOSTS.slice();
   return [state.preferredHost, ...HOSTS.filter((h) => h !== state.preferredHost)];
 }
-var CFG_KEY = "o2:xcfg";
-var SN_KEY = "o2:xsn";
-var SESS_KEY = "o2:xsess";
-var H_MS = 60 * 60 * 1e3;
-var CFG_FRESH_MS = 1 * H_MS;
-var CFG_MAX_STALE_MS = 7 * 24 * H_MS;
-var CFG_RETRY_MS = 10 * 60 * 1e3;
 async function fetchBackendCfg(wantedMs) {
   const d = await authed("GET", "/xuper/config", void 0, timeoutFor(wantedMs));
   const magisKey = str3(d && d.magisKey).trim();
-  if (blank2(magisKey)) return null;
+  if (blank3(magisKey)) return null;
   return { magisKey, email: str3(d && (d.email || d.username)).trim(), password: str3(d && d.password), at: Date.now() };
 }
 function getConfig() {
@@ -2760,8 +2117,8 @@ function getConfig() {
 function storedCfg(now) {
   const stored = getJson(CFG_KEY);
   if (!isObj4(stored) || !notBlank(stored.magisKey)) return null;
-  const at2 = Number(stored.at) || 0;
-  const age = saneAt(at2, now) ? Math.max(0, now - at2) : at2 > now ? CFG_FRESH_MS : Infinity;
+  const at = Number(stored.at) || 0;
+  const age = saneAt(at, now) ? Math.max(0, now - at) : at > now ? CFG_FRESH_MS : Infinity;
   return age < CFG_MAX_STALE_MS ? { cfg: stored, age } : null;
 }
 async function loadConfig() {
@@ -2853,14 +2210,8 @@ async function portalCall(path, bean = {}, opts = {}) {
   }
   throw lastError || new Error("portal no contactable");
 }
-var SN_RE = /^[0-9a-z]{8,64}$/;
-var GEO = "portal100024";
-var INVALID_SN = /* @__PURE__ */ new Set(["aaa100080", "aaa100082"]);
-var SESSION_DEAD = /* @__PURE__ */ new Set(["aaa100027", "aaa100028", "aaa100083"]);
-var NEEDS_ACCOUNT = "aaa100028";
-var VERSION_REFUSED = "portal200001";
 function knownSn() {
-  if (blank2(state.sn)) {
+  if (blank3(state.sn)) {
     const s = getJson(SN_KEY);
     const sn = isObj4(s) ? str3(s.sn).toLowerCase() : "";
     if (SN_RE.test(sn)) state.sn = sn;
@@ -2886,30 +2237,21 @@ function forgetOwn(token) {
   remove(SESS_KEY);
   state.epoch++;
 }
-var tagged = (e, step) => {
-  if (e && typeof e === "object" && !e.step) {
-    try {
-      e.step = step;
-    } catch (_) {
-    }
-  }
-  return e;
-};
 async function activateOwn(sn) {
   const a = await portalCall("v8/active", activateBean(""), { baseFields: false, sn });
-  if (blank2(a && a.userToken)) throw new PortalError("active_sin_token", "activaci\xF3n sin userToken", "v8/active");
+  if (blank3(a && a.userToken)) throw new PortalError("active_sin_token", "activaci\xF3n sin userToken", "v8/active");
   log4("xsess: activate ok");
   return keepOwn(sn, a);
 }
 async function mintOwn() {
   const j = await portalCall("v3/snToken", fingerprint(), { baseFields: false, sn: "" });
-  if (blank2(j && j.snToken)) throw new PortalError("snToken_failed", "el portal no devolvi\xF3 snToken", "v3/snToken");
+  if (blank3(j && j.snToken)) throw new PortalError("snToken_failed", "el portal no devolvi\xF3 snToken", "v3/snToken");
   const snToken = str3(j.snToken);
   const sn = snFrom(j, snToken);
   state.sn = sn;
   if (SN_RE.test(sn)) setJson(SN_KEY, { sn, at: Date.now() });
   const a = await portalCall("v8/active", activateBean(snToken), { baseFields: false, sn });
-  if (blank2(a && a.userToken)) throw new PortalError("active_sin_token", "activaci\xF3n sin userToken", "v8/active");
+  if (blank3(a && a.userToken)) throw new PortalError("active_sin_token", "activaci\xF3n sin userToken", "v8/active");
   log4("xsess: mint ok");
   return keepOwn(sn, a);
 }
@@ -2954,8 +2296,6 @@ function needsAccount(e, channel = true) {
   e.userMessage = channel ? en6 ? "This channel needs a Xuper account; it cannot play with the anonymous session. Try another channel." : "Este canal necesita una cuenta de Xuper; con la sesi\xF3n an\xF3nima no se puede ver. Prueba otro canal." : en6 ? "This content needs a Xuper account; it is not available with the anonymous session." : "Este contenido necesita una cuenta de Xuper; con la sesi\xF3n an\xF3nima no est\xE1 disponible.";
   return e;
 }
-var seedSession = (s) => ({ kind: "seed", sn: s.sn, userId: s.userId, userToken: s.userToken, gotAt: s.gotAt });
-var sessionOpts = (s) => ({ baseFields: true, userId: s.userId, userToken: s.userToken, sn: s.sn });
 async function viaSeed(reason, cause) {
   const r = await need(reason);
   if (r.seed) {
@@ -2975,20 +2315,20 @@ async function acquire2() {
   try {
     own = await once("xuper:own:" + state.epoch, openOwn);
   } catch (e) {
-    const why4 = fixable(e);
-    if (!why4) {
+    const why5 = fixable(e);
+    if (!why5) {
       if (h) return seedSession(h);
       throw explain(e);
     }
     state.ownFailSeq = callSeq();
-    return viaSeed(why4, e);
+    return viaSeed(why5, e);
   }
   return { kind: "own", sn: own.sn, userId: own.userId, userToken: own.userToken, seq: own.seq, ending: h };
 }
 async function replaceSeed(s, e) {
-  const why4 = e.code === GEO ? "geo" : "dead";
-  drop(s, why4);
-  if (state.ownFailSeq === callSeq()) return viaSeed(needOf() || why4, e);
+  const why5 = e.code === GEO ? "geo" : "dead";
+  drop(s, why5);
+  if (state.ownFailSeq === callSeq()) return viaSeed(needOf() || why5, e);
   return acquire2();
 }
 async function probe(s) {
@@ -3025,7 +2365,7 @@ async function sharedRetry(step, cause) {
   } catch (_) {
     cfg = null;
   }
-  if (!sn || !cfg || blank2(cfg.email) || blank2(cfg.password)) {
+  if (!sn || !cfg || blank3(cfg.email) || blank3(cfg.password)) {
     log4("xsess: shared skip");
     throw needsAccount(cause);
   }
@@ -3036,7 +2376,7 @@ async function sharedRetry(step, cause) {
     log4("xsess: shared login fail code=" + codeOf(e));
     throw needsAccount(cause);
   }
-  if (blank2(j && j.userToken)) throw needsAccount(cause);
+  if (blank3(j && j.userToken)) throw needsAccount(cause);
   try {
     const out = await step({ kind: "shared", sn, userId: str3(j.userId), userToken: str3(j.userToken) });
     log4("xsess: shared ok");
@@ -3107,7 +2447,6 @@ async function withSession(step, opts = {}) {
     }
   }
 }
-var call = (path, bean, opts) => withSession((s) => portalCall(path, bean, sessionOpts(s)), opts);
 function sessionStatus(now) {
   return status(hasOwnSession(), now);
 }
@@ -3124,11 +2463,11 @@ async function mintAnonymous({ requestMs, validateColumn }) {
     if (!last) return { ok: false, why: "nokey" };
     const cfg = last.cfg;
     const mint = await portalCall("v3/snToken", fingerprint(), { baseFields: false, sn: "", timeoutMs: requestMs, cfg });
-    if (blank2(mint && mint.snToken)) return { ok: false, why: "no_sntoken" };
+    if (blank3(mint && mint.snToken)) return { ok: false, why: "no_sntoken" };
     const snToken = str3(mint.snToken);
     const sn = snFrom(mint, snToken);
     const act = await portalCall("v8/active", activateBean(snToken), { baseFields: false, sn, timeoutMs: requestMs, cfg });
-    if (blank2(act && act.userToken) || blank2(act && act.userId)) return { ok: false, why: "no_token" };
+    if (blank3(act && act.userToken) || blank3(act && act.userId)) return { ok: false, why: "no_token" };
     const col = await portalCall(
       "getNextColumns",
       { columnCode: validateColumn, pageNum: 1, pageSize: 1, version: "" },
@@ -3139,12 +2478,6 @@ async function mintAnonymous({ requestMs, validateColumn }) {
     return { ok: false, why: e instanceof PortalError ? "portal" : "error", code: codeOf(e) };
   }
 }
-var ALL_CHANNELS = "ChannelList";
-var INT2 = /^[+-]?\d+$/;
-var intOrNull = (v) => {
-  const t2 = str3(v);
-  return INT2.test(t2) ? Number(t2) : null;
-};
 function logoOf(c) {
   for (const k of ["logo", "icon", "pic", "poster", "image", "cover", "verImg", "horImg"]) {
     const v = c && c[k];
@@ -3190,18 +2523,6 @@ function liveCdns(slb) {
   }
   return out;
 }
-var slbBean = (liveCodes) => ({
-  hasPay: "0",
-  userIdentity: "1",
-  type: "merge",
-  appVer: APK_VERSION,
-  lang: "es",
-  encMediaSupported: 1,
-  liveCodeList: [...liveCodes],
-  appParams: "",
-  reserve1: FIXED_MAC,
-  pipFlag: "0"
-});
 function knownEmpty(ctx, columnId) {
   const m = ctx && typeof ctx.listMeta === "function" ? ctx.listMeta(columnId) : null;
   return !!m && m.n === 0;
@@ -3216,7 +2537,7 @@ async function categories(ctx) {
     const id = intOrNull(c.columnId);
     if (id === null || id <= 0) continue;
     const raw = str3(c.name);
-    if (blank2(raw)) continue;
+    if (blank3(raw)) continue;
     const title = raw === ALL_CHANNELS ? { es: "Todos", en: "All channels" } : raw;
     const cat = { id: String(id), title };
     if (isAdultTitle(raw)) cat.adult = true;
@@ -3224,10 +2545,6 @@ async function categories(ctx) {
   }
   return full.concat(empties);
 }
-var PART_KEY = "o2:xpart";
-var PART_MAX_AGE_MS = 6 * H_MS;
-var PART_MAX_COLUMNS = 4;
-var OWN_LIMITS = /* @__PURE__ */ new Set(["deadline", "budget", "invalid_request"]);
 function parts() {
   const p = getJson(PART_KEY);
   return isObj4(p) ? p : {};
@@ -3235,15 +2552,15 @@ function parts() {
 function resumePoint(id, ctx) {
   const p = parts()[id];
   if (!isObj4(p)) return null;
-  const at2 = saneAt(p.at);
+  const at = saneAt(p.at);
   const page = Number(p.page), n = Number(p.n);
-  if (!at2 || Date.now() - at2 > PART_MAX_AGE_MS || !(page >= 2 && page <= LIST_MAX_PAGES) || !(n > 0)) return null;
+  if (!at || Date.now() - at > PART_MAX_AGE_MS || !(page >= 2 && page <= LIST_MAX_PAGES) || !(n > 0)) return null;
   const stored = ctx && typeof ctx.storedList === "function" && typeof ctx.rawIdOf === "function" ? ctx.storedList(id) : null;
   if (!Array.isArray(stored) || stored.length !== n) return null;
   const out = [];
   for (const it of stored) {
     const code = str3(ctx.rawIdOf(it));
-    if (blank2(code)) return null;
+    if (blank3(code)) return null;
     const ch = { id: code, title: str3(it && it.title) };
     if (it.logo) ch.logo = str3(it.logo);
     out.push(ch);
@@ -3287,8 +2604,8 @@ async function channels(categoryId, ctx) {
   const resume = resumePoint(id, ctx);
   const out = resume ? resume.out : [];
   const seen = new Set(out.map((c) => c.id));
-  const first = resume ? resume.page : 1;
-  for (let page = first; page <= LIST_MAX_PAGES; page++) {
+  const first2 = resume ? resume.page : 1;
+  for (let page = first2; page <= LIST_MAX_PAGES; page++) {
     let list;
     try {
       const resp = await call("v6/getLiveData", { columnId: Number(id), pageNum: page, pageSize: LIST_PAGE_SIZE, dataVersion: "", expireTimeStr: "" });
@@ -3307,7 +2624,7 @@ async function channels(categoryId, ctx) {
       if (!isObj4(c)) continue;
       const code = str3(c.channelCode);
       const title = str3(c.name);
-      if (blank2(code) || blank2(title) || seen.has(code)) continue;
+      if (blank3(code) || blank3(title) || seen.has(code)) continue;
       seen.add(code);
       const ch = { id: code, title };
       const logo = logoOf(c);
@@ -3321,12 +2638,12 @@ async function channels(categoryId, ctx) {
 }
 async function resolve(channelId) {
   const code = str3(channelId);
-  if (blank2(code)) throw new Error("xuper: canal vac\xEDo");
+  if (blank3(code)) throw new Error("xuper: canal vac\xEDo");
   const { signal, slb } = await withSession(async (s) => {
     const play = await portalCall("v4/startPlayLive", { channelCode: code, columnId: 0, type: "1" }, sessionOpts(s));
     const signal2 = signalFrom(play);
     if (!signal2) throw new Error("xuper: el canal no dio direcci\xF3n de se\xF1al");
-    if (blank2(signal2.license)) throw new Error("xuper: el canal no dio licencia");
+    if (blank3(signal2.license)) throw new Error("xuper: el canal no dio licencia");
     return { signal: signal2, slb: await portalCall("v14/getSlbInfo", slbBean([code]), sessionOpts(s)) };
   }, { liveOpen: true });
   const all = liveCdns(slb);
@@ -3344,15 +2661,6 @@ async function resolve(channelId) {
   const { headers } = signRequest({ url, context: built.context }, Date.now());
   return { url, mime: "application/vnd.apple.mpegurl", headers };
 }
-var UA_CDN = "Ranger/4.9.4-17294ac0";
-var SEARCH_PAGE_SIZE = 20;
-var MAX_ALTERNATIVES = 8;
-var MAX_SUBTITLES = 30;
-var AUTH_MARGIN_S = 300;
-var EXPIRES_MIN_S = 30;
-var EXPIRES_MAX_S = 86400;
-var EXPIRED_RE = /expired=(\d+)/;
-var VOD_MATCH_THRESHOLD = 0.6;
 function normTitle(s) {
   return str3(s).toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
@@ -3364,7 +2672,6 @@ function withScheme(mainAddr) {
   const clean = str3(mainAddr).replace(/\/+$/, "");
   return clean.startsWith("http://") || clean.startsWith("https://") ? clean : `https://${clean}`;
 }
-var mediaScore = (m) => (str3(m.encodeFormat).toLowerCase() === "h264" ? 0 : 2) + (str3(m.videoFormat).toLowerCase() === "mp4" ? 0 : 1);
 function rankedMedia(play) {
   const episode = isObj4(play) && Array.isArray(play.episodeList) ? play.episodeList.find(isObj4) : null;
   if (!episode) return [];
@@ -3378,8 +2685,8 @@ function rankedMedia(play) {
   return out.map((m, i) => ({ m, i, s: mediaScore(m) })).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.m);
 }
 function licenseOf(m) {
-  const first = isObj4(m) && Array.isArray(m.licenseList) ? m.licenseList.find(isObj4) : null;
-  return first ? str3(first.license) : "";
+  const first2 = isObj4(m) && Array.isArray(m.licenseList) ? m.licenseList.find(isObj4) : null;
+  return first2 ? str3(first2.license) : "";
 }
 function vodCdns(slb) {
   const out = [];
@@ -3408,7 +2715,7 @@ function readSubtitles(play) {
     const file = Array.isArray(sub.file) ? sub.file.find(isObj4) : null;
     if (!file) continue;
     const url = str3(file.url);
-    if (blank2(url)) continue;
+    if (blank3(url)) continue;
     const s = { url, lang: str3(sub.language) };
     const ft = str3(file.fileType).toLowerCase();
     if (ft === "vtt" || ft === "srt") s.format = ft;
@@ -3420,15 +2727,10 @@ function readSubtitles(play) {
 function expiresInSeconds(auth, nowMs) {
   const m = EXPIRED_RE.exec(str3(auth));
   if (!m) return null;
-  const left = Number(m[1]) - Math.floor(nowMs / 1e3) - AUTH_MARGIN_S;
-  if (!Number.isFinite(left)) return null;
-  return Math.min(EXPIRES_MAX_S, Math.max(EXPIRES_MIN_S, left));
+  const left2 = Number(m[1]) - Math.floor(nowMs / 1e3) - AUTH_MARGIN_S;
+  if (!Number.isFinite(left2)) return null;
+  return Math.min(EXPIRES_MAX_S, Math.max(EXPIRES_MIN_S, left2));
 }
-var eachObj = (list, f) => {
-  if (Array.isArray(list)) {
-    for (const x of list) if (isObj4(x)) f(x);
-  }
-};
 function searchFlatten(resp) {
   const out = [];
   if (isObj4(resp)) {
@@ -3448,8 +2750,6 @@ function slimHit(raw) {
   const type = programType !== "" ? programType : legacyType !== "" ? legacyType : "movie";
   return { contentId: c, name, type };
 }
-var SERIES_TYPES = /* @__PURE__ */ new Set(["series", "tv", "variety", "anime", "0"]);
-var isSeriesType = (t2) => SERIES_TYPES.has(str3(t2).toLowerCase());
 function titleMatchScore(query, title) {
   const nq = normTitle(query), nt = normTitle(title);
   if (nq === "" || nt === "") return 0;
@@ -3529,7 +2829,7 @@ async function resolveVod(contentId, type, seriesContentId = "") {
       throw new Error("xuper VOD: no playable media" + (isSeriesType(type) && !series ? " (a series needs its chapter)" : ""));
     }
     const license2 = licenseOf(best2);
-    if (blank2(license2)) throw new Error("xuper VOD: sin licenseList");
+    if (blank3(license2)) throw new Error("xuper VOD: sin licenseList");
     return { play: play2, tracks: tracks2, best: best2, license: license2, slb: await portalCall("v14/getSlbInfo", slbBean([LIVE_ROOT]), sessionOpts(s)) };
   });
   const cdns = vodCdns(slb);
@@ -3540,7 +2840,7 @@ async function resolveVod(contentId, type, seriesContentId = "") {
   for (const track of tracks) {
     const tid = str3(track.contentId).trim();
     const tlicense = track === best ? license : licenseOf(track);
-    if (track !== best && (blank2(tid) || blank2(tlicense) || seenTrack.has(tid))) continue;
+    if (track !== best && (blank3(tid) || blank3(tlicense) || seenTrack.has(tid))) continue;
     seenTrack.add(tid);
     const ext = str3(track.videoFormat).toLowerCase() === "ts" ? "ts" : "mp4";
     const mime = ext === "ts" ? "video/mp2t" : "video/mp4";
@@ -3565,178 +2865,403 @@ async function resolveVod(contentId, type, seriesContentId = "") {
     }
   }
   if (copies.length === 0) throw new Error("xuper VOD: no se pudo armar ninguna URL de stream");
-  const [first, ...rest] = copies;
+  const [first2, ...rest] = copies;
   const alternatives = rest.slice(0, MAX_ALTERNATIVES);
   const subtitles = readSubtitles(play);
-  const expires = expiresInSeconds(first.headers["Content-Auth"], Date.now());
+  const expires = expiresInSeconds(first2.headers["Content-Auth"], Date.now());
   return {
-    url: first.url,
-    mime: first.mime,
-    headers: first.headers,
+    url: first2.url,
+    mime: first2.mime,
+    headers: first2.headers,
     ...subtitles.length > 0 ? { subtitles } : {},
     ...alternatives.length > 0 ? { alternatives } : {},
     ...expires !== null ? { expiresInSeconds: expires } : {}
   };
 }
-var xuper = {
-  id: "xuper",
-  name: "Xuper",
-  genre: "otros",
-  categories,
-  channels,
-  resolve
-};
-var xuper_default = xuper;
-
-// src/seasonRuns.js
-function parseSeasonCounts(body) {
-  const o = typeof body === "string" ? safeParse(body) : body;
-  if (o === null || typeof o !== "object" || Array.isArray(o)) return null;
-  const seasons = Array.isArray(o.seasons) ? o.seasons : [];
-  const out = [];
-  for (const s of seasons) {
-    if (s === null || typeof s !== "object") continue;
-    const season = Number(s.season_number);
-    const count = Number(s.episode_count);
-    if (Number.isInteger(season) && season >= 1 && Number.isInteger(count) && count > 0) out.push({ season, count });
+var HOSTS, APP_ID, APK_VERSION, PORTAL_CODE, SPKG_VER, APK_VER_HEADER, USER_AGENT, CONTENT_TYPE, SNTOKEN_SALT, PASSWORD_SALT, FIXED_MAC, LIVE_ROOT, REQUEST_TIMEOUT_MS, RATE_LIMIT_MS, LIST_PAGE_SIZE, LIST_MAX_PAGES, CATEGORIES_PAGE_SIZE, DEVICE_FIXED, FINGERPRINT_FIXED, str3, blank3, notBlank, isObj4, sleep2, snFrom, WORD2, state, PortalError, CFG_KEY, SN_KEY, SESS_KEY, H_MS, CFG_FRESH_MS, CFG_MAX_STALE_MS, CFG_RETRY_MS, SN_RE, GEO, INVALID_SN, SESSION_DEAD, NEEDS_ACCOUNT, VERSION_REFUSED, tagged, seedSession, sessionOpts, call, portalRequest, ALL_CHANNELS, INT3, intOrNull, slbBean, PART_KEY, PART_MAX_AGE_MS, PART_MAX_COLUMNS, OWN_LIMITS, UA_CDN, SEARCH_PAGE_SIZE, MAX_ALTERNATIVES, MAX_SUBTITLES, AUTH_MARGIN_S, EXPIRES_MIN_S, EXPIRES_MAX_S, EXPIRED_RE, VOD_MATCH_THRESHOLD, mediaScore, eachObj, SERIES_TYPES, isSeriesType, xuper, xuper_default;
+var init_xuper = __esm({
+  "src/sources/xuper.js"() {
+    init_liveGate();
+    init_xuper_crypto();
+    init_xuper_sign();
+    init_api();
+    init_store();
+    init_flight();
+    init_config();
+    init_adult();
+    init_seeds();
+    HOSTS = ["osuhk.m3x8o50te.com", "oogoy.f30c96w8.com"];
+    APP_ID = "com.android.msandroid";
+    APK_VERSION = "49902";
+    PORTAL_CODE = "masnew";
+    SPKG_VER = "2025-08-07 05:40:11_36_16_";
+    APK_VER_HEADER = "43404";
+    USER_AGENT = "okhttp/3.12.12";
+    CONTENT_TYPE = "application/json;charset=utf-8";
+    SNTOKEN_SALT = "ntFT65w6itH!lHCPw7D=@qnsFC5adD28";
+    PASSWORD_SALT = "cloudstream";
+    FIXED_MAC = "02:00:00:00:00:00";
+    LIVE_ROOT = "masnew_live";
+    REQUEST_TIMEOUT_MS = 2e4;
+    RATE_LIMIT_MS = 400;
+    LIST_PAGE_SIZE = 250;
+    LIST_MAX_PAGES = 20;
+    CATEGORIES_PAGE_SIZE = 200;
+    DEVICE_FIXED = {
+      loginType: "2",
+      appLanguage: "en",
+      hardwareInfo: "ranchu",
+      model: "sdk_gphone64_arm64",
+      product: "sdk_gphone64_arm64",
+      cpu: "arm64-v8a",
+      B29: "",
+      reserve1: "",
+      deviceToken: "",
+      drmId: "",
+      sdkVer: 36
+    };
+    FINGERPRINT_FIXED = {
+      board: "goldfish_arm64",
+      brand: "google",
+      cpuAbi: "arm64-v8a",
+      device: "emu64a",
+      diskInfo: "8GB",
+      display: "sdk_gphone64_arm64",
+      fingerprint: "google/sdk_gphone64_arm64/emu64a:14/UE1A.230829.036/11228894:user/release-keys",
+      hardware: "ranchu",
+      host: "abfarm",
+      manufacturer: "Google",
+      ramSize: "4GB",
+      romSize: "8GB",
+      tags: "release-keys",
+      verId: ""
+    };
+    str3 = (v) => typeof v === "string" ? v : v === null || v === void 0 ? "" : String(v);
+    blank3 = (v) => str3(v).trim() === "";
+    notBlank = (v) => str3(v).trim() !== "";
+    isObj4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+    sleep2 = (ms) => ms > 0 && typeof kino !== "undefined" && kino.sleep ? kino.sleep(ms) : Promise.resolve();
+    snFrom = (j, snToken) => (blank3(j.sn) ? md5Hex(snToken + SNTOKEN_SALT) : str3(j.sn)).toLowerCase();
+    WORD2 = /^[A-Za-z0-9_-]{1,24}$/;
+    state = { sn: "", own: null, epoch: 0, preferredHost: null, nextSlotAt: 0, sharedSeq: -1, ownGeoSeq: -1, ownFailSeq: -1 };
+    PortalError = class extends Error {
+      constructor(code, message, path) {
+        super(message || code);
+        this.name = "PortalError";
+        this.code = code;
+        this.path = path || "";
+      }
+    };
+    CFG_KEY = "o2:xcfg";
+    SN_KEY = "o2:xsn";
+    SESS_KEY = "o2:xsess";
+    H_MS = 60 * 60 * 1e3;
+    CFG_FRESH_MS = 1 * H_MS;
+    CFG_MAX_STALE_MS = 7 * 24 * H_MS;
+    CFG_RETRY_MS = 10 * 60 * 1e3;
+    SN_RE = /^[0-9a-z]{8,64}$/;
+    GEO = "portal100024";
+    INVALID_SN = /* @__PURE__ */ new Set(["aaa100080", "aaa100082"]);
+    SESSION_DEAD = /* @__PURE__ */ new Set(["aaa100027", "aaa100028", "aaa100083"]);
+    NEEDS_ACCOUNT = "aaa100028";
+    VERSION_REFUSED = "portal200001";
+    tagged = (e, step) => {
+      if (e && typeof e === "object" && !e.step) {
+        try {
+          e.step = step;
+        } catch (_) {
+        }
+      }
+      return e;
+    };
+    seedSession = (s) => ({ kind: "seed", sn: s.sn, userId: s.userId, userToken: s.userToken, gotAt: s.gotAt });
+    sessionOpts = (s) => ({ baseFields: true, userId: s.userId, userToken: s.userToken, sn: s.sn });
+    call = (path, bean, opts) => withSession((s) => portalCall(path, bean, sessionOpts(s)), opts);
+    portalRequest = call;
+    ALL_CHANNELS = "ChannelList";
+    INT3 = /^[+-]?\d+$/;
+    intOrNull = (v) => {
+      const t2 = str3(v);
+      return INT3.test(t2) ? Number(t2) : null;
+    };
+    slbBean = (liveCodes) => ({
+      hasPay: "0",
+      userIdentity: "1",
+      type: "merge",
+      appVer: APK_VERSION,
+      lang: "es",
+      encMediaSupported: 1,
+      liveCodeList: [...liveCodes],
+      appParams: "",
+      reserve1: FIXED_MAC,
+      pipFlag: "0"
+    });
+    PART_KEY = "o2:xpart";
+    PART_MAX_AGE_MS = 6 * H_MS;
+    PART_MAX_COLUMNS = 4;
+    OWN_LIMITS = /* @__PURE__ */ new Set(["deadline", "budget", "invalid_request"]);
+    UA_CDN = "Ranger/4.9.4-17294ac0";
+    SEARCH_PAGE_SIZE = 20;
+    MAX_ALTERNATIVES = 8;
+    MAX_SUBTITLES = 30;
+    AUTH_MARGIN_S = 300;
+    EXPIRES_MIN_S = 30;
+    EXPIRES_MAX_S = 86400;
+    EXPIRED_RE = /expired=(\d+)/;
+    VOD_MATCH_THRESHOLD = 0.6;
+    mediaScore = (m) => (str3(m.encodeFormat).toLowerCase() === "h264" ? 0 : 2) + (str3(m.videoFormat).toLowerCase() === "mp4" ? 0 : 1);
+    eachObj = (list, f) => {
+      if (Array.isArray(list)) {
+        for (const x of list) if (isObj4(x)) f(x);
+      }
+    };
+    SERIES_TYPES = /* @__PURE__ */ new Set(["series", "tv", "variety", "anime", "0"]);
+    isSeriesType = (t2) => SERIES_TYPES.has(str3(t2).toLowerCase());
+    xuper = {
+      id: "xuper",
+      name: "Xuper",
+      genre: "otros",
+      categories,
+      channels,
+      resolve
+    };
+    xuper_default = xuper;
   }
-  out.sort((a, b) => a.season - b.season);
+});
+
+// src/catalog.js
+init_api();
+
+// src/legacy.js
+var MAGIS_PREFIX = "magis1";
+var LIVE_PREFIX = "xlive1:";
+var SERIES = /* @__PURE__ */ new Set(["teleplay", "series", "variety"]);
+var INT = /^[+-]?\d+$/;
+var CHANNEL_CODE = /^[A-Za-z0-9._~-]{1,128}$/;
+var ITEM_ID = /^[A-Za-z0-9._~-]{1,128}$/;
+var MAX_CODE_CHARS = 2e3;
+var MAX_NUMBER = 99999;
+var MAX_SEASON = 999;
+var str = (v) => v === null || v === void 0 ? "" : typeof v === "string" ? v : String(v);
+var blank = (v) => typeof v !== "string" || v.trim() === "";
+var isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+function toIntOrNull(v) {
+  const text2 = typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : null;
+  if (text2 === null || !INT.test(text2)) return null;
+  const n = Number(text2);
+  return n >= -2147483648 && n <= 2147483647 ? n || 0 : null;
+}
+var make = (contentId, programType, episode) => ({ contentId, programType, episode, isSeries: SERIES.has(programType) });
+function encodeMagis({ contentId, programType = "movie", episode = 0 }) {
+  return `${MAGIS_PREFIX}:${programType || "movie"}:${episode}:${contentId}`;
+}
+function encodeChapter(seriesNumber, seasonContentId) {
+  return encodeMagis({ contentId: seasonContentId, programType: "teleplay", episode: seriesNumber });
+}
+var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+function base64UrlToText(data) {
+  const body = data.replace(/={1,2}$/, "");
+  if (body.length % 4 === 1 || /[^A-Za-z0-9_-]/.test(body)) return null;
+  const bytes = [];
+  let acc = 0, bits = 0;
+  for (const ch of body) {
+    acc = acc << 6 | ALPHABET.indexOf(ch);
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push(acc >> bits & 255);
+      acc &= (1 << bits) - 1;
+    }
+  }
+  return utf8(bytes);
+}
+function utf8(bytes) {
+  let out = "";
+  for (let i = 0; i < bytes.length; ) {
+    const b = bytes[i];
+    if (b < 128) {
+      out += String.fromCharCode(b);
+      i++;
+      continue;
+    }
+    const need2 = b >= 194 && b < 224 ? 1 : b >= 224 && b < 240 ? 2 : b >= 240 && b < 245 ? 3 : 0;
+    if (need2 === 0 || i + need2 > bytes.length - 1) {
+      out += "\uFFFD";
+      i++;
+      continue;
+    }
+    let cp = b & 255 >> need2 + 2;
+    let ok = true;
+    for (let k = 1; k <= need2; k++) {
+      const c = bytes[i + k];
+      if ((c & 192) !== 128) {
+        ok = false;
+        break;
+      }
+      cp = cp << 6 | c & 63;
+    }
+    if (!ok || cp > 1114111) {
+      out += "\uFFFD";
+      i++;
+      continue;
+    }
+    out += String.fromCodePoint(cp);
+    i += need2 + 1;
+  }
   return out;
 }
-function safeParse(text2) {
+function optInt(v) {
+  if (typeof v === "number" && Number.isFinite(v)) return Math.trunc(v);
+  if (typeof v === "string") {
+    const n = Number(v.trim());
+    return v.trim() !== "" && Number.isFinite(n) ? Math.trunc(n) : 0;
+  }
+  return 0;
+}
+function fromGatewayRef(ref) {
+  const dot = ref.indexOf(".");
+  if (dot <= 0) return null;
+  const text2 = base64UrlToText(ref.slice(0, dot));
+  let json;
   try {
-    return JSON.parse(text2);
+    json = text2 === null ? null : JSON.parse(text2);
+  } catch (_) {
+    return null;
+  }
+  if (!isObj(json) || str(json.s) !== "magis" || !isObj(json.p)) return null;
+  const contentId = str(json.p.content_id);
+  if (blank(contentId)) return null;
+  return make(contentId, str(json.p.program_type).trim() === "" ? "movie" : str(json.p.program_type), optInt(json.p.episode));
+}
+function decodeMagis(ref) {
+  if (typeof ref !== "string" || blank(ref) || ref.startsWith("plg1:")) return null;
+  if (ref.startsWith(MAGIS_PREFIX + ":")) {
+    const parts2 = ref.split(":");
+    if (parts2.length < 4) return null;
+    const contentId = parts2.slice(3).join(":");
+    if (blank(contentId)) return null;
+    const type = parts2[1];
+    return make(contentId, type.trim() === "" ? "movie" : type, toIntOrNull(parts2[2]) ?? 0);
+  }
+  return fromGatewayRef(ref);
+}
+function legacyLiveCode(ref) {
+  if (typeof ref !== "string") return null;
+  if (ref.startsWith(LIVE_PREFIX)) {
+    const code = ref.slice(LIVE_PREFIX.length);
+    return code.trim() !== "" && code.length <= MAX_CODE_CHARS ? code : null;
+  }
+  if (!CHANNEL_CODE.test(ref) || ref.startsWith("~") || decodeMagis(ref) !== null) return null;
+  return ref;
+}
+var MAX_SEASON_CHIPS = 200;
+function parseSeasonList(list, ownId) {
+  let own = null;
+  const all = [];
+  const entries = Array.isArray(list) ? list : [];
+  for (const entry of entries) {
+    if (!isObj(entry)) continue;
+    const id = typeof entry.contentId === "string" ? entry.contentId : typeof entry.contentId === "number" ? String(entry.contentId) : "";
+    const number = toIntOrNull(entry.seasonNumber);
+    if (id === ownId) own = number;
+    if (id.trim() !== "" && number !== null) all.push({ id, number });
+  }
+  if (own === null && entries.length === 0) own = 1;
+  all.sort((a, b) => a.number - b.number);
+  return { own, all };
+}
+function chaptersOf(assetData, seriesId) {
+  const d = isObj(assetData) ? assetData : {};
+  const items = (Array.isArray(d.simpleProgramList) ? d.simpleProgramList : []).filter(isObj).map((it) => ({
+    seriesNumber: typeof it.seriesNumber === "string" ? it.seriesNumber : typeof it.seriesNumber === "number" ? String(it.seriesNumber) : null,
+    contentId: typeof it.contentId === "string" ? it.contentId : typeof it.contentId === "number" ? String(it.contentId) : "",
+    name: typeof it.name === "string" ? it.name : ""
+  }));
+  const seasons = parseSeasonList(d.sameSeasonSeriesList, seriesId);
+  return { items, season: seasons.own, seasons: seasons.all };
+}
+function findChapter(items, episode) {
+  if (!Array.isArray(items) || !items.length) return void 0;
+  if (!(episode > 0)) return items[0];
+  return items.find((it) => typeof it.seriesNumber === "string" && it.seriesNumber.trim() === String(episode));
+}
+var GENERIC_TITLE = /^(?:(?:capitulo|episodio|chapter|episode|cap|ep|e)\.?\s*#?\s*)?\d*$/;
+var TRAILING_NUMBER = /[\s._-]*\d+$/;
+var plainTitle = (s) => s.toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/\s+/g, " ").trim();
+function isGenericTitle(s) {
+  if (typeof s !== "string") return true;
+  const t2 = plainTitle(s);
+  if (GENERIC_TITLE.test(t2)) return true;
+  const cut = t2.lastIndexOf("_");
+  if (cut < 0) return false;
+  const series = t2.slice(0, cut).trim();
+  const rest = t2.slice(cut + 1).trim();
+  return GENERIC_TITLE.test(rest) || TRAILING_NUMBER.test(rest) && rest.replace(TRAILING_NUMBER, "").trim() === series;
+}
+function episodesAnswer(m, raw, english) {
+  const chapterN = (n) => (english ? "Episode " : "Cap\xEDtulo ") + n;
+  const seasonN = (n) => (english ? "Season " : "Temporada ") + n;
+  const episodes3 = raw.items.slice(0, 5e3).map((it) => {
+    const number = toIntOrNull(it.seriesNumber) ?? 0;
+    const numbered = number > 0 && it.name.includes("_") && isGenericTitle(it.name);
+    const ep = { number, title: it.name.trim() !== "" && !numbered ? it.name : chapterN(number), ref: encodeChapter(number, m.contentId) };
+    if (raw.season !== null) ep.season = raw.season;
+    return ep;
+  });
+  const out = { episodes: episodes3 };
+  if (raw.seasons.length > 0) {
+    out.seasons = raw.seasons.slice(0, MAX_SEASON_CHIPS).map((s) => ({
+      id: s.id,
+      // A season is a portal title of the same kind: its ref is what 2.x's search gave it.
+      ref: encodeMagis({ contentId: s.id, programType: m.programType, episode: 0 }),
+      title: seasonN(s.number),
+      number: s.number,
+      current: s.id === m.contentId
+    }));
+  }
+  return out;
+}
+var LIVE_PROVIDERS = /* @__PURE__ */ new Set(["xuper", "legacy"]);
+var whole = (v, max) => Number.isInteger(v) && v >= 1 && v <= max ? v : null;
+function migrateTitle(input) {
+  const m = decodeMagis(input.ref);
+  if (!m || !ITEM_ID.test(m.contentId)) return null;
+  return { kind: m.isSeries ? "series" : "movie", id: m.contentId, ref: encodeMagis({ contentId: m.contentId, programType: m.programType, episode: 0 }) };
+}
+function migrateChapter(input) {
+  const m = decodeMagis(input.ref);
+  if (!m || !ITEM_ID.test(m.contentId)) return null;
+  const number = whole(m.episode, MAX_NUMBER) ?? whole(input.episode, MAX_NUMBER) ?? 1;
+  const out = { kind: "episode", ref: encodeChapter(number, m.contentId), number };
+  const season = whole(input.season, MAX_SEASON);
+  if (season !== null) out.season = season;
+  return out;
+}
+function migrateLive(input, liveIdOf) {
+  if (!LIVE_PROVIDERS.has(input.provider) || typeof input.code !== "string") return null;
+  const code = input.code;
+  if (code.trim() === "" || code.length > MAX_CODE_CHARS) return null;
+  const id = liveIdOf(code);
+  return typeof id === "string" && ITEM_ID.test(id) ? { kind: "live", code: id } : null;
+}
+function migrate(input, liveIdOf) {
+  try {
+    if (!isObj(input)) return null;
+    if (input.kind === "title") return migrateTitle(input);
+    if (input.kind === "chapter") return migrateChapter(input);
+    if (input.kind === "live") return migrateLive(input, liveIdOf);
+    return null;
   } catch (_) {
     return null;
   }
 }
-function pickSeasonRun(counts, total, portalSeason) {
-  if (!Array.isArray(counts) || counts.length === 0 || !Number.isInteger(total) || total <= 0) return null;
-  const runs = [];
-  const starts = portalSeason === 1 ? [0] : counts.map((_, i) => i);
-  for (const from of starts) {
-    let sum = 0;
-    for (let i = from; i < counts.length; i++) {
-      sum += counts[i].count;
-      if (sum === total) {
-        runs.push(counts.slice(from, i + 1));
-        break;
-      }
-      if (sum > total) break;
-    }
-  }
-  return runs.length === 1 ? runs[0] : null;
-}
-
-// src/tmdb.js
-var TMDB_LANGUAGE = "es-MX";
-var MIN_LEFT_MS2 = 500;
-var IMG = "https://image.tmdb.org/t/p";
-var IMDB_ID = /^tt\d{7,}$/;
-var AIR_DATE = /^\d{4}-\d{2}-\d{2}$/;
-var INT3 = /^[+-]?\d+$/;
-var MIN_RUNTIME = 1;
-var MAX_RUNTIME = 1e3;
-var isObj5 = (o) => o !== null && typeof o === "object" && !Array.isArray(o);
-var text = (v) => typeof v === "string" ? v : "";
-var blank3 = (s) => s.trim() === "";
-function optInt2(v) {
-  if (typeof v === "number" && Number.isFinite(v)) return Math.trunc(v);
-  if (typeof v === "string" && INT3.test(v.trim())) return Number(v.trim());
-  return 0;
-}
-var imageUrl = (path, size) => typeof path !== "string" || blank3(path) || path === "null" ? "" : `${IMG}/${size}${path}`;
-var plainWords = (t2) => String(t2).toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-function parseSeriesByImdb(body) {
-  const o = isObj5(body) ? body : null;
-  const tv = o && Array.isArray(o.tv_results) && isObj5(o.tv_results[0]) ? o.tv_results[0] : null;
-  if (tv === null) return null;
-  const tmdbId = optInt2(tv.id);
-  if (tmdbId <= 0) return null;
-  return { tmdbId, title: text(tv.name), poster: imageUrl(tv.poster_path, "w500"), backdrop: imageUrl(tv.backdrop_path, "w1280") };
-}
-function pickSeriesByTitle(body, title) {
-  const o = isObj5(body) ? body : null;
-  const want = plainWords(title);
-  if (!o || !Array.isArray(o.results) || want === "") return null;
-  const hits = o.results.filter((r2) => isObj5(r2) && optInt2(r2.id) > 0).slice(0, 10);
-  const forms2 = (r2) => [plainWords(text(r2.name)), plainWords(text(r2.original_name))];
-  const exact = hits.filter((r2) => forms2(r2).includes(want));
-  let r = null;
-  if (exact.length === 1) r = exact[0];
-  else if (exact.length === 0) {
-    const words = want.split(" ");
-    const holding = hits.filter((h) => forms2(h).some((f) => {
-      const fw = f.split(" ");
-      return words.every((w) => fw.includes(w));
-    }));
-    if (holding.length === 1) r = holding[0];
-    else if (holding.length > 1) {
-      const ranked = holding.slice().sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0));
-      if ((Number(ranked[0].popularity) || 0) >= 2 * (Number(ranked[1].popularity) || 0) && (Number(ranked[0].popularity) || 0) > 0) r = ranked[0];
-    }
-  }
-  return r === null ? null : { tmdbId: optInt2(r.id), title: text(r.name), poster: imageUrl(r.poster_path, "w500"), backdrop: imageUrl(r.backdrop_path, "w1280") };
-}
-function parseSeasonEpisodes(body) {
-  const o = isObj5(body) ? body : null;
-  if (!o) return null;
-  const list = Array.isArray(o.episodes) ? o.episodes : [];
-  return list.filter(isObj5).map((e) => {
-    const episode = optInt2(e.episode_number);
-    const name = text(e.name);
-    const airDate = text(e.air_date).trim();
-    const runtime = optInt2(e.runtime);
-    return {
-      episode,
-      name: blank3(name) ? `Episodio ${episode}` : name,
-      overview: text(e.overview),
-      still: imageUrl(e.still_path, "w300"),
-      airDate: AIR_DATE.test(airDate) ? airDate : "",
-      runtimeMinutes: runtime >= MIN_RUNTIME && runtime <= MAX_RUNTIME ? runtime : 0
-    };
-  });
-}
-function makeTmdb({ now = () => Date.now() } = {}) {
-  async function read2(path, params, deadline2) {
-    try {
-      if (typeof deadline2 === "number" && deadline2 - now() < MIN_LEFT_MS2) return null;
-      if (typeof kino.tmdb !== "function") return null;
-      const body = await kino.tmdb(path, { ...params });
-      return isObj5(body) ? body : null;
-    } catch (_) {
-      return null;
-    }
-  }
-  async function seriesByImdb(imdbId, deadline2) {
-    if (typeof imdbId !== "string" || !IMDB_ID.test(imdbId)) return null;
-    const body = await read2(`/find/${imdbId}`, { external_source: "imdb_id", language: TMDB_LANGUAGE }, deadline2);
-    return body === null ? null : parseSeriesByImdb(body);
-  }
-  async function seriesByTitle(title, deadline2) {
-    if (typeof title !== "string" || title.trim() === "") return null;
-    const body = await read2("/search/tv", { query: title.trim(), language: TMDB_LANGUAGE }, deadline2);
-    return body === null ? null : pickSeriesByTitle(body, title);
-  }
-  async function seriesSeasons(tvId, deadline2) {
-    if (!Number.isInteger(tvId) || tvId <= 0) return null;
-    const body = await read2(`/tv/${tvId}`, { language: TMDB_LANGUAGE }, deadline2);
-    return body === null ? null : parseSeasonCounts(body);
-  }
-  async function seasonEpisodes(tvId, season, language = TMDB_LANGUAGE, deadline2) {
-    if (!Number.isInteger(tvId) || tvId <= 0 || !Number.isInteger(season)) return null;
-    const body = await read2(`/tv/${tvId}/season/${season}`, { language }, deadline2);
-    return body === null ? null : parseSeasonEpisodes(body);
-  }
-  return { seriesByImdb, seriesByTitle, seriesSeasons, seasonEpisodes };
-}
 
 // src/titleClean.js
 var B = "(?<![\\p{L}\\p{N}_])";
-var E2 = "(?![\\p{L}\\p{N}_])";
-var SEASON_SOURCE = `(?:${B}T\\s?([0-9]{1,2})${E2}|${B}Temp\\.?\\s?([0-9]{1,2})${E2}|${B}Temporada\\s?([0-9]{1,2})${E2}|${B}S([0-9]{1,2})${E2})`;
+var E = "(?![\\p{L}\\p{N}_])";
+var SEASON_SOURCE = `(?:${B}T\\s?([0-9]{1,2})${E}|${B}Temp\\.?\\s?([0-9]{1,2})${E}|${B}Temporada\\s?([0-9]{1,2})${E}|${B}S([0-9]{1,2})${E})`;
 var LANGUAGE = new RegExp(
-  `${B}(?:audio\\s+)?(?:espa[\xF1n]ol(?:\\s+latino)?|castellano|latino|latam|subtitulad[oa]|doblad[oa]|dual|sub(?:\\s+esp)?|hd|4k|\\d{3,4}p)${E2}`,
+  `${B}(?:audio\\s+)?(?:espa[\xF1n]ol(?:\\s+latino)?|castellano|latino|latam|subtitulad[oa]|doblad[oa]|dual|sub(?:\\s+esp)?|hd|4k|\\d{3,4}p)${E}`,
   "giu"
 );
 var SEASON = new RegExp(SEASON_SOURCE, "giu");
@@ -3750,7 +3275,7 @@ var ENDS_IN_DIGIT = /[0-9]\s*$/;
 var tails = null;
 function tailRegexes() {
   if (tails === null) {
-    const tags = `(?:${B}audio\\s+(?:latino|espa[\xF1n]ol|castellano)|${B}espa[\xF1n]ol(?:\\s+latino)?|${B}castellano|${B}subtitulad[oa]|${B}doblad[oa]|${B}hd|${B}4k|${B}\\d{3,4}p)${E2}`;
+    const tags = `(?:${B}audio\\s+(?:latino|espa[\xF1n]ol|castellano)|${B}espa[\xF1n]ol(?:\\s+latino)?|${B}castellano|${B}subtitulad[oa]|${B}doblad[oa]|${B}hd|${B}4k|${B}\\d{3,4}p)${E}`;
     tails = {
       tags: new RegExp(`(?:[\\s_.:;,|/\\\\-]*${tags})+[\\s_.:;,|/\\\\-]*$`, "iu"),
       season: new RegExp(`(?:[\\s_.:;,|/\\\\-]*)${SEASON_SOURCE}\\s*$`, "iu")
@@ -3775,10 +3300,10 @@ function seasonFromName(name) {
 }
 var seriesKey = (name) => String(name).toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 var COLLAPSE_SEASON_LIMIT = 8;
-function collapseSeasons(items, read2) {
+function collapseSeasons(items, read) {
   const groups = /* @__PURE__ */ new Map();
   items.forEach((it, i) => {
-    const { title, series } = read2(it);
+    const { title, series } = read(it);
     if (!series) return;
     const shown = displaySeriesTitle(title);
     if (shown === title) return;
@@ -3797,7 +3322,7 @@ function collapseSeasons(items, read2) {
   });
   if (groups.size === 0) return items;
   return items.filter((it, i) => {
-    const { title, series } = read2(it);
+    const { title, series } = read(it);
     if (!series) return true;
     const shown = displaySeriesTitle(title);
     if (shown === title) return true;
@@ -3807,216 +3332,359 @@ function collapseSeasons(items, read2) {
   });
 }
 
-// src/episodeEnrich.js
-var IMDB = /^tt\d{7,}$/;
-var INT4 = /^[+-]?\d+$/;
-var GENERIC_TITLE2 = /^(?:(?:capitulo|episodio|chapter|episode|cap|ep|e)\.?\s*#?\s*)?\d*$/;
-var TRAILING_NUMBER2 = /[\s._-]*\d+$/;
-var plainTitle2 = (s) => s.toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/\s+/g, " ").trim();
-function isGenericTitle2(s) {
-  if (typeof s !== "string") return true;
-  const t2 = plainTitle2(s);
-  if (GENERIC_TITLE2.test(t2)) return true;
-  const cut = t2.lastIndexOf("_");
-  if (cut < 0) return false;
-  const series = t2.slice(0, cut).trim();
-  const rest = t2.slice(cut + 1).trim();
-  return GENERIC_TITLE2.test(rest) || TRAILING_NUMBER2.test(rest) && rest.replace(TRAILING_NUMBER2, "").trim() === series;
+// src/seasonRuns.js
+function parseSeasonCounts(body) {
+  const o = typeof body === "string" ? safeParse(body) : body;
+  if (o === null || typeof o !== "object" || Array.isArray(o)) return null;
+  const seasons = Array.isArray(o.seasons) ? o.seasons : [];
+  const out = [];
+  for (const s of seasons) {
+    if (s === null || typeof s !== "object") continue;
+    const season = Number(s.season_number);
+    const count = Number(s.episode_count);
+    if (Number.isInteger(season) && season >= 1 && Number.isInteger(count) && count > 0) out.push({ season, count });
+  }
+  out.sort((a, b) => a.season - b.season);
+  return out;
 }
-var str4 = (v) => typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
-function toIntOrNull2(v) {
-  const t2 = typeof v === "string" ? v : typeof v === "number" ? String(v) : null;
-  if (t2 === null || !INT4.test(t2.trim())) return null;
-  const n = Number(t2.trim());
-  return n >= -2147483648 && n <= 2147483647 ? n || 0 : null;
-}
-function rawDetail(detail, seriesId) {
-  const d = detail && typeof detail === "object" ? detail : {};
-  const programs = Array.isArray(d.simpleProgramList) ? d.simpleProgramList : Array.isArray(d.programList) ? d.programList : [];
-  const items = programs.filter((x) => x && typeof x === "object").map((it) => ({
-    seriesNumber: typeof it.seriesNumber === "string" ? it.seriesNumber : typeof it.seriesNumber === "number" ? String(it.seriesNumber) : null,
-    contentId: str4(it.contentId || it.programContentId),
-    name: str4(it.name || it.title)
-  }));
-  const s = parseSeasonList(d.sameSeasonSeriesList, seriesId);
-  const title = [d.name, d.viewPoint, d.alias].find((v) => typeof v === "string" && v.trim() !== "") ?? "";
-  return { items, imdb: str4(d.keyWords), season: s.own, declared: toIntOrNull2(d.volumnCount), seasons: s.all, title };
-}
-async function acrossTmdbSeasons(tmdb, tvId, portalSeason, expected, deadline2) {
-  if (typeof tmdb.seriesSeasons !== "function") return null;
+function safeParse(text2) {
   try {
-    const all = await tmdb.seriesSeasons(tvId, deadline2);
-    const run = pickSeasonRun(all, expected, portalSeason);
-    if (run === null) return null;
-    const out = [];
-    for (const s of run) {
-      const eps = await tmdb.seasonEpisodes(tvId, s.season, void 0, deadline2);
-      if (!eps || eps.length !== s.count) return null;
-      for (const e of eps) out.push({ ...e, episode: out.length + 1 });
-    }
-    return out.length === expected ? out : null;
+    return JSON.parse(text2);
   } catch (_) {
     return null;
   }
 }
-async function enrich(raw, tmdb, deadline2) {
-  const none = { extra: /* @__PURE__ */ new Map(), series: null };
-  if (!tmdb || !raw || raw.season === null || raw.season === void 0) return none;
-  const viaImdb = IMDB.test(raw.imdb || "");
-  let byTitle = null;
-  if (!viaImdb && typeof tmdb.seriesByTitle === "function") {
-    const clean = cleanSeriesTitle(raw.title);
-    if (clean !== "") {
-      try {
-        byTitle = await tmdb.seriesByTitle(clean, deadline2);
-      } catch (_) {
-        byTitle = null;
-      }
+
+// src/tmdb.js
+var TMDB_LANGUAGE = "es-MX";
+var MIN_LEFT_MS2 = 500;
+var IMG = "https://image.tmdb.org/t/p";
+var IMDB_ID = /^tt\d{7,}$/;
+var AIR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+var INT2 = /^[+-]?\d+$/;
+var MIN_RUNTIME = 1;
+var MAX_RUNTIME = 1e3;
+var isObj2 = (o) => o !== null && typeof o === "object" && !Array.isArray(o);
+var text = (v) => typeof v === "string" ? v : "";
+var blank2 = (s) => s.trim() === "";
+function optInt2(v) {
+  if (typeof v === "number" && Number.isFinite(v)) return Math.trunc(v);
+  if (typeof v === "string" && INT2.test(v.trim())) return Number(v.trim());
+  return 0;
+}
+var imageUrl = (path, size) => typeof path !== "string" || blank2(path) || path === "null" ? "" : `${IMG}/${size}${path}`;
+var plainWords = (t2) => String(t2).toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function parseSeriesByImdb(body) {
+  const o = isObj2(body) ? body : null;
+  const tv = o && Array.isArray(o.tv_results) && isObj2(o.tv_results[0]) ? o.tv_results[0] : null;
+  if (tv === null) return null;
+  const tmdbId = optInt2(tv.id);
+  if (tmdbId <= 0) return null;
+  return { tmdbId, title: text(tv.name), poster: imageUrl(tv.poster_path, "w500"), backdrop: imageUrl(tv.backdrop_path, "w1280") };
+}
+function pickSeriesByTitle(body, title) {
+  const o = isObj2(body) ? body : null;
+  const want = plainWords(title);
+  if (!o || !Array.isArray(o.results) || want === "") return null;
+  const hits = o.results.filter((r2) => isObj2(r2) && optInt2(r2.id) > 0).slice(0, 10);
+  const forms2 = (r2) => [plainWords(text(r2.name)), plainWords(text(r2.original_name))];
+  const exact = hits.filter((r2) => forms2(r2).includes(want));
+  let r = null;
+  if (exact.length === 1) r = exact[0];
+  else if (exact.length === 0) {
+    const words = want.split(" ");
+    const holding = hits.filter((h) => forms2(h).some((f) => {
+      const fw = f.split(" ");
+      return words.every((w) => fw.includes(w));
+    }));
+    if (holding.length === 1) r = holding[0];
+    else if (holding.length > 1) {
+      const ranked = holding.slice().sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0));
+      if ((Number(ranked[0].popularity) || 0) >= 2 * (Number(ranked[1].popularity) || 0) && (Number(ranked[0].popularity) || 0) > 0) r = ranked[0];
     }
   }
-  if (!viaImdb && !byTitle) return none;
-  try {
-    const series = viaImdb ? await tmdb.seriesByImdb(raw.imdb, deadline2) : byTitle;
-    if (!series) return none;
-    let fromTmdb = await tmdb.seasonEpisodes(series.tmdbId, raw.season, void 0, deadline2);
-    if (!fromTmdb) return { extra: /* @__PURE__ */ new Map(), series };
-    let acrossSeasons = false;
-    const expected = raw.declared !== null && raw.declared > 0 ? raw.declared : raw.items.length;
-    if (expected !== fromTmdb.length) {
-      const merged = fromTmdb.length < expected ? await acrossTmdbSeasons(tmdb, series.tmdbId, raw.season, expected, deadline2) : null;
-      if (merged === null) return { extra: /* @__PURE__ */ new Map(), series };
-      fromTmdb = merged;
-      acrossSeasons = true;
-    }
-    const rows = /* @__PURE__ */ new Map();
-    for (const c of fromTmdb) {
-      const row = {
-        still: c.still.trim() !== "" ? c.still : null,
-        title: !isGenericTitle2(c.name) ? c.name : null,
-        overview: c.overview.trim() !== "" ? c.overview : null,
-        airDate: c.airDate || null,
-        runtimeMinutes: c.runtimeMinutes > 0 ? c.runtimeMinutes : null
-      };
-      if (Object.values(row).some((v) => v !== null)) rows.set(c.episode, row);
-    }
-    const missing = new Set([...rows].filter(([, r]) => r.overview === null).map(([n]) => n));
-    if (missing.size === 0 || acrossSeasons) return { extra: rows, series };
-    let inEnglish = [];
+  return r === null ? null : { tmdbId: optInt2(r.id), title: text(r.name), poster: imageUrl(r.poster_path, "w500"), backdrop: imageUrl(r.backdrop_path, "w1280") };
+}
+function parseSeasonEpisodes(body) {
+  const o = isObj2(body) ? body : null;
+  if (!o) return null;
+  const list = Array.isArray(o.episodes) ? o.episodes : [];
+  return list.filter(isObj2).map((e) => {
+    const episode = optInt2(e.episode_number);
+    const name = text(e.name);
+    const airDate = text(e.air_date).trim();
+    const runtime = optInt2(e.runtime);
+    return {
+      episode,
+      name: blank2(name) ? `Episodio ${episode}` : name,
+      overview: text(e.overview),
+      still: imageUrl(e.still_path, "w300"),
+      airDate: AIR_DATE.test(airDate) ? airDate : "",
+      runtimeMinutes: runtime >= MIN_RUNTIME && runtime <= MAX_RUNTIME ? runtime : 0
+    };
+  });
+}
+function makeTmdb({ now = () => Date.now() } = {}) {
+  async function read(path, params, deadline2) {
     try {
-      inEnglish = await tmdb.seasonEpisodes(series.tmdbId, raw.season, "en-US", deadline2) ?? [];
+      if (typeof deadline2 === "number" && deadline2 - now() < MIN_LEFT_MS2) return null;
+      if (typeof kino.tmdb !== "function") return null;
+      const body = await kino.tmdb(path, { ...params });
+      return isObj2(body) ? body : null;
     } catch (_) {
-      inEnglish = [];
+      return null;
     }
-    for (const c of inEnglish) {
-      if (missing.has(c.episode) && c.overview.trim() !== "") rows.set(c.episode, { ...rows.get(c.episode), overview: c.overview });
-    }
-    return { extra: rows, series };
-  } catch (_) {
-    return none;
   }
+  async function seriesByImdb(imdbId, deadline2) {
+    if (typeof imdbId !== "string" || !IMDB_ID.test(imdbId)) return null;
+    const body = await read(`/find/${imdbId}`, { external_source: "imdb_id", language: TMDB_LANGUAGE }, deadline2);
+    return body === null ? null : parseSeriesByImdb(body);
+  }
+  async function seriesByTitle(title, deadline2) {
+    if (typeof title !== "string" || title.trim() === "") return null;
+    const body = await read("/search/tv", { query: title.trim(), language: TMDB_LANGUAGE }, deadline2);
+    return body === null ? null : pickSeriesByTitle(body, title);
+  }
+  async function seriesSeasons(tvId, deadline2) {
+    if (!Number.isInteger(tvId) || tvId <= 0) return null;
+    const body = await read(`/tv/${tvId}`, { language: TMDB_LANGUAGE }, deadline2);
+    return body === null ? null : parseSeasonCounts(body);
+  }
+  async function seasonEpisodes(tvId, season, language = TMDB_LANGUAGE, deadline2) {
+    if (!Number.isInteger(tvId) || tvId <= 0 || !Number.isInteger(season)) return null;
+    const body = await read(`/tv/${tvId}/season/${season}`, { language }, deadline2);
+    return body === null ? null : parseSeasonEpisodes(body);
+  }
+  return { seriesByImdb, seriesByTitle, seriesSeasons, seasonEpisodes };
 }
 
-// src/items.js
-function pickPoster(posterList) {
-  if (!Array.isArray(posterList)) return void 0;
-  const withUrl = posterList.filter((p) => p && p.fileUrl);
-  const chosen2 = withUrl.find((p) => /poster|stage|vertical/i.test(p.fileType || "")) || withUrl[0];
-  return chosen2 ? chosen2.fileUrl : void 0;
-}
-var isGif = (u) => /\.gif(?:[?#]|$)/i.test(String(u || ""));
-var isHttps = (u) => /^https:\/\//i.test(String(u || ""));
-var MAX_URL = 2048;
+// src/masnewVod.js
+init_config();
+var PAGE_SIZE = 30;
+var HOME_ITEMS = 20;
+var SEARCH_PAGE_SIZE2 = 40;
+var MIN_LEFT_MS3 = 800;
 var ID_RX = /^[A-Za-z0-9._~-]{1,128}$/;
-var okImage = (u) => !!u && isHttps(u) && String(u).length <= MAX_URL;
-var typeOf = (p) => String(p && p.fileType || "").toLowerCase();
-function pickPortrait(posterList) {
-  if (!Array.isArray(posterList)) return void 0;
-  const icons = posterList.filter((x) => x && x.fileUrl && typeOf(x) === "icon");
-  const p = icons.find((x) => !isGif(x.fileUrl)) || icons[0];
-  return p ? p.fileUrl : void 0;
+var COL_PREFIX = "mnvcol:";
+var COLUMNS = [
+  { id: "movies", es: "Pel\xEDculas", en: "Movies", codes: ["masnew_movies"] },
+  { id: "series", es: "Series", en: "Series", codes: ["masnew_seriestv", "masnew_series"] },
+  { id: "anime", es: "Anime", en: "Anime", codes: ["masnew_anime", "masnew_cartoon"] },
+  { id: "kids", es: "Ni\xF1os", en: "Kids", codes: ["masnew_kids", "masnew_children"] }
+];
+var str4 = (v) => typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
+var isObj5 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+var first = (...vs) => vs.map(str4).find((s) => s.trim() !== "") ?? "";
+var okImage = (u) => /^https:\/\//i.test(u) && u.length <= 2048;
+var isGif = (u) => /\.gif(?:[?#]|$)/i.test(u);
+function art(list) {
+  const l = (Array.isArray(list) ? list : []).filter((p) => isObj5(p) && okImage(str4(p.fileUrl)));
+  const by = (t2) => l.filter((p) => str4(p.fileType).toLowerCase() === t2).map((p) => p.fileUrl);
+  const icons = by("icon");
+  const portrait = icons.find((u) => !isGif(u)) ?? icons[0];
+  const backdrop = by("stage")[0] ?? by("poster")[0];
+  return { portrait, backdrop, any: l[0] && l[0].fileUrl };
 }
-function pickBackdrop(posterList) {
-  if (!Array.isArray(posterList)) return void 0;
-  for (const t2 of ["stage", "poster"]) {
-    const p = posterList.find((x) => x && x.fileUrl && typeOf(x) === t2);
-    if (p) return p.fileUrl;
-  }
-  return void 0;
-}
-function durationToMinutes(d) {
-  if (typeof d !== "string" || !d) return 0;
-  const parts2 = d.split(":").map((x) => parseInt(x, 10));
-  if (parts2.length < 2 || parts2.length > 3 || parts2.some((n) => Number.isNaN(n))) return 0;
-  const [h, m, s] = parts2.length === 3 ? parts2 : [0, parts2[0], parts2[1]];
-  const mins = Math.round((h * 3600 + m * 60 + s) / 60);
-  return mins > 0 ? mins : 0;
-}
-function toItem(card2, adult = false, opts) {
-  if (!card2 || !card2.contentId) return null;
-  const rec = !!(opts && opts.poster === "recommended");
-  if (rec && !ID_RX.test(String(card2.contentId))) return null;
-  const type = String(card2.type == null ? "" : card2.type);
-  const item = {
-    id: String(card2.contentId),
-    ref: itemRef(card2.contentId, type),
-    title: rec ? String(card2.name || card2.title || "").trim().slice(0, 200) || "\u2014" : String(card2.name || card2.title || "\u2014"),
-    kind: type === "0" ? "series" : "movie"
-  };
-  if (rec) {
-    const wide = pickBackdrop(card2.posterList);
-    const poster = [pickPortrait(card2.posterList), wide, pickPoster(card2.posterList)].find(okImage);
-    if (poster) item.poster = poster;
-    if (okImage(wide) && wide !== poster) item.backdrop = wide;
-  } else {
-    const poster = pickPoster(card2.posterList);
-    if (poster) item.poster = poster;
-  }
-  if (card2.description) item.overview = rec ? String(card2.description).slice(0, 2e3) : String(card2.description);
+var yearOf = (c) => {
+  const m = /(?<!\d)(19|20)\d{2}(?!\d)/.exec(first(c.year, c.releaseYear, c.publishYear, c.releaseDate, c.showTime, c.publishTime));
+  return m ? Number(m[0]) : void 0;
+};
+function toItem(card2) {
+  if (!isObj5(card2)) return null;
+  const id = str4(card2.contentId).trim();
+  const name = first(card2.name, card2.viewPoint, card2.alias, card2.title).trim();
+  if (!ID_RX.test(id) || name === "") return null;
+  const programType = first(card2.programType) || (str4(card2.type).trim() === "0" ? "teleplay" : "movie");
+  const ref = encodeMagis({ contentId: id, programType, episode: 0 });
+  const series = decodeMagis(ref).isSeries || /^(anime|tv)$/i.test(programType);
+  const { portrait, backdrop, any } = art(card2.posterList);
+  const poster = portrait ?? backdrop ?? any;
+  const item = { id, ref, title: name.slice(0, 200), kind: series ? "series" : "movie" };
+  if (poster) item.poster = poster;
+  if (backdrop && backdrop !== poster) item.backdrop = backdrop;
+  const year = yearOf(card2);
+  if (year) item.year = year;
+  const overview = first(card2.description, card2.introduction).slice(0, 2e3);
+  if (overview) item.overview = overview;
   const score = Number(card2.score);
-  if (score > 0 && (!rec || score <= 10)) item.rating = score;
-  let tags = typeof card2.tags === "string" ? card2.tags.split(/[,，/]/).map((s) => s.trim()).filter(Boolean) : Array.isArray(card2.tags) ? card2.tags : [];
-  if (rec) tags = tags.filter((g) => typeof g === "string" && g.trim()).map((g) => g.trim());
-  if (tags.length) item.genres = tags.slice(0, 5);
-  const rt = durationToMinutes(card2.duration);
-  if (rt > 0 && (!rec || rt <= 1e3)) item.runtimeMinutes = rt;
-  if (rec) {
-    const ids = cleanIds(card2.ids);
-    if (ids) item.ids = ids;
-  }
-  if (adult) item.adult = true;
+  if (score > 0 && score <= 10) item.rating = score;
+  const tags = (typeof card2.tags === "string" ? card2.tags.split(/[,，/]/) : Array.isArray(card2.tags) ? card2.tags : []).filter((g) => typeof g === "string" && g.trim()).map((g) => g.trim()).slice(0, 5);
+  if (tags.length) item.genres = tags;
   return item;
 }
-var TMDB_MAX = 2147483647;
-var IMDB_RX = /^tt\d{7,10}$/;
-function cleanIds(ids) {
-  if (!ids || typeof ids !== "object" || Array.isArray(ids)) return void 0;
-  const out = {};
-  if (Number.isInteger(ids.tmdb) && ids.tmdb > 0 && ids.tmdb <= TMDB_MAX) out.tmdb = ids.tmdb;
-  if (typeof ids.imdb === "string" && IMDB_RX.test(ids.imdb)) out.imdb = ids.imdb;
-  return out.tmdb !== void 0 || out.imdb !== void 0 ? out : void 0;
-}
-function toItems(cards, adult = false, opts) {
+function toItems(cards) {
   const out = [], seen = /* @__PURE__ */ new Set();
-  for (const c of cards || []) {
-    const it = toItem(c, adult, opts);
+  for (const c of Array.isArray(cards) ? cards : []) {
+    const it = toItem(c);
     if (it && !seen.has(it.id)) {
       seen.add(it.id);
       out.push(it);
     }
   }
+  const one = collapseSeasons(out, (it) => ({ title: it.title, series: it.kind === "series" }));
+  for (const it of one) {
+    const t2 = displaySeriesTitle(it.title);
+    if (t2) it.title = t2;
+  }
+  return one;
+}
+function columnCards(resp) {
+  if (!isObj5(resp)) return [];
+  const lists = (o) => [o.assetList, o.contentList, o.list].find(Array.isArray) ?? [];
+  const rows = Array.isArray(resp.recommendList) ? resp.recommendList : Array.isArray(resp.columnList) ? resp.columnList : [];
+  const cards = rows.filter(isObj5).flatMap(lists);
+  return cards.length ? cards : lists(resp);
+}
+function searchCards(resp) {
+  if (!isObj5(resp)) return [];
+  const out = [];
+  for (const g of Array.isArray(resp.searchItemList) ? resp.searchItemList : []) {
+    if (isObj5(g) && Array.isArray(g.itemList)) out.push(...g.itemList);
+  }
+  return out.length ? out : [resp.assetList, resp.list].find(Array.isArray) ?? [];
+}
+var columnRef = (code) => COL_PREFIX + code;
+var columnOf = (ref) => typeof ref === "string" && ref.startsWith(COL_PREFIX) && /^[A-Za-z0-9_.-]{1,64}$/.test(ref.slice(COL_PREFIX.length)) ? ref.slice(COL_PREFIX.length) : null;
+async function portalOf(portal) {
+  return portal ?? (await Promise.resolve().then(() => (init_xuper(), xuper_exports))).portalRequest;
+}
+var columnBean = (columnCode, pageNum, pageSize) => ({ columnCode, pageNum, pageSize, version: "" });
+var left = (deadline2) => typeof deadline2 !== "number" || deadline2 - Date.now() >= MIN_LEFT_MS3;
+async function homeRows(opts = {}, portal) {
+  const call3 = await portalOf(portal);
+  const en6 = lang() === "en";
+  let failure = null;
+  const rows = await Promise.all(COLUMNS.map(async (col) => {
+    for (const code of col.codes) {
+      if (!left(opts.deadline)) return null;
+      try {
+        const items = toItems(columnCards(await call3("getNextColumns", columnBean(code, 1, HOME_ITEMS)))).slice(0, HOME_ITEMS);
+        if (items.length) return { id: "mnv-" + col.id, title: en6 ? col.en : col.es, items, ref: columnRef(code), genre: col.id };
+      } catch (e) {
+        failure = e;
+      }
+    }
+    return null;
+  }));
+  const out = rows.filter(Boolean);
+  if (!out.length && failure) throw failure;
   return out;
 }
-function rowList(rowsData) {
-  return rowsData && (rowsData.recommendList || rowsData.columnList) || [];
+async function browse(ref, page = 1, portal) {
+  const code = columnOf(ref);
+  if (!code) return { items: [], next: null };
+  const n = Math.max(1, parseInt(page, 10) || 1);
+  const resp = await (await portalOf(portal))("getNextColumns", columnBean(code, n, PAGE_SIZE));
+  const cards = columnCards(resp);
+  const total = Number(isObj5(resp) ? resp.totalSize : 0) || 0;
+  const more = total > 0 ? n * PAGE_SIZE < total : cards.length >= PAGE_SIZE;
+  return { items: toItems(cards), next: more ? String(n + 1) : null };
 }
-function rowCards(r) {
-  return r && (r.assetList || r.contentList || r.list) || [];
+async function searchList(q, portal) {
+  const text2 = str4(q).trim();
+  if (text2 === "") return [];
+  const resp = await (await portalOf(portal))("v3/searchByName", {
+    value: text2,
+    type: "0",
+    columnId: "",
+    filter: "",
+    pageNum: 1,
+    pageSize: SEARCH_PAGE_SIZE2
+  });
+  return toItems(searchCards(resp));
 }
-function sectionCards(rowsData) {
-  const cards = [];
-  for (const r of rowList(rowsData)) cards.push(...rowCards(r));
-  return cards;
+async function details(ref, opts = {}, portal) {
+  const m = decodeMagis(ref);
+  if (!m) return null;
+  const resp = await (await portalOf(portal))("v4/getItemData", { contentId: m.contentId, type: "0", sortType: "0", language: "en", macAddr: "02:00:00:00:00:00" });
+  const data = isObj5(resp) && isObj5(resp.assetData) ? resp.assetData : null;
+  const base = toItem({ name: m.contentId, ...data || {}, contentId: m.contentId, programType: m.programType });
+  if (!base) return null;
+  const out = { ...base, ref: encodeMagis({ contentId: m.contentId, programType: m.programType, episode: 0 }) };
+  if (data) out.title = displaySeriesTitle(out.title) || out.title;
+  const imdb = first(data && data.keyWords).trim();
+  if (/^tt\d{7,}$/.test(imdb)) out.ids = { imdb };
+  if (opts.tmdb === true && out.kind === "series") {
+    try {
+      const t2 = makeTmdb();
+      const hit = out.ids && await t2.seriesByImdb(out.ids.imdb, opts.deadline) || await t2.seriesByTitle(cleanSeriesTitle(out.title), opts.deadline);
+      if (hit) {
+        out.ids = { ...out.ids, tmdb: hit.tmdbId };
+        if (!out.poster && hit.poster) out.poster = hit.poster;
+        if (!out.backdrop && hit.backdrop) out.backdrop = hit.backdrop;
+      }
+    } catch (_) {
+    }
+  }
+  return out;
 }
+
+// src/refs.js
+function liveRef(source, channel) {
+  return `L:${source}:${encodeURIComponent(channel == null ? "" : String(channel))}`;
+}
+function mergedRef(members) {
+  return "M:" + members.map((r) => {
+    const s = String(r);
+    return s.startsWith("L:") ? s.slice(2) : s;
+  }).join(",");
+}
+var MEMBER_ID = /^([a-z0-9-]{1,40})_([0-9a-z]{1,16})$/;
+function liveMember(part) {
+  const j = part.indexOf(":");
+  if (j < 0) {
+    const m = MEMBER_ID.exec(part);
+    if (m) return { source: m[1], channel: null, id: part, ref: null };
+  }
+  const source = j < 0 ? part : part.slice(0, j);
+  let channel = j < 0 ? "" : part.slice(j + 1);
+  try {
+    channel = decodeURIComponent(channel);
+  } catch (_) {
+  }
+  return { source, channel, ref: "L:" + part };
+}
+function decodeRef(ref) {
+  const raw = String(ref || "");
+  const col = columnOf(raw);
+  if (col) return { kind: "mnvcol", code: col };
+  let s = raw;
+  let quality = "";
+  const bar = s.indexOf("|");
+  if (bar >= 0) {
+    quality = s.slice(bar + 1);
+    s = s.slice(0, bar);
+  }
+  const i = s.indexOf(":");
+  const kind = i < 0 ? s : s.slice(0, i);
+  const rest = i < 0 ? "" : s.slice(i + 1);
+  if (kind === "L") {
+    const m = liveMember(rest);
+    return { kind: "live", source: m.source, channel: m.channel };
+  }
+  if (kind === "M") {
+    const members = rest.split(",").filter(Boolean).map(liveMember);
+    if (!members.length) return legacyRef(raw) || { kind: "unknown", raw: s };
+    return { kind: "live", source: members[0].source, channel: members[0].channel, members };
+  }
+  return legacyRef(raw) || { kind: "unknown", raw: s };
+}
+function legacyRef(raw) {
+  const m = decodeMagis(raw);
+  if (m) return { kind: "legacy", ...m };
+  const code = legacyLiveCode(raw);
+  return code !== null ? { kind: "legacyLive", code } : null;
+}
+
+// src/catalog.js
+init_xuper();
+
+// src/live.js
+init_api();
+
+// src/sources/m3u.js
+init_liveGate();
+init_store();
 
 // src/net.js
 function isText(r) {
@@ -4040,784 +3708,10 @@ function bodyText(r) {
   }
   return r.text();
 }
-async function condGet(url, opts) {
-  const o = opts || {};
-  const headers = {};
-  if (o.etag) headers["If-None-Match"] = String(o.etag);
-  if (o.lm) headers["If-Modified-Since"] = String(o.lm);
-  let r;
-  try {
-    r = await kino.fetch(url, { method: "GET", headers, cookies: false, timeoutMs: o.timeoutMs || 8e3 });
-  } catch (e) {
-    return { status: "err", code: e && e.code || "network" };
-  }
-  const h = r && r.headers || {};
-  if (r.status === 304) return { status: 304, etag: h.etag || o.etag || "", lm: h["last-modified"] || o.lm || "" };
-  if (!r.ok) return { status: "err", code: r.status };
-  let text2;
-  try {
-    text2 = bodyText(r);
-  } catch (e) {
-    return { status: "err", code: "decode" };
-  }
-  return { status: 200, text: text2, etag: h.etag || "", lm: h["last-modified"] || "" };
-}
-
-// src/v2.js
-var SCHEMA = 2;
-var SECTION_NAMES = SECTIONS.map((s) => s.name);
-var ADULT_SECTIONS = new Set(SECTIONS.filter((s) => s.adult).map((s) => s.name));
-var HOME_ITEMS = 18;
-var BROWSE_PAGE = 100;
-var MAX_SLIDES = 6;
-var RAIL_CAP = 20;
-var GENRES_TOP = 24;
-var SLIDE_TEXT = 160;
-var HTTP = /^https?:\/\//;
-var HTTPS = /^https:\/\//;
-var ID_RX2 = /^[A-Za-z0-9._~-]{1,128}$/;
-var HASH_RX = /^[0-9a-f]{16}$/;
-var COLUMN_ID_RX = /^[1-9]\d{0,11}$/;
-var COL_REF_RX = /^col:[1-9]\d{0,11}(:a)?$/;
-function heroImage(posterList, httpsOnly = false) {
-  if (!Array.isArray(posterList)) return null;
-  const withUrl = posterList.filter((p) => p && p.fileUrl && (httpsOnly ? HTTPS : HTTP).test(p.fileUrl));
-  const wide = withUrl.find((p) => /stage|land|banner|horizontal|backdrop|still/i.test(p.fileType || ""));
-  const chosen2 = wide || withUrl[0];
-  return chosen2 ? chosen2.fileUrl : null;
-}
-function slidesOf(sliderCards, httpsOnly = false, clean = false) {
-  const out = [], seen = /* @__PURE__ */ new Set();
-  for (const c of sliderCards || []) {
-    if (out.length >= MAX_SLIDES) break;
-    if (!c || !c.contentId || seen.has(String(c.contentId))) continue;
-    if (clean && !ID_RX2.test(String(c.contentId))) continue;
-    const image = heroImage(c.posterList, httpsOnly);
-    if (!image || clean && image.length > 2048) continue;
-    seen.add(String(c.contentId));
-    const type = String(c.type == null ? "" : c.type);
-    const text2 = typeof c.description === "string" ? c.description.trim() : "";
-    out.push({
-      id: String(c.contentId),
-      ref: itemRef(c.contentId, type),
-      kind: type === "0" ? "series" : "movie",
-      title: clean ? String(c.name || "").trim().slice(0, 200) || "\u2014" : String(c.name || "\u2014"),
-      image,
-      text: text2.length > SLIDE_TEXT ? `${text2.slice(0, SLIDE_TEXT - 1).trimEnd()}\u2026` : text2
-    });
-  }
-  return out;
-}
-function railsOf(rows, adult = false, opts) {
-  const out = [];
-  for (const r of rowList(rows)) {
-    const items = toItems(rowCards(r), adult, opts).slice(0, RAIL_CAP);
-    if (!items.length) continue;
-    const rail = { title: String(r && (r.name || r.title || r.columnName) || ""), items };
-    const col = r && r.columnId != null ? String(r.columnId) : "";
-    if (COLUMN_ID_RX.test(col)) rail.columnId = col;
-    out.push(rail);
-  }
-  return out;
-}
-function genresOf(items) {
-  const m = /* @__PURE__ */ new Map();
-  for (const it of items) for (const g of it.genres || []) m.set(g, (m.get(g) || 0) + 1);
-  return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, GENRES_TOP).map((e) => e[0]);
-}
-function fromLegacyHome(legacy, opts) {
-  const poster = opts && opts.poster === "legacy" ? "legacy" : "recommended";
-  const rec = poster === "recommended";
-  const itemOpts = { poster };
-  const items = [], index = /* @__PURE__ */ new Map();
-  const idx = (it) => {
-    let i = index.get(it.id);
-    if (i === void 0) {
-      i = items.length;
-      index.set(it.id, i);
-      items.push(it);
-    } else if (it.adult && !items[i].adult) items[i].adult = true;
-    return i;
-  };
-  const built = [];
-  const src = legacy && legacy.sections || {};
-  for (const name of SECTION_NAMES) {
-    const s = src[name];
-    if (!s || typeof s !== "object") continue;
-    const adult = ADULT_SECTIONS.has(name);
-    const all = toItems(sectionCards(s.rows), adult, itemOpts);
-    const sec = { all: all.map(idx) };
-    if (!adult) sec.home = HOME_ITEMS;
-    const slides = adult ? [] : slidesOf(s.slider, rec, rec).map((x) => {
-      const y = { ...x };
-      if (!y.text) delete y.text;
-      return y;
-    });
-    sec.slides = slides;
-    const railTitle = (t2) => rec ? t2.slice(0, 200) : t2;
-    sec.rails = railsOf(s.rows, adult, itemOpts).map((r) => {
-      const rail = r.title ? { title: railTitle(r.title), items: r.items.map(idx) } : { items: r.items.map(idx) };
-      if (rec && r.columnId) rail.ref = colRef(r.columnId, adult);
-      return rail;
-    });
-    sec.genres = genresOf(all);
-    built.push([name, sec]);
-  }
-  const adultIds = new Set(items.filter((it) => it.adult).map((it) => it.id));
-  const sections = {};
-  for (const [name, sec] of built) {
-    const slides = sec.slides.filter((x) => !adultIds.has(x.id));
-    const out = { all: sec.all };
-    if (sec.home !== void 0) out.home = sec.home;
-    if (slides.length) out.slides = slides;
-    out.rails = sec.rails;
-    out.genres = sec.genres;
-    sections[name] = out;
-  }
-  return { schema: SCHEMA, items, sections };
-}
-var teamObj = (t2) => t2 && typeof t2 === "object" ? t2 : null;
-function fromLegacyMatches(legacy) {
-  const out = [];
-  for (const x of legacy && legacy.matches || []) {
-    if (!x || typeof x !== "object") continue;
-    const y = {};
-    if (x.matchName) y.league = String(x.matchName);
-    if (x.gameTime) y.time = String(x.gameTime);
-    const a = teamObj(x.team_a), b = teamObj(x.team_b);
-    if (a && b) {
-      y.a = team(a);
-      y.b = team(b);
-    } else {
-      const t2 = String(x.gameName || "").trim().slice(0, 80);
-      if (t2) y.title = t2;
-    }
-    if (x.channelName) y.ch = String(x.channelName);
-    out.push(y);
-  }
-  return { schema: SCHEMA, matches: out };
-}
-function team(o) {
-  const t2 = { n: String(o.teamName || o.teamAlias || "?") };
-  if (HTTPS.test(o.teamLogo || "")) t2.l = String(o.teamLogo);
-  return t2;
-}
-function canonicalText(obj) {
-  const rest = {};
-  for (const k of Object.keys(obj || {})) if (k !== "gen" && k !== "hash") rest[k] = obj[k];
-  return JSON.stringify(rest);
-}
-function canonicalHash(obj, sha2562) {
-  return String(sha2562(canonicalText(obj))).toLowerCase().slice(0, 16);
-}
-function seal(body, gen2, sha2562) {
-  const out = { schema: body.schema, hash: canonicalHash(body, sha2562) };
-  if (Number.isFinite(gen2) && gen2 > 0) out.gen = gen2;
-  for (const k of Object.keys(body)) if (k !== "schema" && k !== "hash" && k !== "gen") out[k] = body[k];
-  return out;
-}
-function emptyStrings(v, path, bad) {
-  if (v === "") {
-    bad("empty string at " + path);
-    return;
-  }
-  if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i++) emptyStrings(v[i], path + "[" + i + "]", bad);
-    return;
-  }
-  if (v && typeof v === "object") for (const k of Object.keys(v)) emptyStrings(v[k], path + "." + k, bad);
-}
-var isIdx = (n, len) => Number.isInteger(n) && n >= 0 && n < len;
-var httpsUrl = (u) => typeof u === "string" && HTTPS.test(u) && u.length <= 2048;
-var IMDB_RX2 = /^tt\d{7,10}$/;
-function validIds(ids) {
-  if (!ids || typeof ids !== "object" || Array.isArray(ids)) return false;
-  const keys2 = Object.keys(ids);
-  if (!keys2.length || !keys2.every((k) => k === "tmdb" || k === "imdb")) return false;
-  if (ids.tmdb !== void 0 && !(Number.isInteger(ids.tmdb) && ids.tmdb > 0 && ids.tmdb <= 2147483647)) return false;
-  if (ids.imdb !== void 0 && !(typeof ids.imdb === "string" && IMDB_RX2.test(ids.imdb))) return false;
-  return true;
-}
-function validateCatalog(v2) {
-  const errs = [];
-  const bad = (m) => {
-    if (errs.length < 20) errs.push(m);
-  };
-  if (!v2 || typeof v2 !== "object") return ["not an object"];
-  if (v2.schema !== SCHEMA) bad("schema is not 2");
-  if (v2.hash !== void 0 && !HASH_RX.test(String(v2.hash))) bad("hash is not 16 hex");
-  if (!Array.isArray(v2.items)) {
-    bad("items is not an array");
-    return errs;
-  }
-  if (!v2.sections || typeof v2.sections !== "object") {
-    bad("sections is not an object");
-    return errs;
-  }
-  emptyStrings(v2, "$", bad);
-  const n = v2.items.length;
-  const ids = /* @__PURE__ */ new Set();
-  const adultIds = /* @__PURE__ */ new Set();
-  v2.items.forEach((it, i) => {
-    const at2 = "items[" + i + "]";
-    if (!it || typeof it !== "object") {
-      bad(at2 + " is not an object");
-      return;
-    }
-    if (typeof it.id !== "string" || !ID_RX2.test(it.id)) bad(at2 + ".id");
-    else if (ids.has(it.id)) bad(at2 + ".id duplicated");
-    else ids.add(it.id);
-    if (typeof it.ref !== "string" || !it.ref || it.ref.length > 4096) bad(at2 + ".ref");
-    if (typeof it.title !== "string" || !it.title.trim() || it.title.length > 200) bad(at2 + ".title");
-    if (it.kind !== "movie" && it.kind !== "series") bad(at2 + ".kind");
-    if (it.poster !== void 0 && !httpsUrl(it.poster)) bad(at2 + ".poster is not https");
-    if (it.backdrop !== void 0 && !httpsUrl(it.backdrop)) bad(at2 + ".backdrop is not https");
-    if (it.overview !== void 0 && (typeof it.overview !== "string" || it.overview.length > 2e3)) bad(at2 + ".overview");
-    if (it.rating !== void 0 && !(typeof it.rating === "number" && it.rating > 0 && it.rating <= 10)) bad(at2 + ".rating");
-    if (it.genres !== void 0 && !(Array.isArray(it.genres) && it.genres.length <= 5 && it.genres.every((g) => typeof g === "string"))) bad(at2 + ".genres");
-    if (it.runtimeMinutes !== void 0 && !(Number.isInteger(it.runtimeMinutes) && it.runtimeMinutes >= 1 && it.runtimeMinutes <= 1e3)) bad(at2 + ".runtimeMinutes");
-    if (it.adult !== void 0 && it.adult !== true) bad(at2 + ".adult");
-    if (it.ids !== void 0 && !validIds(it.ids)) bad(at2 + ".ids");
-    if (it.adult === true && typeof it.id === "string") adultIds.add(it.id);
-  });
-  let homeRows2 = 0;
-  for (const name of Object.keys(v2.sections)) {
-    const s = v2.sections[name];
-    const at2 = "sections." + name;
-    if (!SECTION_NAMES.includes(name)) {
-      bad(at2 + " is unknown");
-      continue;
-    }
-    if (!s || typeof s !== "object") {
-      bad(at2 + " is not an object");
-      continue;
-    }
-    const adult = ADULT_SECTIONS.has(name);
-    if (!Array.isArray(s.all) || !s.all.every((x) => isIdx(x, n))) bad(at2 + ".all");
-    else if (new Set(s.all).size !== s.all.length) bad(at2 + ".all has duplicates");
-    else if (adult) {
-      const i = s.all.find((x) => !v2.items[x] || v2.items[x].adult !== true);
-      if (i !== void 0) bad(at2 + ": item " + (v2.items[i] && v2.items[i].id) + " is in " + name + " but not adult");
-    }
-    if (adult && s.home !== void 0) bad(at2 + ".home on an adult section");
-    if (!adult && s.home !== void 0 && !(Number.isInteger(s.home) && s.home >= 1 && s.home <= 60)) bad(at2 + ".home");
-    if (!adult && Number.isInteger(s.home) && Array.isArray(s.all) && s.all.length) homeRows2++;
-    if (s.slides !== void 0) {
-      if (!Array.isArray(s.slides) || s.slides.length > MAX_SLIDES) bad(at2 + ".slides");
-      else {
-        if (adult && s.slides.length) bad(at2 + ".slides on an adult section");
-        s.slides.forEach((x, i) => {
-          const sa = at2 + ".slides[" + i + "]";
-          if (!x || typeof x !== "object") {
-            bad(sa);
-            return;
-          }
-          if (typeof x.id !== "string" || !ID_RX2.test(x.id)) bad(sa + ".id");
-          if (adultIds.has(x.id)) bad(sa + " is an adult title");
-          if (typeof x.ref !== "string" || !x.ref) bad(sa + ".ref");
-          if (x.kind !== "movie" && x.kind !== "series") bad(sa + ".kind");
-          if (typeof x.title !== "string" || !x.title.trim()) bad(sa + ".title");
-          if (!httpsUrl(x.image)) bad(sa + ".image is not https");
-          if (x.text !== void 0 && (typeof x.text !== "string" || x.text.length > SLIDE_TEXT)) bad(sa + ".text");
-        });
-      }
-    }
-    if (!Array.isArray(s.rails)) bad(at2 + ".rails");
-    else s.rails.forEach((r, i) => {
-      if (!r || !Array.isArray(r.items) || r.items.length > RAIL_CAP || !r.items.every((x) => isIdx(x, n))) bad(at2 + ".rails[" + i + "]");
-      if (r && r.title !== void 0 && (typeof r.title !== "string" || r.title.length > 200)) bad(at2 + ".rails[" + i + "].title");
-      if (r && r.ref !== void 0 && (typeof r.ref !== "string" || !COL_REF_RX.test(r.ref) || r.ref.endsWith(":a") !== adult)) bad(at2 + ".rails[" + i + "].ref");
-    });
-    if (!Array.isArray(s.genres) || s.genres.length > GENRES_TOP || !s.genres.every((g) => typeof g === "string")) bad(at2 + ".genres");
-  }
-  if (!homeRows2) bad("no section has a Home row");
-  return errs;
-}
-function validateMatches(m2) {
-  const errs = [];
-  const bad = (m) => {
-    if (errs.length < 20) errs.push(m);
-  };
-  if (!m2 || typeof m2 !== "object") return ["not an object"];
-  if (m2.schema !== SCHEMA) bad("schema is not 2");
-  if (m2.hash !== void 0 && !HASH_RX.test(String(m2.hash))) bad("hash is not 16 hex");
-  if (!Array.isArray(m2.matches)) {
-    bad("matches is not an array");
-    return errs;
-  }
-  emptyStrings(m2, "$", bad);
-  m2.matches.forEach((m, i) => {
-    const at2 = "matches[" + i + "]";
-    if (!m || typeof m !== "object") {
-      bad(at2);
-      return;
-    }
-    for (const side of ["a", "b"]) {
-      const t2 = m[side];
-      if (t2 === void 0) continue;
-      if (!t2 || typeof t2.n !== "string") bad(at2 + "." + side);
-      else if (t2.l !== void 0 && !httpsUrl(t2.l)) bad(at2 + "." + side + ".l is not https");
-    }
-    if (m.kickoff !== void 0 && !Number.isFinite(m.kickoff)) bad(at2 + ".kickoff");
-  });
-  return errs;
-}
-var _byId = /* @__PURE__ */ new WeakMap();
-function itemById(v2, id) {
-  if (!v2 || !Array.isArray(v2.items)) return null;
-  let m = _byId.get(v2);
-  if (!m) {
-    m = /* @__PURE__ */ new Map();
-    v2.items.forEach((it, i2) => {
-      if (it && it.id != null) m.set(String(it.id), i2);
-    });
-    _byId.set(v2, m);
-  }
-  const i = m.get(String(id == null ? "" : id));
-  return i === void 0 ? null : v2.items[i];
-}
-var at = (v2, i) => v2.items[i];
-function homeRows(v2) {
-  const out = [];
-  if (!v2 || !v2.sections) return out;
-  const en6 = lang() === "en";
-  for (const sec of SECTIONS) {
-    if (sec.adult) continue;
-    const s = v2.sections[sec.name];
-    if (!s || !s.home || !Array.isArray(s.all) || !s.all.length) continue;
-    const items = s.all.slice(0, s.home).map((i) => at(v2, i)).filter(Boolean);
-    if (!items.length) continue;
-    out.push({ id: `sec-${sec.name}`, title: en6 ? sec.titleEn : sec.title, items, ref: `cat:${sec.name}`, genre: sec.genre });
-  }
-  return out;
-}
-function sectionView(v2, name) {
-  const s = v2 && v2.sections && v2.sections[name];
-  if (!s) return null;
-  const items = (ids) => (ids || []).map((i) => at(v2, i)).filter(Boolean);
-  return {
-    slides: (s.slides || []).map((x) => ({ ...x })),
-    rails: (s.rails || []).map((r) => {
-      const rail = r.title ? { title: r.title, items: items(r.items) } : { items: items(r.items) };
-      if (r.ref) rail.ref = r.ref;
-      return rail;
-    }),
-    genres: (s.genres || []).slice(),
-    all: items(s.all)
-  };
-}
-var MAX_CATEGORY_TITLE = 40;
-function categoryTiles(v2) {
-  const out = [];
-  if (!v2 || !v2.sections) return out;
-  const en6 = lang() === "en";
-  for (const sec of SECTIONS) {
-    const s = v2.sections[sec.name];
-    if (!s || !Array.isArray(s.all) || !s.all.length) continue;
-    const tile = { id: `sec-${sec.name}`, title: (en6 ? sec.titleEn : sec.title).slice(0, MAX_CATEGORY_TITLE), ref: `cat:${sec.name}` };
-    if (sec.adult) tile.adult = true;
-    else {
-      const first = s.all.map((i) => at(v2, i)).find(Boolean);
-      const art = first && (first.backdrop || first.poster);
-      if (art) tile.art = art;
-    }
-    out.push(tile);
-  }
-  return out;
-}
-function browsePage(v2, name, cursor, size = BROWSE_PAGE) {
-  const s = v2 && v2.sections && v2.sections[name];
-  if (!s || !Array.isArray(s.all)) return { items: [], next: null };
-  const page = Math.max(1, parseInt(cursor || "1", 10) || 1);
-  const start = (page - 1) * size;
-  const items = s.all.slice(start, start + size).map((i) => at(v2, i)).filter(Boolean);
-  return { items, next: start + size < s.all.length ? String(page + 1) : null };
-}
-var LIVE_BEFORE_MS = 5 * 60 * 1e3;
-var LIVE_AFTER_MS = 130 * 60 * 1e3;
-var HIDE_AFTER_MS = 3 * 3600 * 1e3;
-function parseUtcTime(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s || ""));
-  if (!m) return NaN;
-  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-}
-function matchStart(m) {
-  if (m && Number.isFinite(m.kickoff)) return m.kickoff;
-  return parseUtcTime(m && m.time);
-}
-function isLiveMatch(m, now = Date.now()) {
-  const t2 = matchStart(m);
-  return Number.isFinite(t2) && now >= t2 - LIVE_BEFORE_MS && now <= t2 + LIVE_AFTER_MS;
-}
-function visibleMatches(list, now = Date.now()) {
-  return (list || []).filter((m) => {
-    const t2 = matchStart(m);
-    return !Number.isFinite(t2) || t2 + HIDE_AFTER_MS >= now;
-  });
-}
-
-// src/data.js
-var MIN2 = 60 * 1e3;
-var KEYS = { cat: "o2:cat", catm: "o2:catm", mat: "o2:mat", matm: "o2:matm", ix: "o2:ix", ixm: "o2:ixm" };
-var INDEX_MISSING_MS = 6 * 60 * MIN2;
-var INDEX_FAILS_BEFORE_RELEASE = 3;
-var PART_RETRY_MS = 60 * 1e3;
-var BACKOFF_MS = [1, 5, 15, 60].map((m) => m * MIN2);
-var CALL_BUDGET_MS2 = 16e3;
-var FALLBACK_MAX_MS = 8e3;
-var FALLBACK_MIN_MS = 1500;
-var FALLBACK_RETRY_MS = 60 * 1e3;
-var H12 = /^[0-9a-f]{12}$/;
-var PARTS = {
-  catalog: {
-    key: KEYS.cat,
-    meta: KEYS.catm,
-    dir: "c",
-    asset: "home.json",
-    relTtl: 60 * MIN2,
-    // The revision of this device-side conversion, kept in the meta as `b`. A Release copy built by an older one is
-    // downloaded in full and converted again once (releasePart). 2 = the rails carry their «Ver más» ref (3.0.1);
-    // 3 = the items carry the publisher's TMDB `ids` (3.1.16).
-    build: 3,
-    fromLegacy: (j) => fromLegacyHome(j, { poster: "recommended" }),
-    validate: validateCatalog,
-    shape: (v) => !!v && v.schema === SCHEMA && Array.isArray(v.items) && !!v.sections && typeof v.sections === "object"
-  },
-  matches: {
-    key: KEYS.mat,
-    meta: KEYS.matm,
-    dir: "m",
-    asset: "matches.json",
-    relTtl: 30 * MIN2,
-    fromLegacy: fromLegacyMatches,
-    validate: validateMatches,
-    shape: (v) => !!v && v.schema === SCHEMA && Array.isArray(v.matches)
-  }
-};
-var L0 = { catalog: null, matches: null };
-var _fallback = /* @__PURE__ */ new Map();
-var _fallbackFailAt = /* @__PURE__ */ new Map();
-var _committedIn = {};
-function log5(m) {
-  try {
-    kino.log("data: " + m);
-  } catch (_) {
-  }
-}
-var sha256 = (t2) => kino.crypto.hash("sha256", t2);
-var backoffMs = (n) => BACKOFF_MS[Math.min(Math.max(n | 0, 1), BACKOFF_MS.length) - 1];
-var inBackoff = (m, now) => {
-  const f = saneAt(m && m.failAt, now);
-  return !!f && now - f < backoffMs(m.failN);
-};
-var dueSince = (stamp2, ttl, now) => {
-  const t2 = saneAt(stamp2, now);
-  return !t2 || now - t2 >= ttl;
-};
-var indexMissing = (ixm, now) => {
-  const u = Number(ixm && ixm.missingUntil) || 0;
-  return u > now && u - now <= INDEX_MISSING_MS + CLOCK_SKEW_MS;
-};
-var _budget = { seq: -1, ms: CALL_BUDGET_MS2 };
-var callBudgetMs = () => _budget.seq === callSeq() ? _budget.ms : CALL_BUDGET_MS2;
-function tightenBudget(ms) {
-  _budget = { seq: callSeq(), ms: Math.min(callBudgetMs(), ms) };
-}
-var remaining2 = () => callStartedAt() + callBudgetMs() - Date.now();
-var budget = (max) => Math.max(1e3, Math.min(max, remaining2()));
-function read(name) {
-  const p = PARTS[name];
-  const m = getJson(p.meta);
-  const l0 = L0[name];
-  if (l0 && (!m || !m.h || m.h === l0.h)) return l0.v;
-  const t2 = getText(p.key);
-  if (t2 === null) return l0 ? l0.v : null;
-  let v;
-  try {
-    v = JSON.parse(t2);
-  } catch (_) {
-    v = null;
-  }
-  if (!p.shape(v)) {
-    remove(p.key);
-    return l0 ? l0.v : null;
-  }
-  L0[name] = { h: String(v.hash || m && m.h || ""), v };
-  return v;
-}
-function catalog() {
-  return read("catalog");
-}
-function matches() {
-  return read("matches");
-}
-function rev() {
-  const c = getJson(KEYS.catm), m = getJson(KEYS.matm);
-  return String(c && c.h || "-").slice(0, 8) + "." + String(m && m.h || "-").slice(0, 8);
-}
-function dataAges() {
-  const out = {};
-  for (const name of Object.keys(PARTS)) {
-    const m = getJson(PARTS[name].meta);
-    out[name] = m && m.h ? { checkedAt: Number(m.checkedAt) || 0, gen: Number(m.gen) || 0, src: m.src || "" } : null;
-  }
-  return out;
-}
-async function revalidate(opts) {
-  const o = opts || {};
-  if (o.budgetMs > 0) tightenBudget(o.budgetMs);
-  const want = Object.keys(PARTS).filter((n) => o[n]);
-  if (!want.length) return { changed: false, rev: rev() };
-  const metaH = (n) => {
-    const m = getJson(PARTS[n].meta);
-    return m && m.h || "";
-  };
-  const before = want.map(metaH);
-  const force = !!o.force;
-  await Promise.all(want.map((n) => once("rv:" + n, () => revalPart(n, force), { force }).catch((e) => {
-    log5("revalidate " + n + " failed: " + (e && (e.code || e.message) || e));
-  })));
-  const changed2 = want.some((n, i) => metaH(n) !== before[i]);
-  return { changed: changed2, rev: rev() };
-}
-async function revalPart(name, force) {
-  const now = Date.now();
-  const stored = !!read(name);
-  const ixm = getJson(KEYS.ixm) || {};
-  if (!indexMissing(ixm, now)) {
-    const ix = await once(force ? "ix!" : "ix", () => probeIndex(force));
-    if (ix.ok) {
-      const entry = ix.index[name];
-      if (entry) {
-        const m = getJson(PARTS[name].meta) || {};
-        if (stored && m.h && m.h.slice(0, 12) === entry.h) {
-          if (ix.probed) patchMeta(name, (cur) => cur.h === m.h ? { ...cur, src: "raw", checkedAt: now, failAt: 0, failN: 0 } : null);
-          return;
-        }
-        const r = await fetchPart(name, entry.h, force || !stored, !!ix.probed);
-        if (r === "ok" || stored) return;
-      }
-    } else if (!ix.missing && stored && lastGoodOnIndexError(force)) {
-      return;
-    }
-  }
-  await releasePart(name, force);
-}
-function lastGoodOnIndexError(force) {
-  if (force || !parseIndex(getText(KEYS.ix))) return false;
-  const ixm = getJson(KEYS.ixm) || {};
-  return (ixm.failN | 0) < INDEX_FAILS_BEFORE_RELEASE;
-}
-function versionLe(a, b) {
-  const pa = String(a || "0").split(".").map((x) => parseInt(x, 10) || 0);
-  const pb = String(b || "0").split(".").map((x) => parseInt(x, 10) || 0);
-  for (let i = 0; i < 3; i++) {
-    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0);
-  }
-  return true;
-}
-function parseIndex(text2) {
-  if (typeof text2 !== "string" || !text2) return null;
-  let j;
-  try {
-    j = JSON.parse(text2);
-  } catch (_) {
-    return null;
-  }
-  if (!j || typeof j !== "object" || j.schema !== SCHEMA) return null;
-  if (j.minPlugin && !versionLe(j.minPlugin, PLUGIN_VERSION)) return null;
-  const out = { probeS: Number(j.probeS) || 300 };
-  for (const k of Object.keys(PARTS)) {
-    const e = j[k];
-    if (e && typeof e === "object" && H12.test(String(e.h || ""))) out[k] = { h: String(e.h) };
-  }
-  if (j.live && typeof j.live === "object") out.live = j.live;
-  return out;
-}
-var probeMsOf = (ix) => Math.min(3600, Math.max(60, Number(ix && ix.probeS) || 300)) * 1e3;
-async function probeIndex(force) {
-  const now = Date.now();
-  const ixm = getJson(KEYS.ixm) || {};
-  if (indexMissing(ixm, now)) return { ok: false, missing: true };
-  const storedText = getText(KEYS.ix);
-  const stored = parseIndex(storedText);
-  const due = force || (!stored || dueSince(ixm.checkedAt, probeMsOf(stored), now)) && !inBackoff(ixm, now);
-  if (!due) return stored ? { ok: true, index: stored, probed: false } : { ok: false, missing: false };
-  if (remaining2() < 1e3) return stored ? { ok: true, index: stored, probed: false } : { ok: false, missing: false };
-  const r = await condGet(DATA_BASE + "index.json", {
-    etag: stored ? ixm.etag : "",
-    lm: stored ? ixm.lm : "",
-    timeoutMs: budget(stored ? 3e3 : 6e3)
-  });
-  if (r.status === 304 && stored) {
-    setJson(KEYS.ixm, { ...ixm, checkedAt: now, failAt: 0, failN: 0, missingUntil: 0 });
-    return { ok: true, index: stored, probed: true };
-  }
-  if (r.status === 200) {
-    const ix = parseIndex(r.text);
-    if (!ix) {
-      log5("index unusable (schema/minPlugin): Release for 6 h");
-      setJson(KEYS.ixm, { ...ixm, checkedAt: now, missingUntil: now + INDEX_MISSING_MS });
-      return { ok: false, missing: true };
-    }
-    if (r.text !== storedText) setText(KEYS.ix, r.text);
-    setJson(KEYS.ixm, { etag: r.etag || "", lm: r.lm || "", checkedAt: now, missingUntil: 0, failAt: 0, failN: 0 });
-    return { ok: true, index: ix, probed: true };
-  }
-  if (r.code === 404) {
-    log5("index 404: Release for 6 h");
-    setJson(KEYS.ixm, { ...ixm, checkedAt: now, missingUntil: now + INDEX_MISSING_MS });
-    return { ok: false, missing: true };
-  }
-  log5("index failed: " + r.code);
-  setJson(KEYS.ixm, { ...ixm, failAt: now, failN: (ixm.failN | 0) + 1 });
-  return { ok: false, missing: false };
-}
-async function fetchPart(name, h, force, authoritative) {
-  const p = PARTS[name];
-  const now = Date.now();
-  const m = getJson(p.meta) || {};
-  if (!force && m.failH === h && inBackoff(m, now)) return "skip";
-  if (remaining2() < 1e3) return "skip";
-  const r = await condGet(DATA_BASE + "v2/" + p.dir + "/" + h + ".json", { timeoutMs: budget(8e3) });
-  let v = null, why4 = "";
-  if (r.status === 200) {
-    try {
-      v = JSON.parse(r.text);
-    } catch (_) {
-      why4 = "parse";
-    }
-    if (v) {
-      const errs = p.validate(v);
-      if (errs.length) why4 = "invalid: " + errs.slice(0, 3).join("; ");
-      else if (canonicalHash(v, sha256) !== v.hash || String(v.hash).slice(0, 12) !== h) why4 = "hash mismatch";
-    }
-  } else {
-    why4 = "http " + r.code;
-    if (r.code === 404) {
-      const ixm = getJson(KEYS.ixm) || {};
-      const ix = parseIndex(getText(KEYS.ix));
-      setJson(KEYS.ixm, { ...ixm, checkedAt: now - probeMsOf(ix) + PART_RETRY_MS });
-    }
-  }
-  if (!why4 && !v) why4 = "not an object";
-  if (!why4) why4 = commit(name, r.text, v, { src: "raw", etag: "", lm: "", checkedAt: now }, authoritative);
-  if (why4) {
-    log5(name + " v2/" + p.dir + "/" + h + " failed: " + why4);
-    patchMeta(name, (cur) => ({ ...cur, failH: h, failAt: now, failN: (cur.failN | 0) + 1 }));
-    return "fail";
-  }
-  return "ok";
-}
-async function releasePart(name, force) {
-  const p = PARTS[name];
-  const now = Date.now();
-  const m = getJson(p.meta) || {};
-  const have = read(name);
-  const rebuild = !!have && m.src === "rel" && (Number(m.b) || 0) < (p.build || 0);
-  const due = force || !have || (rebuild || dueSince(m.checkedAt, p.relTtl, now)) && !inBackoff(m, now);
-  if (!due || remaining2() < 1e3) return;
-  const fromRel = !!have && m.src === "rel" && !rebuild;
-  const r = await condGet(RELEASE_BASE + "/" + p.asset, {
-    etag: fromRel ? m.etag : "",
-    lm: fromRel ? m.lm : "",
-    // Kino applies the timeout per hop (github.com 302, then the asset): keep two hops inside the call budget.
-    timeoutMs: budget(Math.min(have ? 5e3 : 8e3, Math.floor(remaining2() / 2)))
-  });
-  if (r.status === 304 && fromRel) {
-    patchMeta(name, (cur) => cur.h === m.h ? { ...cur, checkedAt: now, failAt: 0, failN: 0 } : null);
-    return;
-  }
-  let v = null, why4 = "";
-  if (r.status === 200) {
-    let legacy = null;
-    try {
-      legacy = JSON.parse(r.text);
-    } catch (_) {
-      why4 = "parse";
-    }
-    if (legacy) {
-      try {
-        v = seal(p.fromLegacy(legacy), Number(legacy.generatedAt) || 0, sha256);
-        const errs = p.validate(v);
-        if (errs.length) why4 = "invalid: " + errs.slice(0, 3).join("; ");
-      } catch (e) {
-        why4 = "convert: " + (e && e.message || e);
-      }
-    }
-  } else {
-    why4 = "http " + r.code;
-  }
-  if (!why4 && !v) why4 = "not an object";
-  if (!why4) why4 = commit(name, JSON.stringify(v), v, { src: "rel", etag: r.etag || "", lm: r.lm || "", checkedAt: now, b: p.build || 0 }, false);
-  if (why4) {
-    log5(name + " release failed: " + why4);
-    patchMeta(name, (cur) => ({ ...cur, failAt: now, failN: (cur.failN | 0) + 1 }));
-  }
-}
-function patchMeta(name, fn) {
-  const p = PARTS[name];
-  const cur = getJson(p.meta) || {};
-  const next = fn(cur);
-  if (next) setJson(p.meta, next);
-}
-function commit(name, text2, v, fields, authoritative) {
-  const p = PARTS[name];
-  const now = Date.now();
-  const cur = getJson(p.meta) || {};
-  const gen2 = Number(v.gen) || 0;
-  if (cur.h && cur.h !== v.hash) {
-    if (_committedIn[name] !== callSeq() && saneAt(cur.writtenAt, now) > callStartedAt()) {
-      return "another runtime stored a newer copy after this call began";
-    }
-    if (!authoritative && (Number(cur.gen) || 0) > gen2) return "older than the stored copy (gen " + gen2 + " < " + cur.gen + ")";
-  }
-  const have = read(name);
-  const same2 = !!have && have.hash === v.hash;
-  if (!same2 && !setText(p.key, text2)) {
-    if (!have) L0[name] = { h: v.hash, v };
-    return "text not stored (storage refused it; " + (have ? "the stored copy stays" : "kept in memory only") + ")";
-  }
-  setJson(p.meta, {
-    h: v.hash,
-    gen: Math.max(gen2, cur.h === v.hash ? Number(cur.gen) || 0 : 0),
-    etag: fields.etag || "",
-    lm: fields.lm || "",
-    src: fields.src,
-    checkedAt: fields.checkedAt,
-    writtenAt: now,
-    failAt: 0,
-    failN: 0,
-    ...fields.b ? { b: fields.b } : {}
-  });
-  _committedIn[name] = callSeq();
-  L0[name] = { h: v.hash, v };
-  return "";
-}
-async function loadFallbackSection(name) {
-  if (_fallback.has(name)) return true;
-  const failedAt = _fallbackFailAt.get(name) || 0;
-  if (failedAt && Date.now() - failedAt < FALLBACK_RETRY_MS) return false;
-  const left = remaining2();
-  if (left < FALLBACK_MIN_MS) return false;
-  let data;
-  try {
-    data = await authed("GET", `/section/${encodeURIComponent(name)}?page=1&size=30`, void 0, Math.min(FALLBACK_MAX_MS, left));
-  } catch (e) {
-    _fallbackFailAt.set(name, Date.now());
-    throw e;
-  }
-  const body = fromLegacyHome({ sections: { [name]: data } }, { poster: "recommended" });
-  if (!body.sections[name]) return false;
-  _fallback.set(name, body);
-  return true;
-}
-function fallbackSectionView(name) {
-  const b = _fallback.get(name);
-  return b ? sectionView(b, name) : null;
-}
 
 // src/sources/m3u.js
+init_flight();
+init_adult();
 var STATE_PREFIX = "o2:m3u:";
 var STATE_TTL_MS = 7 * 24 * 3600 * 1e3;
 var KEPT_HEADERS = { "user-agent": "User-Agent", referer: "Referer", referrer: "Referer", origin: "Origin", cookie: "Cookie" };
@@ -5057,7 +3951,18 @@ function makeM3U(cfg) {
   };
 }
 
+// src/sources/index.js
+init_xuper();
+
+// src/sources/supertv.js
+init_liveGate();
+init_flight();
+init_store();
+
 // src/sources/xtream.js
+init_liveGate();
+init_flight();
+init_adult();
 var SEP = "";
 var MIME = { m3u8: "application/vnd.apple.mpegurl", ts: "video/mp2t" };
 var H2 = 60 * 60 * 1e3;
@@ -5435,6 +4340,8 @@ function isFootball(name) {
 }
 
 // src/liveMap.js
+init_adult();
+init_config();
 var MAX_EXPOSED = 90;
 var PASS_CAP = { xuper: 24 };
 var PASS_CAP_DEFAULT = 6;
@@ -5732,27 +4639,27 @@ function analyse(srcId, cat) {
 function rules(srcId, cat, raw) {
   const n0 = fold(raw).replace(/\s+/g, " ").trim();
   const cc = countryOf(srcId, raw, n0);
-  const at2 = (v) => ({ v, cc });
-  if (cat.adult === true || isAdultTitle(raw)) return at2("v.adult");
+  const at = (v) => ({ v, cc });
+  if (cat.adult === true || isAdultTitle(raw)) return at("v.adult");
   const o = OVERRIDES[srcId] && OVERRIDES[srcId][String(cat.id)];
-  if (o) return at2(o);
-  if (srcId === "xuper" && cat.title && typeof cat.title === "object" && cat.title.en === "All channels") return at2("v.all.xuper");
-  if (EVENT_SOURCES.has(srcId)) return at2("v.events");
+  if (o) return at(o);
+  if (srcId === "xuper" && cat.title && typeof cat.title === "object" && cat.title.en === "All channels") return at("v.all.xuper");
+  if (EVENT_SOURCES.has(srcId)) return at("v.events");
   const n = n0.replace(/[^a-z0-9+&/ ]+/g, " ").replace(/\s+/g, " ").trim();
-  if (EVENTS.test(n) && !REPLAY.test(n)) return at2("v.events");
+  if (EVENTS.test(n) && !REPLAY.test(n)) return at("v.events");
   const football = FOOTBALL.test(n) || SPORT_BRANDS.test(n);
   const other = OTHER_SPORT.test(n);
   if (SPORT_SOURCES.has(srcId) || football || other || SPORT_GENERIC.test(n)) {
-    if (cc && SPORT_CC.has(cc)) return at2("v.sp." + cc);
-    if (cc === "eu") return at2("v.sp.eu");
-    if (!cc && srcId === "supertv") return at2("v.sp.world");
-    if (!cc || LATAM_CC.has(cc)) return at2(other && !football && !SPORT_GENERIC.test(n) ? "v.othersp" : "v.sports");
-    return at2("v.sp.world");
+    if (cc && SPORT_CC.has(cc)) return at("v.sp." + cc);
+    if (cc === "eu") return at("v.sp.eu");
+    if (!cc && srcId === "supertv") return at("v.sp.world");
+    if (!cc || LATAM_CC.has(cc)) return at(other && !football && !SPORT_GENERIC.test(n) ? "v.othersp" : "v.sports");
+    return at("v.sp.world");
   }
-  for (const [vid, re] of THEMES) if (re.test(n)) return at2(vid);
-  if (cc === "world" || cc === "eu") return at2("v.intl");
-  if (cc && COUNTRY_IDS.has(cc)) return at2("v." + cc);
-  return at2(null);
+  for (const [vid, re] of THEMES) if (re.test(n)) return at(vid);
+  if (cc === "world" || cc === "eu") return at("v.intl");
+  if (cc && COUNTRY_IDS.has(cc)) return at("v." + cc);
+  return at(null);
 }
 var localOf = (v) => lang() === "en" ? v.en : v.es;
 function rawTitle(t2) {
@@ -6008,7 +4915,7 @@ var HOST_ALLOWLIST = /* @__PURE__ */ new Set([
   "wickediptv.live",
   "xvisnet.xyz"
 ]);
-function log6(m) {
+function log5(m) {
   try {
     kino.log("supertv: " + m);
   } catch (_) {
@@ -6066,7 +4973,7 @@ function writeStv(name, value) {
   const all = readStv();
   const theirs = all[name];
   if (theirs && !wrote.names.has(name) && saneAt(theirs.at) > callStartedAt()) {
-    log6(name + " not saved (a newer one exists)");
+    log5(name + " not saved (a newer one exists)");
     return;
   }
   if (theirs && JSON.stringify(theirs) === JSON.stringify(value)) return;
@@ -6131,7 +5038,7 @@ async function bootstrap() {
     return await once("stv:boot", fetchBoot);
   } catch (e) {
     if (servers.length && age < BOOT_MAX_STALE_MS) {
-      log6("bootstrap failed, using the stored servers: " + (e && (e.code || e.message) || e));
+      log5("bootstrap failed, using the stored servers: " + (e && (e.code || e.message) || e));
       return servers;
     }
     throw e;
@@ -6208,7 +5115,7 @@ function saveStvs(changes, marks) {
   for (const name of Object.keys(changes || {})) {
     const theirs = all[name];
     if (theirs && !wroteS.names.has(name) && saneAt(theirs.at) > callStartedAt()) {
-      log6(name + " not saved (a newer one exists)");
+      log5(name + " not saved (a newer one exists)");
       continue;
     }
     saved.add(name);
@@ -6220,7 +5127,7 @@ function saveStvs(changes, marks) {
   for (const [field, ttl] of Object.entries(MARKS)) {
     const keys2 = marks && Array.isArray(marks[field]) ? [...new Set(marks[field])] : [];
     if (!keys2.length) continue;
-    const kept = Object.entries(all[field] && typeof all[field] === "object" ? all[field] : {}).filter(([k, at2]) => now - saneAt(at2) < ttl && !keys2.includes(k));
+    const kept = Object.entries(all[field] && typeof all[field] === "object" ? all[field] : {}).filter(([k, at]) => now - saneAt(at) < ttl && !keys2.includes(k));
     for (const k of keys2) kept.push([k, now]);
     all[field] = Object.fromEntries(kept.sort((a, b) => b[1] - a[1]).slice(0, MARKS_MAX));
     dirty = true;
@@ -6232,8 +5139,8 @@ function saveStvs(changes, marks) {
   return saved;
 }
 var marked = (all, acc, now) => Object.entries(MARKS).some(([field, ttl]) => {
-  const at2 = all[field] && typeof all[field] === "object" ? saneAt(all[field][accountKey(acc)]) : 0;
-  return !!at2 && now - at2 < ttl;
+  const at = all[field] && typeof all[field] === "object" ? saneAt(all[field][accountKey(acc)]) : 0;
+  return !!at && now - at < ttl;
 });
 function slotOf(all, name) {
   const s = all[name];
@@ -6276,7 +5183,7 @@ function notePrimary(acc, raw, shaped) {
     const s = slotOf(all, name);
     const sfp = s && readSketch(s.sk);
     if (s && (accKey2(s) === accKey2(acc) || sfp && samePanel(sfp, fp, false))) {
-      log6(name + ": " + hostnameOf(s.url) + " released (the primary is on its panel now)");
+      log5(name + ": " + hostnameOf(s.url) + " released (the primary is on its panel now)");
       changes[name] = { none: 1, at: now, n: 0 };
     }
   }
@@ -6317,7 +5224,7 @@ async function slotCandidates(net) {
     return await bootstrap();
   } catch (e) {
     if (!servers.length) throw e;
-    log6("bootstrap failed (" + why2(e) + "); the slots search the stored list");
+    log5("bootstrap failed (" + why2(e) + "); the slots search the stored list");
     return servers;
   }
 }
@@ -6353,7 +5260,7 @@ async function searchSlots(ctx) {
     if (net <= 0) throw e;
     const now2 = Date.now();
     for (const n of free) if (!inSearchBackoff(before[n], now2)) out.none[n] = noneAfter(before[n], now2);
-    log6("slots: no server list to search (" + why2(e) + ")");
+    log5("slots: no server list to search (" + why2(e) + ")");
     return out;
   }
   const now = Date.now();
@@ -6421,17 +5328,17 @@ async function searchFor(name, ctx) {
   if (c) {
     const rec = { server: c.acc.url, user: c.acc.username, pass: c.acc.password, at: Date.now(), sk: sketchOf(c.fp) };
     if (!saveStvs({ [name]: rec }).has(name)) throw deferred(name + ": another runtime stored a newer account");
-    log6(name + ": " + hostnameOf(c.acc.url) + " (another panel; " + c.cats.length + " categories)");
+    log5(name + ": " + hostnameOf(c.acc.url) + " (another panel; " + c.cats.length + " categories)");
     return c;
   }
   const none = r.none[name];
   if (none && saveStvs({ [name]: none }).has(name)) {
-    log6(name + ": no other panel fits (" + r.probed + " probed); next search in " + Math.round(SEARCH_BACKOFF_MS[Math.min(none.n, SEARCH_BACKOFF_MS.length) - 1] / H3) + " h");
+    log5(name + ": no other panel fits (" + r.probed + " probed); next search in " + Math.round(SEARCH_BACKOFF_MS[Math.min(none.n, SEARCH_BACKOFF_MS.length) - 1] / H3) + " h");
   }
   throw deferred(name + ": no account on another panel");
 }
 function release2(name, acc, reason, bad) {
-  log6(name + ": " + hostnameOf(acc.url) + " released (" + reason + ")");
+  log5(name + ": " + hostnameOf(acc.url) + " released (" + reason + ")");
   saveStvs({ [name]: { none: 1, at: Date.now(), n: 0 } }, bad ? { bad: [accountKey(acc)] } : null);
 }
 function renewSlot(name, acc, fp) {
@@ -6446,12 +5353,12 @@ function noteUnreachable(name, acc) {
   const all = readStvs();
   const s = all[name];
   if (!s || s.none || s.server !== acc.url || s.user !== acc.username) return;
-  const first = s.soft ? saneAt(s.soft.at) : 0;
-  if (first && Date.now() - first >= SOFT_GAP_MS) {
-    release2(name, acc, "unreachable twice, " + Math.round((Date.now() - first) / M) + " min apart", false);
+  const first2 = s.soft ? saneAt(s.soft.at) : 0;
+  if (first2 && Date.now() - first2 >= SOFT_GAP_MS) {
+    release2(name, acc, "unreachable twice, " + Math.round((Date.now() - first2) / M) + " min apart", false);
     return;
   }
-  if (!first) saveStvs({ [name]: { ...s, soft: { at: Date.now() } } });
+  if (!first2) saveStvs({ [name]: { ...s, soft: { at: Date.now() } } });
 }
 async function slotCategories(name, ctx, kit) {
   const allow = leanSearch(ctx) ? 0 : Math.max(0, Number(typeof ctx.searchProbes === "function" ? ctx.searchProbes() : 0) || 0);
@@ -6534,6 +5441,8 @@ var supertv2 = slot("s2", "supertv2", "SuperTV Deportes 2");
 var supertv3 = slot("s3", "supertv3", "SuperTV Deportes 3");
 
 // src/sources/caracol.js
+init_liveGate();
+init_config();
 var en = () => lang() === "en";
 var BASE = "https://middleware.ditu.caracoltv.com/AGL/1.6/A/ENG/ANDROID/ALL";
 var LICENSE = BASE + "/CONTENT/LICENSE";
@@ -6691,6 +5600,8 @@ var caracol = {
 var caracol_default = caracol;
 
 // src/sources/tvenvivo.js
+init_liveGate();
+init_config();
 var BASE2 = "https://www.tvenvivo.org";
 var HLS2 = "application/vnd.apple.mpegurl";
 var CATALOG = [
@@ -6909,8 +5820,8 @@ var tvenvivo = {
         save();
       }
     }
-    const first = skinOf(known);
-    for (const skin of [first, ...SKINS.filter((s) => s !== first)]) {
+    const first2 = skinOf(known);
+    for (const skin of [first2, ...SKINS.filter((s) => s !== first2)]) {
       let out = null, player = null;
       try {
         player = await playerOf(canal, skin);
@@ -6934,6 +5845,9 @@ var tvenvivo = {
 var tvenvivo_default = tvenvivo;
 
 // src/sources/cablevisionhd.js
+init_liveGate();
+init_store();
+init_config();
 var BASE3 = "https://cablevisionhd.com";
 var EMBED_HEADERS = { Referer: "https://www.cablevisionhd.com/", "Sec-Fetch-Dest": "iframe" };
 var UA2 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:101.0) Gecko/20100101 Firefox/101.0";
@@ -7121,6 +6035,8 @@ var cablevisionhd = {
 var cablevisionhd_default = cablevisionhd;
 
 // src/sources/futbollibre.js
+init_liveGate();
+init_flight();
 var PRIMARY = "https://futbollibregol.org";
 var BACKUP1 = "https://verfutbol.pro";
 var BACKUP2 = "https://futbol-libre.app";
@@ -7129,7 +6045,7 @@ var IMG2 = "https://img.wqxag.com";
 var HOUR = 36e5;
 var AGENDA_BUDGET_MS = 1e4;
 var VERIFY_TIMEOUT_MS = 2500;
-var log7 = (m) => {
+var log6 = (m) => {
   try {
     if (typeof kino !== "undefined" && kino.log) kino.log(m);
   } catch {
@@ -7261,18 +6177,18 @@ async function loadAgenda() {
   let answered = false;
   let last = "";
   for (const fn of [agendaPrimary, agendaBackup1, agendaBackup2]) {
-    const left = Math.min(until - Date.now(), remaining());
-    if (left < 1e3) {
+    const left2 = Math.min(until - Date.now(), remaining());
+    if (left2 < 1e3) {
       last = last || "no time left";
       break;
     }
     try {
-      const kept = upcoming(await fn(left));
+      const kept = upcoming(await fn(left2));
       answered = true;
       if (kept.length) return kept;
     } catch (e) {
       last = String(e && (e.code || e.message) || e);
-      log7("agenda failed: " + last);
+      log6("agenda failed: " + last);
     }
   }
   if (answered) return [];
@@ -7438,12 +6354,12 @@ var conn = {
     let sawOffline = false;
     let slow = "";
     for (const token of tokens) {
-      const left = Math.min(18e3 - (Date.now() - started), remaining());
-      if (left < 2500) break;
+      const left2 = Math.min(18e3 - (Date.now() - started), remaining());
+      if (left2 < 2500) break;
       try {
-        const url = await runToken(token, Math.min(8e3, left - 1500));
+        const url = await runToken(token, Math.min(8e3, left2 - 1500));
         if (!url) {
-          log7("player " + token.split(".")[0] + ": sin direcci\xF3n");
+          log6("player " + token.split(".")[0] + ": sin direcci\xF3n");
           continue;
         }
         const verdict = await verify(url);
@@ -7457,7 +6373,7 @@ var conn = {
         }
         return { url, mime: "application/vnd.apple.mpegurl" };
       } catch (e) {
-        log7("player " + token.split(".")[0] + " fall\xF3: " + (e && e.message));
+        log6("player " + token.split(".")[0] + " fall\xF3: " + (e && e.message));
       }
     }
     if (slow) return { url: slow, mime: "application/vnd.apple.mpegurl" };
@@ -7467,6 +6383,9 @@ var conn = {
 var futbollibre_default = conn;
 
 // src/sources/stremio.js
+init_liveGate();
+init_flight();
+init_config();
 var HLS3 = "application/vnd.apple.mpegurl";
 var DASH2 = "application/dash+xml";
 var TS2 = "video/mp2t";
@@ -7755,6 +6674,9 @@ var nuvio_sports_default = makeStremio({
 });
 
 // src/sources/deportv.js
+init_liveGate();
+init_flight();
+init_store();
 var HOST2 = "https://elcanaldeportivo.org";
 var PLAYER_HOSTS = /* @__PURE__ */ new Set(["siempreon.shop", "xstream.st"]);
 var MAX_FRAMES = 4;
@@ -7866,26 +6788,26 @@ function channelsOf(match, categoryId) {
   }
   return out;
 }
-function categoriesOf2(matches2, now) {
+function categoriesOf2(matches, now) {
   const leagues = [];
-  for (const m of matches2) {
+  for (const m of matches) {
     if (!(m.utc > now - ON_AIR_MS && m.utc < now + LEAGUE_AHEAD_MS)) continue;
     const id = leagueId(m.league);
     if (!leagues.some((l) => l.id === id)) leagues.push({ id, title: m.league });
   }
   return [{ id: TODAY_ID, title: TODAY_TITLE }, ...leagues].slice(0, MAX_CATS2);
 }
-function listOf(matches2, categoryId, now) {
-  const picked = categoryId === TODAY_ID ? matches2.filter((m) => m.utc > now - ON_AIR_MS && m.utc < now + DAY_MS) : matches2.filter((m) => leagueId(m.league) === categoryId && m.utc > now - ON_AIR_MS && m.utc < now + LEAGUE_AHEAD_MS);
+function listOf(matches, categoryId, now) {
+  const picked = categoryId === TODAY_ID ? matches.filter((m) => m.utc > now - ON_AIR_MS && m.utc < now + DAY_MS) : matches.filter((m) => leagueId(m.league) === categoryId && m.utc > now - ON_AIR_MS && m.utc < now + LEAGUE_AHEAD_MS);
   const out = [];
   for (const m of picked) for (const ch of channelsOf(m, categoryId)) out.push(ch);
   return out.slice(0, 200);
 }
-function storeAll(ctx, matches2, now, except) {
-  const cats = categoriesOf2(matches2, now);
+function storeAll(ctx, matches, now, except) {
+  const cats = categoriesOf2(matches, now);
   if (ctx && typeof ctx.setCats === "function") ctx.setCats(cats);
   if (ctx && typeof ctx.putList === "function") {
-    for (const c of cats) if (c.id !== except) ctx.putList(c.id, listOf(matches2, c.id, now));
+    for (const c of cats) if (c.id !== except) ctx.putList(c.id, listOf(matches, c.id, now));
   }
   return cats;
 }
@@ -7896,18 +6818,18 @@ var conn2 = {
   sharedFetch: true,
   // one schedule stores every category's list: one fetch unit for src/live.js's plan
   async categories(ctx) {
-    const matches2 = await schedule(ctx);
+    const matches = await schedule(ctx);
     const now = Date.now();
-    const cats = categoriesOf2(matches2, now);
-    if (ctx && typeof ctx.putList === "function") for (const c of cats) ctx.putList(c.id, listOf(matches2, c.id, now));
+    const cats = categoriesOf2(matches, now);
+    if (ctx && typeof ctx.putList === "function") for (const c of cats) ctx.putList(c.id, listOf(matches, c.id, now));
     return cats;
   },
   async channels(categoryId, ctx) {
-    const matches2 = await schedule(ctx);
+    const matches = await schedule(ctx);
     const now = Date.now();
     const cat = String(categoryId);
-    storeAll(ctx, matches2, now, cat);
-    return listOf(matches2, cat, now);
+    storeAll(ctx, matches, now, cat);
+    return listOf(matches, cat, now);
   },
   async resolve(channelId) {
     const base = String(channelId || "").split("~")[0];
@@ -8076,7 +6998,14 @@ var SOURCES = [
   supertv3
 ];
 
+// src/live.js
+init_flight();
+init_liveGate();
+
 // src/liveStore.js
+init_store();
+init_flight();
+init_config();
 var LC_KEY = "o2:lc";
 var LM_KEY = "o2:lm";
 var LIST_PREFIX = "o2:ll:";
@@ -8085,7 +7014,7 @@ var FAIL_BACKOFF_MS = 10 * 60 * 1e3;
 var CATS_BACKOFF_MS = [10, 30, 60, 180].map((m) => m * 60 * 1e3);
 var MAX_TTL_MS = 30 * 24 * 3600 * 1e3;
 var TOMBSTONE_MS = 24 * 3600 * 1e3;
-function log8(m) {
+function log7(m) {
   try {
     kino.log("liveStore: " + m);
   } catch (_) {
@@ -8123,18 +7052,18 @@ var deferring = () => deferSeq === callSeq();
 function meta() {
   const seq2 = callSeq();
   if (!metaCache || metaCache.seq !== seq2) {
-    const left = metaCache && metaCache.dirty ? metaCache : null;
+    const left2 = metaCache && metaCache.dirty ? metaCache : null;
     if (!deferring()) flushMeta();
     metaCache = { seq: seq2, value: readMeta(), touched: /* @__PURE__ */ new Set(), dirty: false };
-    if (left && deferring()) carry(left);
+    if (left2 && deferring()) carry(left2);
   }
   return metaCache;
 }
-function carry(left) {
+function carry(left2) {
   const m = metaCache;
-  for (const t2 of left.touched) {
+  for (const t2 of left2.touched) {
     const kind = t2.slice(0, 1), id = t2.slice(2);
-    const mine = left.value[kind][id], theirs = m.value[kind][id];
+    const mine = left2.value[kind][id], theirs = m.value[kind][id];
     if (!mine) continue;
     if (theirs && saneAt(theirs.at) > saneAt(mine.at)) {
       if (kind === "l") {
@@ -8225,7 +7154,7 @@ function catsInBackoff(src, now) {
 function setCats(src, cats) {
   const now = Date.now();
   if (newerElsewhere("c", src)) {
-    log8(src + ": categories skipped (a newer write exists)");
+    log7(src + ": categories skipped (a newer write exists)");
     return false;
   }
   const stored = getJson(LC_KEY);
@@ -8246,35 +7175,35 @@ function failCats(src) {
   touch("c", src, { at: saneAt(c.at), failAt: Date.now(), failN: n, v: PLUGIN_VERSION });
   return catsBackoffMs(n);
 }
-var L02 = /* @__PURE__ */ new Map();
+var L0 = /* @__PURE__ */ new Map();
 var l0Chars = 0;
 function l0Get(key) {
-  const e = L02.get(key);
+  const e = L0.get(key);
   if (!e) return null;
-  L02.delete(key);
-  L02.set(key, e);
+  L0.delete(key);
+  L0.set(key, e);
   return e;
 }
 function l0Put(key, items, chars, h) {
-  const old2 = L02.get(key);
+  const old2 = L0.get(key);
   if (old2) {
     l0Chars -= old2.chars;
-    L02.delete(key);
+    L0.delete(key);
   }
   if (chars > L0_MAX_CHARS) return;
-  L02.set(key, { items, chars, h });
+  L0.set(key, { items, chars, h });
   l0Chars += chars;
-  while (l0Chars > L0_MAX_CHARS && L02.size) {
-    const [k, e] = L02.entries().next().value;
-    L02.delete(k);
+  while (l0Chars > L0_MAX_CHARS && L0.size) {
+    const [k, e] = L0.entries().next().value;
+    L0.delete(k);
     l0Chars -= e.chars;
   }
 }
 function l0Drop(key) {
-  const old2 = L02.get(key);
+  const old2 = L0.get(key);
   if (old2) {
     l0Chars -= old2.chars;
-    L02.delete(key);
+    L0.delete(key);
   }
 }
 function listMeta(key) {
@@ -8331,7 +7260,7 @@ function writeTexts() {
     }
     if (mine.h !== p.h) continue;
     if (setText(LIST_PREFIX + key, p.text, { ttlMs: p.ttlMs })) continue;
-    log8(key + ": list not stored (" + p.text.length + " chars), kept in memory only");
+    log7(key + ": list not stored (" + p.text.length + " chars), kept in memory only");
     remove(LIST_PREFIX + key);
     if (mine.w) {
       m.value.l[key] = { ...mine, w: 0 };
@@ -8364,25 +7293,25 @@ function getList(key) {
 function putList(key, items, opts) {
   const o = opts || {};
   const now = Date.now();
-  const at2 = o.partial ? Math.max(1, now - Math.max(0, Number(o.freshMs) || 0) - 1) : now;
+  const at = o.partial ? Math.max(1, now - Math.max(0, Number(o.freshMs) || 0) - 1) : now;
   const text2 = JSON.stringify(items);
   const h = sha1(text2);
   const m = listMeta(key);
   if (newerElsewhere("l", key)) {
     const cur = getList(key);
     if (cur) {
-      log8(key + ": list skipped (a newer write exists)");
+      log7(key + ": list skipped (a newer write exists)");
       return { ...cur, changed: false };
     }
   }
   const ttlMs = ttlOf(o.maxStaleMs);
-  const l0 = L02.get(key);
+  const l0 = L0.get(key);
   const have = m && m.h === h && (l0 && l0.h === h || readText(key) !== null);
   let w = m ? m.w : 0;
   if (!have || renewDue(m, ttlMs, now)) {
     if (writeText(key, text2, ttlMs, h)) w = now;
     else {
-      log8(key + ": list not stored (" + text2.length + " chars), kept in memory only");
+      log7(key + ": list not stored (" + text2.length + " chars), kept in memory only");
       if (!have) {
         removeText(key);
         w = 0;
@@ -8390,8 +7319,8 @@ function putList(key, items, opts) {
     }
   }
   l0Put(key, items, text2.length, h);
-  touch("l", key, { at: at2, h, n: items.length, w, failAt: 0, failN: 0, ...o.partial ? { p: 1 } : {} });
-  return { items, h, at: at2, changed: !have };
+  touch("l", key, { at, h, n: items.length, w, failAt: 0, failN: 0, ...o.partial ? { p: 1 } : {} });
+  return { items, h, at, changed: !have };
 }
 function touchList(key, opts) {
   const m = listMeta(key);
@@ -8412,7 +7341,7 @@ function failList(key) {
   const m = listMeta(key) || { at: 0, h: "", n: 0, w: 0, failN: 0 };
   touch("l", key, { at: m.at, h: m.h, n: m.n, w: m.w, failAt: Date.now(), failN: (m.failN || 0) + 1, ...m.p ? { p: 1 } : {} });
 }
-function inBackoff2(failAt, now) {
+function inBackoff(failAt, now) {
   const t2 = now || Date.now();
   const f = saneAt(failAt, t2);
   return !!f && t2 - f < FAIL_BACKOFF_MS;
@@ -8427,7 +7356,7 @@ function dropLists(src) {
     touch("l", key, { at: now, h: "", n: 0, w: 0, failAt: 0, failN: 0 });
     n++;
   }
-  if (n) log8(src + ": dropped " + n + " stored lists");
+  if (n) log7(src + ": dropped " + n + " stored lists");
   return n;
 }
 function listKeysOf(src) {
@@ -8452,8 +7381,8 @@ function markResolved(key, member, streak) {
   lastKey = key;
 }
 var LH_KEY = "o2:lh";
-var MIN3 = 60 * 1e3;
-var HOUR2 = 60 * MIN3;
+var MIN2 = 60 * 1e3;
+var HOUR2 = 60 * MIN2;
 var DAY = 24 * HOUR2;
 var LH_TTL_MS = 7 * DAY;
 var SOURCE_KEEP_MS = 7 * DAY;
@@ -8566,8 +7495,8 @@ function noteRedirectingScope(scope) {
 }
 function isRedirectingScope(scope) {
   if (!scope) return false;
-  const at2 = saneAt(health().r[hk(scope)]);
-  return !!at2 && Date.now() - at2 < REDIRECT_KEEP_MS;
+  const at = saneAt(health().r[hk(scope)]);
+  return !!at && Date.now() - at < REDIRECT_KEEP_MS;
 }
 function pruneHealth(h, now) {
   for (const id of Object.keys(h.s)) if (now - saneAt(h.s[id] && h.s[id].t, now) > SOURCE_KEEP_MS) delete h.s[id];
@@ -8578,8 +7507,8 @@ function pruneHealth(h, now) {
     if (!(ok && now - ok < PROBE_OK_KEEP_MS) && !(until > now)) delete h.m[id];
   }
   for (const id of Object.keys(h.r)) {
-    const at2 = saneAt(h.r[id], now);
-    if (!at2 || now - at2 >= REDIRECT_KEEP_MS) delete h.r[id];
+    const at = saneAt(h.r[id], now);
+    if (!at || now - at >= REDIRECT_KEEP_MS) delete h.r[id];
   }
   capMap(h.s, SOURCES_MAX);
   capMap(h.m, MEMBERS_MAX);
@@ -8633,6 +7562,9 @@ function firstPageAt(categoryId) {
 function markFirstPage(categoryId) {
   firstPages.set(categoryId, Date.now());
 }
+
+// src/live.js
+init_config();
 
 // src/liveTitles.js
 var fold4 = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -8911,11 +7843,11 @@ function shownTitles(items, opts) {
   const o = { cc: opts && opts.cc || null, en: !!(opts && opts.en), copies: opts && typeof opts.copies === "function" ? opts.copies : null };
   const list = Array.isArray(items) ? items : [];
   const titles = list.map((c) => String(c && c.title != null ? c.title : ""));
-  const first = titles.map((t2) => head(t2, o));
+  const first2 = titles.map((t2) => head(t2, o));
   const cands = list.map(() => null);
   const level = list.map(() => 0);
-  const shownOf = (i) => cands[i] ? cands[i][level[i]] : first[i];
-  const keys2 = first.map(sameKey);
+  const shownOf = (i) => cands[i] ? cands[i][level[i]] : first2[i];
+  const keys2 = first2.map(sameKey);
   const stored = titles.map(sameKey);
   for (let round = 0; round < 10; round++) {
     const n = /* @__PURE__ */ new Map();
@@ -9324,9 +8256,9 @@ function sameEvent(a, b) {
   return !!a.match && !!b.match;
 }
 function startOf(ev) {
-  let at2 = 0;
-  for (const f of ev) if (f.c.start > 0 && (!at2 || f.c.start < at2)) at2 = f.c.start;
-  return at2;
+  let at = 0;
+  for (const f of ev) if (f.c.start > 0 && (!at || f.c.start < at)) at = f.c.start;
+  return at;
 }
 function eventOver(rows, now) {
   let end = 0, start = 0;
@@ -9353,11 +8285,11 @@ function sameEvents(g, now) {
   for (const f of loose) {
     let best = null, bestGap = Infinity;
     for (const ev of events) {
-      const at2 = startOf(ev);
-      if (!at2 || at2 > now + CROSS_SOURCE_START_MS || eventOver(ev, now) || !ev.every((x) => sameEvent(x, f))) continue;
-      if (Math.abs(now - at2) < bestGap) {
+      const at = startOf(ev);
+      if (!at || at > now + CROSS_SOURCE_START_MS || eventOver(ev, now) || !ev.every((x) => sameEvent(x, f))) continue;
+      if (Math.abs(now - at) < bestGap) {
         best = ev;
-        bestGap = Math.abs(now - at2);
+        bestGap = Math.abs(now - at);
       }
     }
     if (!best) best = events.find((ev) => !startOf(ev) && ev.every((x) => sameEvent(x, f))) || null;
@@ -9400,7 +8332,7 @@ var drmDeclared = DRM_DECLARED;
 var M2 = 60 * 1e3;
 var H4 = 60 * M2;
 var D2 = 24 * H4;
-var PAGE_SIZE = 500;
+var PAGE_SIZE2 = 500;
 var FIRST_FILL = { deadlineMs: 12e3, maxTimeoutMs: 4e3 };
 var SCREEN_FILL = { deadlineMs: 4e3, maxTimeoutMs: 4e3 };
 var TICK_BOUNDS = { deadlineMs: 3e3, maxTimeoutMs: 3e3 };
@@ -9465,7 +8397,7 @@ var rankOf = (srcId) => {
   const i = SOURCES2.findIndex((s) => s.id === srcId);
   return i < 0 ? SOURCES2.length : i;
 };
-function log9(m) {
+function log8(m) {
   try {
     kino.log("live: " + m);
   } catch (_) {
@@ -9520,17 +8452,6 @@ function listPolicy(src, rawCat) {
   const per = p.lists && p.lists[String(rawCat)];
   return { ...pair(per || p.list, { fresh: 6 * H4, maxStale: D2 }), code: false };
 }
-function offSources() {
-  let off;
-  try {
-    const ix = parseIndex(getText(KEYS.ix));
-    off = new Set((ix && ix.live && Array.isArray(ix.live.off) ? ix.live.off : []).map(String));
-  } catch (_) {
-    off = /* @__PURE__ */ new Set();
-  }
-  for (const s of SOURCES2) if (s.secondaryOf && off.has(s.secondaryOf)) off.add(s.id);
-  return off;
-}
 function inUse(src) {
   if (typeof src.active !== "function") return true;
   try {
@@ -9539,10 +8460,7 @@ function inUse(src) {
     return false;
   }
 }
-var activeSources = () => {
-  const off = offSources();
-  return SOURCES2.filter((s) => !off.has(s.id) && inUse(s));
-};
+var activeSources = () => SOURCES2.filter(inUse);
 var lazyMember = (s) => !!(s && s.src && s.src.secondaryOf);
 function titleOf(t2, id) {
   if (t2 && typeof t2 === "object" && !Array.isArray(t2)) {
@@ -9633,7 +8551,7 @@ function ctxFor(src, opts) {
       const r = decodeRef(item && item.ref);
       return r.kind === "live" && !r.members ? r.channel : null;
     },
-    log: (m) => log9(src.id + ": " + m)
+    log: (m) => log8(src.id + ": " + m)
   };
 }
 function touchStored(src, key, rawCat) {
@@ -9682,11 +8600,11 @@ function fetchCats(src, rideAlong) {
       return cats;
     } catch (e) {
       if (rideAlong && (ownLimit2(e) || remaining() < MIN_TIMEOUT_MS)) {
-        log9(src.id + ": categories cut short by this call's bounds (" + why3(e) + "); the stored ones stay");
+        log8(src.id + ": categories cut short by this call's bounds (" + why3(e) + "); the stored ones stay");
         throw e;
       }
       const wait = failCats(src.id);
-      log9(src.id + ": categories failed: " + why3(e) + "; next try in " + Math.round(wait / 6e4) + " min");
+      log8(src.id + ": categories failed: " + why3(e) + "; next try in " + Math.round(wait / 6e4) + " min");
       throw e;
     }
   });
@@ -9696,7 +8614,7 @@ async function knownCats(src, now) {
     try {
       return { cats: normCats(await src.categories(ctxFor(src))), stale: false };
     } catch (e) {
-      log9(src.id + ": code categories failed: " + (e && e.message || e));
+      log8(src.id + ": code categories failed: " + (e && e.message || e));
       return null;
     }
   }
@@ -9710,9 +8628,8 @@ async function knownCats(src, now) {
 }
 async function missingSources(now) {
   const out = [];
-  const off = offSources();
   for (const src of SOURCES2) {
-    if (off.has(src.id) || codeCategories(src)) continue;
+    if (codeCategories(src)) continue;
     if (inUse(src) && await knownCats(src, now)) continue;
     if (catsInBackoff(src.id, now)) continue;
     out.push(src);
@@ -9736,7 +8653,7 @@ async function fillCategories(bounds, max, opts) {
   searchAllowance = { seq: callSeq(), n: search3 && secondaryOnly ? SEARCH_PROBES : 0, lean: false };
   const done = await Promise.all(todo.map((src) => fetchCats(src).then(() => 1, () => 0)));
   const n = done.reduce((a, x) => a + x, 0);
-  log9("first-ever categories: " + n + " of " + todo.length + " sources" + (todo.length < all.length ? " (" + (all.length - todo.length) + " left)" : ""));
+  log8("first-ever categories: " + n + " of " + todo.length + " sources" + (todo.length < all.length ? " (" + (all.length - todo.length) + " left)" : ""));
   return { n, left: all.length - todo.length };
 }
 var KINO_SEARCH_AFTER_MS = 4e3;
@@ -9750,7 +8667,7 @@ async function searchSecondaries(members, idle) {
   searchAllowance = { seq: callSeq(), n: SEARCH_PROBES, lean: true };
   try {
     const done = await within(KINO_SEARCH_MS, () => Promise.all(todo.map((src) => fetchCats(src).then(() => 1, () => 0))), { strict: true });
-    log9("secondary sources after Kino's first page: " + done.reduce((a, x) => a + x, 0) + " of " + todo.length + " got categories");
+    log8("secondary sources after Kino's first page: " + done.reduce((a, x) => a + x, 0) + " of " + todo.length + " got categories");
   } finally {
     searchAllowance = { seq: -1, n: 0, lean: false };
   }
@@ -9792,7 +8709,7 @@ async function exposure() {
   });
   const st = value.stats;
   const line = "categories: " + st.exposed + " exposed (" + st.virtual + " virtual, " + st.passed + " passed" + (st.buckets.length ? ", buckets " + st.buckets.join(", ") : "") + ") from " + raw.length + " raw";
-  if (line !== lastMapLog) log9(line);
+  if (line !== lastMapLog) log8(line);
   lastMapLog = line;
   expo = { seq: seq2, reg, lang: L, value };
   return value;
@@ -9849,7 +8766,7 @@ function memberState(m, now) {
   const key = listKey(src.id, m.rawCat);
   const stored = getList(key);
   const meta2 = listMeta(key);
-  return { m, src, pol, key, code: false, stored, meta: meta2, age: stored ? now - stored.at : Infinity, backoff: inBackoff2(meta2 && meta2.failAt, now) };
+  return { m, src, pol, key, code: false, stored, meta: meta2, age: stored ? now - stored.at : Infinity, backoff: inBackoff(meta2 && meta2.failAt, now) };
 }
 async function codeItems(s) {
   const items = normalizeChannels(s.src.id, await s.src.channels(s.m.rawCat, ctxFor(s.src)));
@@ -9859,11 +8776,11 @@ async function loadMember(s, force) {
   try {
     return { ...await fetchList(s.src, s.m.rawCat, force), stale: false, fetched: true };
   } catch (e) {
-    const why4 = e && (e.code || e.message) || e;
+    const why5 = e && (e.code || e.message) || e;
     const cut = ownLimit2(e) || remaining() < MIN_TIMEOUT_MS;
     const part = e && e.partial ? getList(s.key) : null;
     const kept = part ? ", " + part.items.length + " channels so far kept" : s.stored ? ", served as stored" : ", nothing stored yet";
-    log9(s.key + (cut ? ": cut by this call's budget (" + why4 + ")" + kept : ": list failed: " + why4 + (part ? kept : "")));
+    log8(s.key + (cut ? ": cut by this call's budget (" + why5 + ")" + kept : ": list failed: " + why5 + (part ? kept : "")));
     if (part) return { ...part, stale: true };
     if (s.stored) return { ...s.stored, stale: true };
     return { error: e };
@@ -10031,13 +8948,13 @@ function composedPage(key, build) {
   return items;
 }
 async function inTurn(list, n, fn, keyOf, perKey) {
-  const left = list.slice();
+  const left2 = list.slice();
   const running2 = /* @__PURE__ */ new Map();
   const worker = async () => {
     while (remaining() >= MIN_TIMEOUT_MS) {
-      const at2 = left.findIndex((x2) => (running2.get(keyOf(x2)) || 0) < perKey);
-      if (at2 < 0) return;
-      const x = left.splice(at2, 1)[0];
+      const at = left2.findIndex((x2) => (running2.get(keyOf(x2)) || 0) < perKey);
+      if (at < 0) return;
+      const x = left2.splice(at, 1)[0];
       const k = keyOf(x);
       running2.set(k, (running2.get(k) || 0) + 1);
       try {
@@ -10103,13 +9020,13 @@ async function categoryChannels(categoryId, opts) {
       const m = listMeta(st[i].key);
       return !!m && !!m.h && Date.now() - m.at < st[i].pol.fresh;
     };
-    const left = callStartedAt() + o.softMs - Date.now();
-    if (left >= MIN_TIMEOUT_MS) await within(left, () => inTurn(later, MAX_IN_FLIGHT, (i) => fresh(i) ? null : load(i), (i) => st[i].m.src, MAX_PER_HOST), { strict: true });
+    const left2 = callStartedAt() + o.softMs - Date.now();
+    if (left2 >= MIN_TIMEOUT_MS) await within(left2, () => inTurn(later, MAX_IN_FLIGHT, (i) => fresh(i) ? null : load(i), (i) => st[i].m.src, MAX_PER_HOST), { strict: true });
   }
   const lists = [];
   let stale = false, partial = false, failed = false, refreshable = 0, have = 0;
   const after = Date.now();
-  const sharedDown = new Set(st.filter((s) => !s.code && s.src.sharedFetch && inBackoff2((listMeta(s.key) || {}).failAt, after)).map((s) => s.m.src));
+  const sharedDown = new Set(st.filter((s) => !s.code && s.src.sharedFetch && inBackoff((listMeta(s.key) || {}).failAt, after)).map((s) => s.m.src));
   st.forEach((s, i) => {
     let l = results[i];
     if (!s.code && (!loaded.has(i) || droppedThisCall(s.m.src))) {
@@ -10119,7 +9036,7 @@ async function categoryChannels(categoryId, opts) {
     const lazy = lazyMember(s);
     if (!s.code) {
       const meta2 = listMeta(s.key);
-      const down = !!meta2 && inBackoff2(meta2.failAt, after) || sharedDown.has(s.m.src);
+      const down = !!meta2 && inBackoff(meta2.failAt, after) || sharedDown.has(s.m.src);
       if (!l && !down) partial = true;
       if (!lazy && down && (!l || l.stale)) failed = true;
       if (!lazy && l && l.stale && !down) refreshable++;
@@ -10165,14 +9082,14 @@ async function liveChannels(arg) {
       try {
         await searchSecondaries(r.members, idle);
       } catch (e) {
-        log9("secondary sources: " + why3(e));
+        log8("secondary sources: " + why3(e));
       }
     }
     if (!r || !r.items) return [];
     if (!cursor && r.items.length) markFirstPage(categoryId);
     const offset = cursor ? cursor.offset : 0;
-    const items = r.items.slice(offset, offset + PAGE_SIZE);
-    const next = offset + PAGE_SIZE < r.items.length ? `${r.h}:${offset + PAGE_SIZE}` : null;
+    const items = r.items.slice(offset, offset + PAGE_SIZE2);
+    const next = offset + PAGE_SIZE2 < r.items.length ? `${r.h}:${offset + PAGE_SIZE2}` : null;
     return { items, next };
   } finally {
     flushMeta();
@@ -10419,7 +9336,6 @@ async function playAlone(c, again) {
   return { stream: out, member: c.ref };
 }
 async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again) {
-  const off = offSources();
   const cands = [];
   let unknown = null;
   const seen = /* @__PURE__ */ new Set();
@@ -10429,7 +9345,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
     const d = decodeRef(one);
     if (d.kind !== "live" || d.members) return null;
     const src = sourceById(d.source);
-    if (!src || off.has(d.source)) {
+    if (!src) {
       unknown = unknown || unknownSource();
       return null;
     }
@@ -10442,7 +9358,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
   if (cands.length === 1) return playAlone(cands[0], again);
   const now = Date.now();
   let list = drmDeclared ? cands : cands.filter((c) => !c.src.drm);
-  if (list.length < cands.length) log9("resolve " + tag + ": " + cands.filter((c) => c.src.drm).map((c) => c.src.id).join(", ") + " needs DRM (not declared), skipped");
+  if (list.length < cands.length) log8("resolve " + tag + ": " + cands.filter((c) => c.src.drm).map((c) => c.src.id).join(", ") + " needs DRM (not declared), skipped");
   const tier = (c) => c.dAt ? 2 : c.sick || catsInBackoff(c.src.id, now) ? 1 : 0;
   const order = (a, b) => tier(a) - tier(b) || (a.fo ? 1 : 0) - (b.fo ? 1 : 0) || (a.dAt && b.dAt ? a.dAt - b.dAt : 0) || a.i - b.i;
   const mark = (c) => ({
@@ -10454,7 +9370,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
   });
   list = list.map(mark).sort(order);
   const lane = costLane(list, tier);
-  if (lane) log9("resolve " + tag + ": " + lane);
+  if (lane) log8("resolve " + tag + ": " + lane);
   const steps = [];
   let userMessage = "";
   let probes = 0;
@@ -10508,7 +9424,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
     if (c.acct) strikes.set(c.acct, (strikes.get(c.acct) || 0) + 1);
   };
   const passed = (x) => !!x.acct && (strikes.get(x.acct) || 0) >= ACCOUNT_STRIKES;
-  const left = list.slice();
+  const left2 = list.slice();
   let ask2 = typeof more === "function" ? more : null;
   const auditioned = /* @__PURE__ */ new Set();
   const auditionKey = (x) => x.acct || x.ref;
@@ -10530,8 +9446,8 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
       startAhead(x, o, PROBE_TIMEOUT_MS);
     }
   };
-  for (let k = 0; left.length; k++) {
-    if (ask2 && left.every(passed)) {
+  for (let k = 0; left2.length; k++) {
+    if (ask2 && left2.every(passed)) {
       const fn = ask2;
       ask2 = null;
       let extra = [];
@@ -10545,26 +9461,26 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
         if (c2 && (drmDeclared || !c2.src.drm)) {
           const x = mark({ ...c2, fo: true });
           list.push(x);
-          left.push(x);
+          left2.push(x);
         }
       }
-      left.sort(order);
-      costLane(left, tier);
+      left2.sort(order);
+      costLane(left2, tier);
     }
-    let at2 = 0;
-    if (passed(left[0])) {
-      const t02 = tier(left[0]);
-      const hop = left.findIndex((x) => tier(x) === t02 && !passed(x) && !x.heard && !(x.fo && auditioned.has(auditionKey(x))));
-      if (hop > 0) at2 = hop;
+    let at = 0;
+    if (passed(left2[0])) {
+      const t02 = tier(left2[0]);
+      const hop = left2.findIndex((x) => tier(x) === t02 && !passed(x) && !x.heard && !(x.fo && auditioned.has(auditionKey(x))));
+      if (hop > 0) at = hop;
     }
-    let audition = at2 > 0 && left[at2].fo && left.slice(0, at2).some((x) => !x.fo);
+    let audition = at > 0 && left2[at].fo && left2.slice(0, at).some((x) => !x.fo);
     if (audition && auditioned.size >= AUDITIONS_MAX) {
-      at2 = 0;
+      at = 0;
       audition = false;
     }
-    if (audition) auditioned.add(auditionKey(left[at2]));
-    const c = left.splice(at2, 1)[0];
-    const rest = left;
+    if (audition) auditioned.add(auditionKey(left2[at]));
+    const c = left2.splice(at, 1)[0];
+    const rest = left2;
     const full = k === 0 ? MEMBER_FIRST_MS : MEMBER_NEXT_MS;
     const share = !c.src.blind && rest.some((x) => x.src.blind && !x.fo && !x.dAt) ? Math.min(full, SCRAPER_SHARE_MS) : full;
     if (!c.src.blind && remaining() < MEMBER_MIN_MS) {
@@ -10619,7 +9535,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
         continue;
       }
       if (v !== "ok") {
-        left.splice(at2, 0, { ...c, out, heard: v || "unprobed" });
+        left2.splice(at, 0, { ...c, out, heard: v || "unprobed" });
         steps.push(c.src.id + " not confirmed (" + (v || "not probed") + "), after the others");
         continue;
       }
@@ -10644,7 +9560,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
     }
     if (!out.mime) out.mime = HLS4;
     steps.push(c.src.id + " ok in " + (Date.now() - t0) + " ms (" + (c.i + 1) + " of " + cands.length + ")");
-    log9("resolve " + tag + " (" + cands.length + " members): " + steps.join("; "));
+    log8("resolve " + tag + " (" + cands.length + " members): " + steps.join("; "));
     const others = list.filter((x) => x.ref !== c.ref).slice(0, ALTERNATIVES_MAX);
     const E4 = en4();
     const seenLabels = /* @__PURE__ */ new Map();
@@ -10662,7 +9578,7 @@ async function playCandidates(refs, tag, suspect, byId, refusedAcct, more, again
   }
   await settle();
   const n = cands.length;
-  log9("resolve " + tag + " (" + n + " members): " + (steps.join("; ") || "nothing tried"));
+  log8("resolve " + tag + " (" + n + " members): " + (steps.join("; ") || "nothing tried"));
   const E3 = en4();
   throw kino.error(
     "unavailable",
@@ -10688,10 +9604,10 @@ async function resolveLive(ref, siblings) {
     if (streak >= 2) {
       demote(prev.member, DEMOTE_MS);
       refusedAcct = accountOfLive(prev.member);
-      log9(after + " (" + streak + " in a row) \u2192 the member it played is demoted for " + Math.round(DEMOTE_MS / M2) + " min");
+      log8(after + " (" + streak + " in a row) \u2192 the member it played is demoted for " + Math.round(DEMOTE_MS / M2) + " min");
     } else {
       suspect = prev.member;
-      log9(after + " \u2192 the member it played is checked before it plays again");
+      log8(after + " \u2192 the member it played is checked before it plays again");
     }
   }
   let served = null;
@@ -10709,7 +9625,7 @@ async function resolveLive(ref, siblings) {
       const oneAcct = accts.size === 1 && !accts.has(null) ? [...accts][0] : null;
       const others = oneAcct ? async () => {
         const more = (await stored()).filter((x) => !refs2.includes(x) && !!accountOfLive(x) && accountOfLive(x) !== oneAcct);
-        if (more.length) log9("resolve " + tag + ": every member on one account; + " + more.length + " on other panels (stored)");
+        if (more.length) log8("resolve " + tag + ": every member on one account; + " + more.length + " on other panels (stored)");
         for (const x of more) tried.add(x);
         return more;
       } : null;
@@ -10721,7 +9637,7 @@ async function resolveLive(ref, siblings) {
         if (![...accts].some(Boolean)) throw e;
         const more = (await stored()).filter((x) => !refs2.includes(x) && !tried.has(x) && !!accountOfLive(x));
         if (!more.length) throw e;
-        log9("resolve " + tag + ": every member failed, trying " + more.length + " stored copies on other accounts");
+        log8("resolve " + tag + ": every member failed, trying " + more.length + " stored copies on other accounts");
         const out = await playCandidates(more, tag);
         served = out.member;
         return out.stream;
@@ -10739,7 +9655,7 @@ async function resolveLive(ref, siblings) {
       if (refs.length > 1) throw e;
       const sib = await siblingsOf(String(ref));
       if (!sib.length) throw e;
-      log9("resolve " + tag + ": failed, trying " + sib.length + " stored sibling(s)");
+      log8("resolve " + tag + ": failed, trying " + sib.length + " stored sibling(s)");
       demote(String(ref), DEMOTE_MS);
       const out = await playCandidates(sib, tag);
       served = out.member;
@@ -10751,177 +9667,49 @@ async function resolveLive(ref, siblings) {
 }
 
 // src/catalog.js
-var RESOLVE_BUDGET_MS = 17e3;
-var VOD_FALLBACK_MIN_MS = 6e3;
-var PREPARE_BUDGET_MS = 12e3;
-function log10(m) {
-  try {
-    kino.log("" + m);
-  } catch (_) {
-  }
+init_config();
+function notFound(why5) {
+  return kino.error("not_found", "Xuper: " + why5);
 }
-function notFound(why4) {
-  return kino.error("not_found", "Xuper: " + why4);
-}
-function subtitlesOf(list) {
-  if (!Array.isArray(list)) return [];
-  const out = [];
-  for (const s of list) {
-    if (!s || !s.url || out.length >= 30) continue;
-    const sub = { url: String(s.url) };
-    if (s.language) sub.lang = String(s.language).slice(0, 20);
-    const ft = String(s.fileType || "").toLowerCase();
-    if (ft === "vtt" || ft === "srt") sub.format = ft;
-    out.push(sub);
-  }
-  return out;
-}
-var EP_INT = /^[+-]?\d+$/;
-var toEpInt = (v) => {
-  const t2 = typeof v === "string" ? v : typeof v === "number" ? String(v) : null;
-  return t2 !== null && EP_INT.test(t2.trim()) ? Number(t2.trim()) || 0 : null;
-};
-function toEpisodes(detail, seriesId, type) {
-  const d = detail || {};
-  const programs = d.simpleProgramList || d.programList || [];
-  const E3 = lang() === "en";
-  const chapterN = (n) => (E3 ? "Episode " : "Cap\xEDtulo ") + n;
-  const seasonN = (n) => (E3 ? "Season " : "Temporada ") + n;
-  const seasonList = parseSeasonList(d.sameSeasonSeriesList, seriesId);
-  const episodes3 = [];
-  programs.forEach((p, idx) => {
-    const cid = p.contentId || p.programContentId;
-    if (!cid) return;
-    const number = toEpInt(p.seriesNumber) ?? toEpInt(p.programIndex) ?? toEpInt(p.episodeNumber) ?? idx + 1;
-    const name = p.name || p.title ? String(p.name || p.title) : "";
-    const numbered = number > 0 && name.includes("_") && isGenericTitle2(name);
-    const ep = { number, title: name.trim() !== "" && !numbered ? name : chapterN(number), ref: episodeRef(cid, seriesId) };
-    const still = pickPoster(p.posterList);
-    if (still) ep.still = still;
-    if (p.description) ep.overview = String(p.description);
-    if (seasonList.own !== null) ep.season = seasonList.own;
-    episodes3.push(ep);
-  });
-  const series = {};
-  if (d.name) series.title = displaySeriesTitle(String(d.name));
-  const poster = pickPoster(d.posterList);
-  if (poster) series.poster = poster;
-  if (d.description) series.overview = String(d.description);
-  const out = { series, episodes: episodes3 };
-  if (seasonList.all.length > 0) {
-    out.seasons = seasonList.all.slice(0, MAX_SEASON_CHIPS).map((s) => ({
-      id: s.id,
-      // A season IS a portal title of the same type: its ref is what a listing gave it.
-      ref: itemRef(s.id, type == null ? "" : type),
-      title: seasonN(s.number),
-      number: s.number,
-      current: s.id === seriesId
-    }));
-  }
-  return out;
-}
-var ENRICH_DEADLINE_MS = 15e3;
-var IMDB_ID2 = /^tt\d{7,}$/;
-async function enrichEpisodes(answer, detail, seriesId) {
-  try {
-    if (!answer || !Array.isArray(answer.episodes) || answer.episodes.length === 0) return;
-    const raw = rawDetail(detail, seriesId);
-    const started = callStartedAt();
-    const deadline2 = (Number.isFinite(started) ? started : Date.now()) + ENRICH_DEADLINE_MS;
-    const { extra, series } = await enrich(raw, makeTmdb(), deadline2);
-    for (const ep of answer.episodes) {
-      const t2 = extra.get(ep.number);
-      if (!t2) continue;
-      if (t2.title && isGenericTitle2(ep.title)) ep.title = t2.title;
-      if (t2.still && !ep.still) ep.still = t2.still;
-      if (t2.overview && !ep.overview) ep.overview = t2.overview;
-      if (t2.airDate) ep.airDate = t2.airDate;
-      if (t2.runtimeMinutes) ep.runtimeMinutes = t2.runtimeMinutes;
-    }
-    const imdb = IMDB_ID2.test(raw.imdb || "") ? raw.imdb : "";
-    if (series && series.tmdbId > 0) {
-      answer.series = answer.series || {};
-      answer.series.ids = imdb ? { imdb, tmdb: series.tmdbId } : { tmdb: series.tmdbId };
-      if (!answer.series.title && series.title) answer.series.title = series.title;
-      if (!answer.series.poster && series.poster) answer.series.poster = series.poster;
-      if (series.backdrop) answer.series.backdrop = series.backdrop;
-    } else if (imdb) {
-      answer.series = answer.series || {};
-      answer.series.ids = { imdb };
-    }
-  } catch (_) {
-  }
-}
-function expiresIn(expiresAt) {
-  const e = Number(expiresAt) || 0;
-  if (!e) return void 0;
-  const left = e - Math.floor(Date.now() / 1e3);
-  return left > 30 ? Math.min(left, 86400) : void 0;
-}
-var COLUMN_PAGE_SIZE = 30;
-async function columnPage(columnId, page) {
-  const d = await egressColumn(columnId, page, COLUMN_PAGE_SIZE);
-  return d != null ? d : authed("GET", `/column/${columnId}?page=${page}&size=${COLUMN_PAGE_SIZE}`);
-}
-async function itemData(id, type, deadline2) {
-  const d = await egressItem(id, type, deadline2);
-  if (d != null) return d;
-  const timeoutMs = deadline2 ? BACKEND_HOP_TIMEOUT_MS : void 0;
-  return authed("GET", `/item/${encodeURIComponent(id)}`, void 0, timeoutMs, void 0, deadline2);
-}
+var HOME_DEADLINE_MS = 9e3;
+var _portal;
 async function home() {
-  await revalidate({ catalog: true });
-  const v2 = catalog();
-  const rows = v2 ? homeRows(v2) : [];
-  if (!rows.length) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
-  return rows;
+  if (!await currentBearer()) return [];
+  return homeRows({ deadline: Date.now() + HOME_DEADLINE_MS }, _portal);
 }
-function columnItems(cards, adult) {
-  const items = toItems(cards, adult, { poster: "recommended" });
-  const v2 = catalog();
-  if (v2 && Array.isArray(v2.items)) {
-    const adultIds = new Set(v2.items.filter((it) => it && it.adult === true).map((it) => it.id));
-    for (const it of items) {
-      if (adultIds.has(it.id)) it.adult = true;
-      const known = it.ids ? null : itemById(v2, it.id);
-      if (known && known.ids) it.ids = { ...known.ids };
-    }
-  }
-  return items;
-}
-async function browse(ref, cursor) {
+async function browse2(ref, cursor) {
   const r = decodeRef(ref);
-  const page = Math.max(1, parseInt(cursor || "1", 10) || 1);
-  if (r.kind === "category") {
-    let v2 = catalog();
-    if (!v2) {
-      await revalidate({ catalog: true });
-      v2 = catalog();
-    }
-    if (!v2) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
-    return browsePage(v2, r.name, cursor);
+  if (r.kind !== "mnvcol") return { items: [], next: null };
+  if (!await currentBearer()) throw notActivated();
+  try {
+    return await browse(ref, cursor || 1, _portal);
+  } catch (e) {
+    throw legacyError(e, "column");
   }
-  if (r.kind === "column") {
-    const data = await columnPage(r.columnId, page);
-    let items = columnItems(data && data.items, !!r.adult);
-    items = collapseSeasons(items, (it) => ({ title: it.title, series: it.kind === "series" }));
-    for (const it of items) {
-      const clean = displaySeriesTitle(it.title);
-      if (clean && clean !== it.title) it.title = clean;
-    }
-    const total = Number(data && data.total) || 0;
-    return { items, next: page * COLUMN_PAGE_SIZE < total ? String(page + 1) : null };
-  }
-  return { items: [], next: null };
 }
 async function categories2() {
-  let v2 = catalog();
-  if (!v2) {
-    await revalidate({ catalog: true });
-    v2 = catalog();
+  return [];
+}
+async function details2(ref) {
+  if (decodeRef(ref).kind !== "legacy" || !await currentBearer()) return null;
+  let d;
+  try {
+    d = await details(ref, {}, _portal);
+  } catch (_) {
+    return null;
   }
-  if (!v2) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
-  return categoryTiles(v2);
+  if (!d) return null;
+  const out = {};
+  for (const k of ["overview", "backdrop", "poster", "genres", "year", "rating", "ids"]) if (d[k] !== void 0) out[k] = d[k];
+  return out;
+}
+async function prepare() {
+  return "skip";
+}
+async function search(query) {
+  const q = typeof query === "string" ? query : query && query.q;
+  if (!await currentBearer()) return [];
+  return searchList(q, _portal);
 }
 async function episodes(ref) {
   const r = decodeRef(ref);
@@ -10930,24 +9718,7 @@ async function episodes(ref) {
     if (!await currentBearer()) throw notActivated();
     return episodesAnswer(r, await legacyChapters(r.contentId), lang() === "en");
   }
-  if (r.kind !== "item" && r.kind !== "episode" || !r.id) throw notFound("no series behind this ref");
-  const data = await itemData(r.id, r.type);
-  const detail = data && data.detail;
-  const answer = toEpisodes(detail, r.id, r.type);
-  await enrichEpisodes(answer, detail, r.id);
-  return answer;
-}
-async function details(ref) {
-  try {
-    const r = decodeRef(ref);
-    if (r.kind !== "item" || r.type === "0" || !r.id) return null;
-    if (!await currentBearer()) return null;
-    const data = await itemData(r.id, r.type);
-    const imdb = String(data && data.detail && data.detail.keyWords || "").trim();
-    return IMDB_ID2.test(imdb) ? { ids: { imdb } } : null;
-  } catch (_) {
-    return null;
-  }
+  throw notFound("no series behind this ref");
 }
 var CHAPTERS_TTL_MS = 30 * 6e4;
 var CHAPTERS_MAX = 8;
@@ -10997,56 +9768,8 @@ async function legacyResolve(m) {
 function migrate2(input) {
   return migrate(input, (code) => "xuper_" + hashId(code));
 }
-async function titleForContent(contentId, type, storedOnly, deadline2) {
-  const id = String(contentId == null ? "" : contentId);
-  if (!id) return "";
-  const it = itemById(catalog(), id);
-  if (it && it.title && it.title !== "\u2014") return it.title;
-  if (storedOnly) return "";
-  try {
-    const d = await itemData(id, type, deadline2);
-    const nm = d && d.detail && (d.detail.name || d.detail.title);
-    if (nm) return String(nm);
-  } catch (_) {
-  }
-  return "";
-}
-async function vodFallback(r, storedOnly, deadline2) {
-  if (!r || r.kind !== "item" || r.type === "0") return null;
-  const left = deadline2 - Date.now();
-  if (left < VOD_FALLBACK_MIN_MS) {
-    log10("resolve: the relay failed with " + Math.max(0, left) + " ms left: no time for the masnew fallback");
-    return null;
-  }
-  const title = await titleForContent(r.id, r.type, storedOnly, deadline2);
-  if (!title) return null;
-  let match;
-  try {
-    match = await searchVod(title);
-  } catch (_) {
-    return null;
-  }
-  if (!match || !match.contentId || match.type && match.type !== "movie") return null;
-  let out;
-  try {
-    out = await resolveVod(match.contentId, match.type);
-  } catch (_) {
-    return null;
-  }
-  return out && out.url ? out : null;
-}
-var FRESH_AGAIN_MS = 5 * 6e4;
-var FRESH_MEMORY_MAX = 64;
-var _lastResolve = /* @__PURE__ */ new Map();
-function freshAgain(key, now = Date.now()) {
-  const last = _lastResolve.get(key);
-  _lastResolve.delete(key);
-  _lastResolve.set(key, now);
-  if (_lastResolve.size > FRESH_MEMORY_MAX) _lastResolve.delete(_lastResolve.keys().next().value);
-  return last !== void 0 && now - last >= 0 && now - last < FRESH_AGAIN_MS;
-}
 function playable(r) {
-  return r.kind === "live" || r.kind === "legacyLive" || r.kind === "legacy" || (r.kind === "item" || r.kind === "episode") && !!r.id;
+  return r.kind === "live" || r.kind === "legacyLive" || r.kind === "legacy";
 }
 async function resolve2(ref) {
   const r = decodeRef(ref);
@@ -11054,88 +9777,14 @@ async function resolve2(ref) {
   if (!await currentBearer()) throw notActivated();
   if (r.kind === "live") return resolveLive(ref);
   if (r.kind === "legacyLive") return resolveLive(liveRef("xuper", r.code));
-  if (r.kind === "legacy") return legacyResolve(r);
-  if (r.kind === "item" || r.kind === "episode") {
-    const deadline2 = callStartedAt() + RESOLVE_BUDGET_MS;
-    const params = [];
-    if (r.kind === "episode" && r.series) params.push(`series=${encodeURIComponent(r.series)}`);
-    if (r.quality) params.push(`quality=${encodeURIComponent(r.quality)}`);
-    const q = params.length ? `?${params.join("&")}` : "";
-    let stream;
-    try {
-      stream = await relayResolve(encodeURIComponent(r.id) + q, deadline2, freshAgain(r.id + "|" + (r.series || "")));
-    } catch (e) {
-      const fb = await vodFallback(r, isRateLimited(e), deadline2);
-      if (fb) return fb;
-      throw e;
-    }
-    const out = { url: stream.url, mime: "video/mp2t" };
-    const exp = expiresIn(stream.expiresAt);
-    if (exp) out.expiresInSeconds = exp;
-    if (!r.quality && Array.isArray(stream.qualities) && stream.qualities.length > 1) {
-      const current2 = stream.quality || stream.qualities[0];
-      const base = r.kind === "episode" ? episodeRef(r.id, r.series) : itemRef(r.id, r.type);
-      out.label = current2;
-      out.alternatives = stream.qualities.filter((qq) => qq && qq !== current2).map((qq) => ({ label: qq, ref: withQuality(base, qq) }));
-    }
-    const subs = subtitlesOf(stream.subtitles);
-    if (subs.length) out.subtitles = subs;
-    return out;
-  }
-  throw notFound("ref not playable");
-}
-async function prepare(ref) {
-  try {
-    const r = decodeRef(ref);
-    if (r.kind !== "item" && r.kind !== "episode" || !r.id) return "skip";
-    if (!await currentBearer()) return "skip";
-    const out = await prepareRelay(callStartedAt() + PREPARE_BUDGET_MS);
-    return out == null ? "skip" : out.ready === true ? "ready" : "failed";
-  } catch (e) {
-    const code = e && e.code || "error";
-    const msg = e && e.message ? String(e.message).slice(0, 160) : "";
-    log10("prepare: failed (" + code + (msg && msg !== code ? ": " + msg : "") + ")");
-    return "failed";
-  }
-}
-var _searchCache = /* @__PURE__ */ new Map();
-var SEARCH_CACHE_TTL_MS = 18e4;
-var SEARCH_CACHE_MAX = 32;
-async function search(query) {
-  if (!await currentBearer()) return [];
-  const raw = typeof query === "string" ? query : query && (query.q || query.text) || "";
-  const q = String(raw).trim();
-  if (!q) return [];
-  const key = q.toLowerCase();
-  const now = Date.now();
-  const hit = _searchCache.get(key);
-  if (hit && now - hit.at < SEARCH_CACHE_TTL_MS) return hit.items;
-  let data;
-  try {
-    data = await egressSearch(q);
-    if (data == null) data = await authed("GET", `/search?q=${encodeURIComponent(q)}`);
-  } catch (e) {
-    return isRateLimited(e) && hit ? hit.items : [];
-  }
-  const cards = [];
-  for (const k of ["resourceResult", "programResult", "seriesResult"]) {
-    const b = data && data[k];
-    const arr = b && (b.list || b.assetList || b.resourceList);
-    if (Array.isArray(arr)) cards.push(...arr);
-  }
-  let items = toItems(cards, false, { poster: "recommended" });
-  items = collapseSeasons(items, (it) => ({ title: it.title, series: it.kind === "series" }));
-  for (const it of items) {
-    const clean = displaySeriesTitle(it.title);
-    if (clean && clean !== it.title) it.title = clean;
-  }
-  _searchCache.delete(key);
-  _searchCache.set(key, { at: now, items });
-  while (_searchCache.size > SEARCH_CACHE_MAX) _searchCache.delete(_searchCache.keys().next().value);
-  return items;
+  return legacyResolve(r);
 }
 
+// src/screen.js
+init_api();
+
 // src/reauthNotice.js
+init_api();
 var NOTICE_ID = "reauth";
 function hasNotifications() {
   return typeof kino !== "undefined" && kino && kino.notifications && typeof kino.notifications.post === "function" && typeof kino.notifications.clear === "function";
@@ -11159,14 +9808,18 @@ async function syncReauthNotice() {
   }
 }
 
+// src/screenView.js
+init_config();
+
 // src/logo.js
 var X_LOGO_DATA = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAOTklEQVR4nOVaeXRU5dl/t3vvbNkIIewoS1hSkEWk7IIBFKES4gABEkETkEUwoIAiIliRLQqFgpAQ9iWtfJVFWcpSpVWLCG2pYmWRpYjZyMwkmbl37rv03DuTENLPZCJ4vpPz/c5k/piZ8z7L+yy/57mBkr0jqMtAoI4DgToOBOo4EKjjQKCOA4E6DgTqOBCo40CgjgOBOg4S4u8ghNV8K4T4aeJhtceGcnJIBggBdN0PIQqKEwDA4LsQhhKSRDjnoJZACFFKORd3rKjQ1vxECIExrt7Img0InNIwtpGmqTBwcIUMQ3ugU3a7qFixWjlnQclBRf5XwUEdEcKazxcVFSHLshA8cByE0PhaGJ7hhlzk8pRRyqqxoWYDEAJM8700O82ZNKjEU4qJZEgy/S+EgADolM6c8cbRo59YIyOpTk35AggcUKYiDMpV4ABwQiSvu7B3n24bNqxUFIUxGlARI2y4BADOGJFIXl7Rk8Ofc+sUIfRjsQRrpNMQCk5ZVIT80YdbHu7W2dSgaurn5RcNGjT2/D8vWxxhpjbC/E25SCFMpwIBhQCcYOIrK23TqunxY3uaNWvyY3IZo0lJz+w/eFq22auJz5oNAIAjRPxerXnTyGMndrdu2UKnOkbIvAMkAGCcyUT6+sKlhIRxeYVu2SJzfsdbpj+F8WdeAcJQV7WYeo4jR3Z36tSeMV5QVJT13iaIrS534YQJyfHt21NKCcETnnlh2/Y9lrDmzIhMcE8GAIFkSS7zuH7Zs8Ohj3aEhduB4BgQI5KMYDKuSCLSiZOfDh+eSoWCMGZmdBkCBIBccMSNqEKQM06g78D+HQMH9vXrKmdgZOKzh46dBtSbmDRoS84ai0WRZWXunEXLV/zW6oihAv1ILtWiDyABoa5r9vDwzz89l5b2shFERt7xoH4AYkIopQMH9NqwYTlVPdAMvAA4EAIKKAAyTdXVko1Z7w4c2FfVVFmyTErLOPTJNyi2/Qin83d7cux2mywrmSvXLV+xymqPYkyrWbkQDIAQQAGBn2qWyOi97x+cM2cJxrJZc8p9LADGWNf18eNGvrVkrq+kmCBs5gCHkHNo2IAR0UpcS5fNG5c8skz1WhTLvLmLt3/wV9SsbZe4+pvWvwEgw5js3Pn+y3MWWR0xQrCQvBuC+qaCRnHAlDIlIvqddzasWr2VEJlSWvmXBBNK9Xlzp0+Zkup1F8iSjATAQkAoiCR5Pd/PzEib89ILPp9qt9jWrslevmaHNa5L80iRm/1GZL1wguU//vGTyZNnW6w2s8qZcmtUL4QqFEhFZNafYO/kqpqbuzoxcQilOsZ3anEgbCilTzvTDh74c1hkJKU+IpGSYleSc8ie3RsZZYoi/2HvB8kT5iutegBQdij79V4PxwMAzp47P2RIYrFblxUHpyyQYABI1edArQ0IdFDuZ3YrPHR4c49HulJGjfpdDs45Quh2sWvw4DFnz34TXj/KU5DXv3+PAwd3Wi0KIeTTz/76xLCxuFkfL0Xbl090Du3HOb9x4/vHEp66fOWaxRZNhdW8gaBP7kMOVDmIc44V7CrRkpOnXr12neC7eARCiDEeXS9q1841zZvHeAry4uPb7dz5nt1uJYRc/PbimDHPsxaPujT69syhzqH9dOZ3uz1OZ+rlSzdtjijB9WD8BF/3jY1WPkswRi0O+3dX8seNn1FSWgohMulAEBgjXadt28Zt3vxux45Nc3M3NGnSUAiQn5/vfHpSga2zD4TPHtcvI92p6TpnMDU1/YsvztgjIrnury2nCiWE/jsEOYBGcyBE8boKRicP37VjjeAconK2F7BSCISgy+WJjIxgjPr9+rChzlNXFdagzage9XetnkUplSR50qSZWVk5trBGjGtIAJ0CKEWG4vva3YCoCiMrKNXtEfVzd++bv2AZJpixu4oSNCqoiIyMoDrFmKSnTTt5wQUat+nfFm9aNk2nTJLkt36dmZW12eqIZVQHHIrKPfz+GlDZloo3KABlui0ieumS9dnZuyVJolSvXDSg0QF1IpH5ryzYefCc0rpPa7u2c8WLkizJkrRl6+7XFrylOGK4GX5G1wi8/RwhVIkMGtzAZL5G5TG6LASIA8jUffuzBiX016lOzMIKAaCMEULWrcuZNiszrOcIq377yIbZneNbAwCOn/jTr4aPY0wCBAmTKDEoIKecAyRFhx5CoXChcr3vvAfsCtyeEIJhjPyaHhttO3Hy9+3iWjHGjFpEDUr84YFDSWNm4G6jOXV/sGzikL5dAQBfffXtY489WVhUpshWFsx+g4IDQZlhQL37ngMG+6k6L1X6hDGmKFJevjtp5DNXr10LjFpEImfOnEuZ8CKJH6Z6b6/NeHJI366csx9++MHpHJ+XX6pYbOXaBygrNe622rb10wwwY8bQNfDjQFODwVoUPMQYLgnGhYXFZaVlQnBJIlevXhszepLa5JEyqi8c3+s55+M6pV6vNjY57cKFS3ZjcmAVIgTgAAW4Q+3SOJSZWACD0wZeRuyXm2FOxOYnECPmZxYF7/2fLfHxHRijJSXeMWOn3uANGan/7KAHX39xrFmLYNrM105+/p0tLKZyyRLmPSCGIIQGhagNQgyhQHFgd7vHtMFke5AjqpduzF7ap1d3v98PIZyYOvnsFU007jigY/TaRc/rOicSeXn+0twDn0W07MR1n65rFVkUlGHy7dpWoRANqDxVVPUQQlgtcS1bumC08ymfqsmynDFz/t7jX0utu7WLotszp8kyliTy7ursd7IPK7FtwtSbB/Zt7dWrq+r1YELKXRGYpDmsRKvuVwhVNrKq9oQQryt/xsz0l2ana5pmtSiZy1f/ZuuJsN6jbb5buzNnNKwfBQDY8/7+l9/eGd6kDbt5btP2FQmDBzRu1iQhITG/wCMrEqNMBKgnhATh6ibIapWrLYQkEa/rdtLTw1euXKCqqqIoe363b+7CNVG9n2S+sl1vp8W3bQkAOPXp6fSMTKVRXOm18+uWzxr8eIKqqh3ax23dtt7YJzF/IK0Cu4ufvRMLY2FjjIoES2XFnl59uuVsWikAs1gsp/78l/RJL0UPfr7ET347bcDAnr8QAHx7+Xry5MX+ei181//25ixn6sQUXdcVRfHrdNBj/VZmLtR8hRhjs7GYY2i1I/y9NLKg/oElCcFE86otW8SeOJnbtGkshOjixSsDBiZ62yd6HA8sfKLJ6+mD/JyVujwJY2b9LV/GRdfTh/9i3boVlDJMcMDblDGJkBcz5q5etcrqaMI55UwHkAAcHXoq18oAAY1CZNBl4WcOGzlyeHv37g9RxtzukoR+iZfq91Q7DUxpUbpp9nCdCsBF0rOvfnjeLUGtV4R28uM9gQ595zhh3CZjbMSIUYcPHbOHNfBrXoCkWhlQqxASxm4BIoMKMTUnZ0X37g/5dY0xPjYp9RulnXhk5IAGvnUzhnEGZEIyFq09+M+yeg0bsSunL1w4f+LExxhjznkFPzeCBgBFlnNyNrZr39Zb5iakhk3oTzaAB3wPAYSIaKWud959fcRTQzRNkyVl8nMvHL8Bw341tV1Y0bbp/WVobCiWr9+77vCVmLgO7rOHEWd5RaUpKemXr3wXsOGOeIQoZY0aNti1a0tUlI1StfIV3S8DjG1mIPoxIarHNWfe1BemTfCpmqIor73y5tbDX9Ubt1Bht7eldW8YYUeEbNt/8tXfn4/p/Kj3iw+Fq1AAbLfbvv/emzJ+usdTUmVpjjHSqb9L544bNqxl1GeMGvBnaGQCQEJkn7tg7LiRby95RdVUq0V5b33WkrX7YlIzdX/Z1uTWHRpFAYg//vLb53NOOXoM0M4f91//Giky4pRSvz0s/LPPvpg2fZ6xE7h7biSY6FR/OumpxYvf0LxF5R06JIS2WjQbls/tfnRA7wMHNsoSlmXlwMGjSc70qDFZ2gOt1w9Fyd0f4IxfuHrr8aXHPQ92Vf6y9/bRHbLFIoQuOIMGb+KSpJR6Ct/89Suvzc8wBh1yVxtlxvCAU56ZvmPHUYvDzhi/bwZgTNSy0nZxDxw/sSc2JgpjfObMl4MGp5Ce88RDw4hS+EiDYvfNG4pMLheVFTV72HbldEH2YmSRkbGSA8yYtJixB0bG1OzzFuzZnTVq1EhKqdkBKgzghODDR089MSTVEh5ZiaveG5XASNJVLTYmIjd3beOG9TnnV6//25n0LI9LkTs5NV5GedSxGyogLQWAjp4POi79vWDzMkkmFdtTI+DNqBCMC4Qk2TFlSkbrNq26dnmIMY4xMkeZoDi/VvM+tDJqiDaIkO7XCNK3bl3VqWM7XfeXlnlHjUi5aetr651a5svHGFtlR2zzVhHt4qP7dYkSBYW/WUAhFVgqH+GMGhCYGBkCuuCE2FwuOnZc2q1beRibT5kYr8D9pBJGSeZCIXzb9swhg/sGPklNmXqmuFX9oa+qFEm2SGYLFw4rs9hRpCJ78n9YNIPdvoVkmfHgft3cVKPgsyljTQx1Sq328H9duDJh4hS/38gEbEKWJYSQxWKplQHVhRCEUPN6R41PbBvX+pNTn1utlk3Z2/d99GXjpDfVm/+QEIClNmCRsU3ixdji8hfvXuP910UUYQeUmhoH9hdm8ARODPA1CBjz28Oijx45OWPmnPS08X6/bu5guKJIF77+CiAS+mPPGpMY2qyKT/WZjoSqV1XsYZxTc55EAeoYeDonOBU6hYoCjBJZdRtZ9VDzKwiR5vNa7RbzoV7QNmGsau5akN2jAcYm1CjMpkMxRsZjASMp75ZgPm01MrXSgjEUIIT/u9rUqpGFUIVweZ5AwxiTT9yRVUmmMU+BWoJzVpU63ClIISGU58TVfVkbWT/h/P8H/yuBQB0HAnUcCNRxIFDHgUAdBwJ1HAjUcSBQx4H+rxW4V/wHCt8U7h3znkwAAAAASUVORK5CYII=";
 
 // src/screenView.js
+init_api();
 var en5 = () => lang() === "en";
-var HTTP2 = /^https?:\/\//;
+var HTTP = /^https?:\/\//;
 var PRESS_MS = 3e4;
-var MIN4 = 6e4;
+var MIN3 = 6e4;
 var busyBar = () => ({ type: "LinearProgressIndicator", key: "busy", hidden: true });
 var busyEvent = (event, arg) => ({ ui: [{ show: "busy" }], event, ...arg !== void 0 ? { arg } : {} });
 var NAV = [
@@ -11505,97 +10158,6 @@ function groupGateView(E3, device) {
     }
   };
 }
-var HERO_H = { compact: 200, expanded: 240 };
-var slideNode = (s) => ({
-  type: "heroCard",
-  key: "slide-" + s.id,
-  h: HERO_H,
-  title: s.title,
-  ...s.text ? { text: s.text } : {},
-  image: s.image,
-  buttons: [{
-    type: "ElevatedButton",
-    key: "play-" + s.id,
-    icon: "play",
-    labelText: en5() ? "Play" : "Reproducir",
-    labelTextEn: "Play",
-    onPressed: { go: { play: { ref: s.ref, kind: s.kind, id: s.id, title: s.title } } }
-  }]
-});
-var hero = (slides) => slides.length === 1 ? slideNode(slides[0]) : { type: "PageView", key: "hero" + slides.length, autoPlayMs: 6e3, children: slides.map(slideNode) };
-var SIDE = { compact: { x: 12 }, expanded: { x: 24 } };
-var inset = (node) => ({ ...node, margin: SIDE });
-var skeletonRail = (n) => ({
-  type: "Column",
-  key: "skel" + n,
-  gap: 8,
-  children: [
-    { type: "Skeleton", key: "skl" + n, shape: "line", width: 160 },
-    { type: "Row", key: "skr" + n, gap: 12, children: [1, 2, 3, 4].map((i) => ({ type: "Skeleton", shape: "card", key: `sk${n}-${i}`, flex: 1 })) }
-  ]
-});
-var GENRES = {
-  "Action": ["Acci\xF3n", "Action"],
-  "Adventure": ["Aventura", "Adventure"],
-  "Animation": ["Animaci\xF3n", "Animation"],
-  "Adult": ["Adultos", "Adult"],
-  "Anime": ["Anime", "Anime"],
-  "Biography": ["Biograf\xEDa", "Biography"],
-  "Cartoon": ["Dibujos animados", "Cartoon"],
-  "Comedy": ["Comedia", "Comedy"],
-  "Crime": ["Crimen", "Crime"],
-  "Documentary": ["Documental", "Documentary"],
-  "Drama": ["Drama", "Drama"],
-  "Family": ["Familia", "Family"],
-  "Fantasy": ["Fantas\xEDa", "Fantasy"],
-  "History": ["Historia", "History"],
-  "Horror": ["Terror", "Horror"],
-  "Kids": ["Infantil", "Kids"],
-  "Music": ["M\xFAsica", "Music"],
-  "Musical": ["Musical", "Musical"],
-  "Mystery": ["Misterio", "Mystery"],
-  "Nacional": ["Nacional", "National"],
-  "News": ["Noticias", "News"],
-  "Reality": ["Reality", "Reality"],
-  "Romance": ["Romance", "Romance"],
-  "Sci-Fi": ["Ciencia ficci\xF3n", "Sci-Fi"],
-  "Short": ["Cortometraje", "Short"],
-  "Sport": ["Deporte", "Sport"],
-  "Suspense": ["Suspenso", "Suspense"],
-  "Thriller": ["Thriller", "Thriller"],
-  "War": ["B\xE9lica", "War"],
-  "Western": ["Western", "Western"]
-};
-function genreLabels(g) {
-  const hit = GENRES[g];
-  return hit ? hit : [String(g), String(g)];
-}
-function filterSheet(genres, fTag) {
-  const E3 = en5();
-  const tile = (key, es, enLabel, val, sel) => ({
-    type: "ListTile",
-    key,
-    title: E3 ? enLabel : es,
-    titleEn: enLabel,
-    dense: true,
-    ...sel ? { selected: true, trailing: { type: "Icon", name: "check" } } : {},
-    onTap: { ui: [{ close: "filterSheet" }], event: "fTag", arg: val }
-  });
-  return {
-    type: "BottomSheet",
-    key: "filterSheet",
-    title: E3 ? "Genre" : "G\xE9nero",
-    titleEn: "Genre",
-    children: [{ type: "ListView", key: "filterList", items: [
-      tile("f-all", "Todos", "All", "", !fTag),
-      ...genres.map((g, i) => {
-        const [es, enL] = genreLabels(g);
-        return tile("f-" + i, es, enL, g, g === fTag);
-      })
-    ] }]
-  };
-}
-var railNode = (r, i) => ({ type: "titleRail", key: "rail-" + i, ...r.title ? { title: r.title, titleEn: r.title } : {}, ...r.ref ? { ref: r.ref } : {}, items: r.items, size: "medium" });
 var SEARCH_FIELD = "sq";
 function searchSheet() {
   const E3 = en5();
@@ -11610,8 +10172,8 @@ function searchSheet() {
         key: SEARCH_FIELD,
         kind: "search",
         maxLength: 200,
-        labelText: E3 ? "Movies and series" : "Pel\xEDculas y series",
-        labelTextEn: "Movies and series",
+        labelText: E3 ? "Search" : "Buscar",
+        labelTextEn: "Search",
         trailingIcon: "search",
         trailingLabel: E3 ? "Search" : "Buscar",
         trailingLabelEn: "Search",
@@ -11629,284 +10191,30 @@ function searchSheet() {
     ]
   };
 }
-function catalogView({ tab, view, fTag = "", device = "phone", failed = false }) {
+function catalogView({ device = "phone", rows = null, loading = false, failed = false } = {}) {
   const E3 = en5();
-  const tabs = SECTIONS.map((s) => ({ value: s.name, label: E3 ? s.titleEn : s.title, labelEn: s.titleEn }));
-  const body = [];
-  let genres = [];
-  if (!view && failed) {
-    body.push({
-      type: "MaterialBanner",
-      key: "failed",
-      role: "error",
-      margin: SIDE,
-      text: E3 ? "Could not load. Check your connection." : "No se pudo cargar. Revisa la conexi\xF3n.",
-      textEn: "Could not load. Check your connection.",
-      action: { label: E3 ? "Retry" : "Reintentar", labelEn: "Retry", onTap: busyEvent("reload") }
-    });
-  } else if (!view) {
-    body.push(
-      { type: "Skeleton", key: "heroSkel", shape: "block", height: HERO_H },
-      inset(skeletonRail(1)),
-      inset(skeletonRail(2)),
-      inset(skeletonRail(3))
-    );
-  } else {
-    const adult = tab === "adultos";
-    genres = view.genres || [];
-    if (fTag) {
-      const [es, enL] = genreLabels(fTag);
-      body.push({ type: "Row", key: "fChip", gap: 8, crossAxisAlignment: "center", margin: SIDE, children: [
-        { type: "Text", key: "fLabel", text: E3 ? `Genre: ${enL}` : `G\xE9nero: ${es}`, textEn: `Genre: ${enL}`, style: "caption", color: "primary", flex: 1, maxLines: 1 },
-        { type: "TextButton", key: "fClear", labelText: E3 ? "Clear" : "Quitar", labelTextEn: "Clear", onPressed: { event: "fTag", arg: "" } }
-      ] });
-      const filtered = (view.all || []).filter((it) => (it.genres || []).includes(fTag));
-      body.push(inset(filtered.length ? { type: "titleGrid", key: "fGrid", columns: { compact: 3, expanded: 6 }, items: filtered.slice(0, 60) } : { type: "Text", key: "fEmpty", color: "muted", text: E3 ? "No results" : "Sin resultados", textEn: "No results" }));
-    } else {
-      if (!adult && view.slides && view.slides.length) body.push(hero(view.slides));
-      const rails = (view.rails || []).map(railNode).map(inset);
-      if (rails.length) body.push(...rails);
-      else body.push(inset({ type: "Text", key: "empty", color: "muted", text: E3 ? "No content" : "Sin contenido", textEn: "No content" }));
-    }
-  }
   const searchBtn = { type: "IconButton", key: "search", icon: "search", labelText: E3 ? "Search" : "Buscar", labelTextEn: "Search", tooltip: E3 ? "Search" : "Buscar", tooltipEn: "Search", onPressed: { ui: [{ open: "searchSheet" }] } };
-  const actions = [searchBtn];
-  const sheets = [searchSheet()];
-  if (genres.length) {
-    actions.push({ type: "IconButton", key: "filter", icon: "tune", labelText: E3 ? "Filter" : "Filtros", labelTextEn: "Filter", tooltip: E3 ? "Filter" : "Filtros", tooltipEn: "Filter", onPressed: { ui: [{ open: "filterSheet" }] } });
-    sheets.push(filterSheet(genres, fTag));
-  }
+  const note = (text2, textEn) => ({ type: "Column", key: "homeEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 16, padding: { compact: 24, expanded: 48 }, children: [
+    { type: "Text", key: "empty", color: "muted", textAlign: "center", text: E3 ? textEn : text2, textEn }
+  ] });
+  const content = rows && rows.length ? { type: "SingleChildScrollView", key: "homeScroll", flex: 1, children: [{ type: "Column", key: "homeCol", gap: 12, children: rows.map((r) => ({ type: "titleRail", key: "rail-" + r.id, title: r.title, titleEn: r.title, items: r.items, ...r.ref ? { ref: r.ref } : {} })) }] } : loading ? note("Cargando pel\xEDculas y series\u2026", "Loading movies and series\u2026") : note(
+    failed ? "No se pudo cargar el cat\xE1logo. Vuelve a abrir Xuper en un momento." : "A\xFAn no hay t\xEDtulos. La TV en vivo est\xE1 en En vivo.",
+    failed ? "Could not load the catalog. Reopen Xuper in a moment." : "No titles yet. Live TV is in En vivo."
+  );
   return {
     type: "Scaffold",
-    ...scaffoldChrome(device, "home", actions),
-    body: { type: "Column", key: "page", children: [
-      busyBar(),
-      // Room above and below the section menu (the owner, 2026-11-18: it looked squeezed between the bar and the list). A
-      // margin, not a padding: Kino before its fix draws a TV TabBar without its padding.
-      { type: "TabBar", key: "tabs", divider: false, margin: { top: 8, bottom: 8 }, value: tab, onChanged: "tab", tabs },
-      { type: "ListView", key: "list-" + tab + (fTag ? "-f" : ""), flex: 1, padding: { compact: { bottom: 12 }, expanded: { bottom: 24 } }, gap: 16, items: body },
-      ...sheets
-    ] }
+    ...scaffoldChrome(device, "home", [searchBtn]),
+    body: { type: "Column", key: "page", children: [busyBar(), content, searchSheet()] }
   };
 }
-function groupByLeague(matches2) {
-  const order = [], byKey = /* @__PURE__ */ new Map();
-  for (const m of matches2 || []) {
-    if (!m) continue;
-    const league = String(m.league || (en5() ? "Other" : "Otros"));
-    if (!byKey.has(league)) {
-      byKey.set(league, { league, matches: [] });
-      order.push(league);
-    }
-    byKey.get(league).matches.push(m);
-  }
-  return order.map((k) => byKey.get(k));
-}
-var pad2 = (n) => String(n).padStart(2, "0");
-function localStart(m) {
-  const t2 = matchStart(m);
-  if (!Number.isFinite(t2)) return null;
-  const d = new Date(t2);
-  return { date: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, hm: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
-}
-var hhmm = (m) => {
-  const l = localStart(m);
-  if (l) return l.hm;
-  const s = String(m && m.time || "");
-  const i = s.indexOf(" ");
-  return i >= 0 ? s.slice(i + 1, i + 6) : s.slice(0, 5);
-};
-var teamName = (t2) => String(t2 && t2.n || "?");
-var teamCell = (t2, n, side) => {
-  const logo = t2 && HTTP2.test(t2.l || "") ? t2.l : null;
-  return {
-    type: "Column",
-    key: `tc-${n}-${side}`,
-    gap: 8,
-    flex: 1,
-    crossAxisAlignment: "center",
-    children: [
-      logo ? { type: "Image", key: `fl-${n}-${side}`, url: logo, h: 32, aspect: "3:2", fit: "contain" } : { type: "Icon", key: `fi-${n}-${side}`, name: "sports", size: 30 },
-      { type: "Text", key: `fn-${n}-${side}`, text: teamName(t2).slice(0, 18), textEn: teamName(t2).slice(0, 18), style: "caption", textAlign: "center", maxLines: 2 }
-    ]
-  };
-};
-function matchCard(m, n, now) {
-  const E3 = en5();
-  const live = isLiveMatch(m, now);
-  const hasTeams = !!(m.a && m.b);
-  const titleFull = hasTeams ? `${teamName(m.a)} vs ${teamName(m.b)}` : String(m.title || "?").slice(0, 80);
-  const centerKids = live ? [
-    { type: "Badge", key: "lb-" + n, text: E3 ? "LIVE" : "EN VIVO", textEn: "LIVE", color: "error" },
-    { type: "Icon", key: "pl-" + n, name: "play" }
-  ] : [
-    { type: "Text", key: "tm-" + n, text: hhmm(m), textEn: hhmm(m), style: "h4", color: "primary" },
-    { type: "Text", key: "vs-" + n, text: "VS", textEn: "VS", style: "caption", color: "muted" }
-  ];
-  const center = { type: "Column", key: "ct-" + n, crossAxisAlignment: "center", mainAxisAlignment: "center", gap: 4, children: centerKids };
-  const top = hasTeams ? { type: "Row", key: "tr-" + n, gap: 8, crossAxisAlignment: "center", children: [teamCell(m.a, n, "a"), center, teamCell(m.b, n, "b")] } : { type: "Row", key: "tr-" + n, gap: 8, crossAxisAlignment: "center", children: [
-    { type: "Text", key: "gn-" + n, text: titleFull, textEn: titleFull, flex: 1, maxLines: 2 },
-    center
-  ] };
-  const ch = m.ch ? String(m.ch) : "";
-  const foot = live ? ch ? `\u25B6 ${ch.slice(0, 34)}` : E3 ? "Watch now" : "Mira ahora" : `${E3 ? "Upcoming" : "Pr\xF3ximamente"}${ch ? ` \xB7 ${ch.slice(0, 26)}` : ""}`;
-  const footEn = live ? ch ? `\u25B6 ${ch.slice(0, 34)}` : "Watch now" : `Upcoming${ch ? ` \xB7 ${ch.slice(0, 26)}` : ""}`;
-  return {
-    type: "Card",
-    key: "match-" + n,
-    // Informative agenda: the old MagisPro live play is retired, so a match is not tappable.
-    children: [{ type: "Column", key: "mc-" + n, gap: 8, crossAxisAlignment: "center", children: [
-      top,
-      { type: "Text", key: "ft-" + n, text: foot, textEn: footEn, style: "caption", color: live ? "primary" : "muted", textAlign: "center", maxLines: 1 }
-    ] }]
-  };
-}
-var matchDate = (m) => {
-  const l = localStart(m);
-  return l ? l.date : String(m && m.time || "").slice(0, 10);
-};
-var DAYS_ES = ["Dom", "Lun", "Mar", "Mi\xE9", "Jue", "Vie", "S\xE1b"];
-var DAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-function dateLabel(d, today, E3) {
-  if (d === today) return E3 ? "Today" : "Hoy";
-  const [y, m, day] = d.split("-").map(Number);
-  let dow = "";
-  try {
-    const g = new Date(y, m - 1, day).getDay();
-    if (g >= 0 && g <= 6) dow = (E3 ? DAYS_EN : DAYS_ES)[g] + " ";
-  } catch (_) {
-  }
-  return `${dow}${String(day).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
-}
-var leagueHeader = (g, n) => ({
-  type: "Row",
-  key: "lg-" + n,
-  gap: 8,
-  crossAxisAlignment: "center",
-  children: [
-    // No matchLogo: its URLs are often broken and Kino draws a huge placeholder. A reliable icon instead.
-    { type: "Icon", key: "lgic-" + n, name: "sports", size: 20, color: "primary" },
-    { type: "Text", key: "lgname-" + n, text: g.league, textEn: g.league, style: "h4", flex: 1, maxLines: 1 }
-  ]
-});
-function liveSignature(matches2, now) {
-  const out = [];
-  visibleMatches(matches2, now).forEach((m, i) => {
-    if (isLiveMatch(m, now)) out.push(i);
-  });
-  return out.join(",");
-}
-function clockMs(matches2, now) {
-  const list = visibleMatches(matches2, now);
-  if (list.some((m) => isLiveMatch(m, now))) return 6e4;
-  let next = Infinity;
-  for (const m of list) {
-    const t2 = matchStart(m);
-    if (Number.isFinite(t2) && t2 - LIVE_BEFORE_MS > now) next = Math.min(next, t2 - LIVE_BEFORE_MS - now);
-  }
-  return Math.max(6e4, Math.min(30 * MIN4, Number.isFinite(next) ? next + 1e3 : 30 * MIN4));
-}
-function deportesView({
-  matches: matches2,
-  depDate,
-  depView = "ligas",
-  today = "",
-  now = Date.now(),
-  device = "phone",
-  failed = false,
-  depTab = "partidos",
-  cats,
-  cat,
-  channels: channels2,
-  chLoading = false,
-  chFailed = false,
-  chOffline = false,
-  timers = [],
-  shown = LV_STEP,
-  page = 0
-}) {
-  const E3 = en5();
-  const tab = depTab === "canales" ? "canales" : "partidos";
-  const body = [];
-  body.push({
-    type: "TabBar",
-    key: "depTopTabs",
-    divider: false,
-    margin: { top: 8, bottom: 8 },
-    value: tab,
-    onChanged: busyEvent("depTab"),
-    tabs: [{ value: "partidos", label: E3 ? "Matches" : "Partidos", labelEn: "Matches" }, { value: "canales", label: E3 ? "Channels" : "Canales", labelEn: "Channels" }]
-  });
-  let every = null;
-  if (tab === "canales") {
-    const head2 = [];
-    if (Array.isArray(cats) && cats.length > 1) head2.push(categoryPicker("sportsCat", cats, cat));
-    return {
-      type: "Scaffold",
-      ...scaffoldChrome(device, "deportes", []),
-      body: livePage("sp", [body[0], ...head2], { channels: channels2, loading: chLoading, failed: chFailed, offline: chOffline, shown, page, cat, device }),
-      ...timers && timers.length ? { every: timers } : {}
-    };
-  } else if (!matches2 && failed) {
-    body.push({
-      type: "MaterialBanner",
-      key: "depFail",
-      role: "error",
-      text: E3 ? "Could not load matches." : "No se pudieron cargar los partidos.",
-      textEn: "Could not load matches.",
-      action: { label: E3 ? "Retry" : "Reintentar", labelEn: "Retry", onTap: busyEvent("reloadDep") }
-    });
-  } else if (!matches2) {
-    body.push(skeletonRail(1), skeletonRail(2));
-  } else {
-    const list = visibleMatches(matches2, now);
-    every = { ms: clockMs(matches2, now), event: "clock" };
-    if (!list.length) {
-      body.push({ type: "Text", key: "depEmpty", color: "muted", text: E3 ? "No matches" : "Sin partidos", textEn: "No matches" });
-    } else {
-      const view = depView === "todos" ? "todos" : "ligas";
-      body.push({
-        type: "TabBar",
-        key: "depTabs",
-        divider: false,
-        value: view,
-        onChanged: "depView",
-        tabs: [{ value: "ligas", label: E3 ? "Leagues" : "Ligas", labelEn: "Leagues" }, { value: "todos", label: E3 ? "All" : "Todos", labelEn: "All" }]
-      });
-      const dates = Array.from(new Set(list.map(matchDate).filter(Boolean))).sort();
-      const sel = depDate && dates.includes(depDate) ? depDate : dates.includes(today) ? today : dates[0] || "";
-      if (dates.length > 1) {
-        body.push({ type: "SingleChildScrollView", key: "dateStrip", direction: "horizontal", children: [
-          { type: "Row", key: "dateRow", gap: 8, children: dates.map((d, i) => ({
-            type: d === sel ? "ElevatedButton" : "TextButton",
-            key: "date-" + i,
-            radius: "full",
-            labelText: dateLabel(d, today, E3),
-            labelTextEn: dateLabel(d, today, true),
-            onPressed: { event: "depDate", arg: d }
-          })) }
-        ] });
-      }
-      const day = sel ? list.filter((m) => matchDate(m) === sel) : list;
-      if (!day.length) {
-        body.push({ type: "Text", key: "depDayEmpty", color: "muted", text: E3 ? "No matches this day" : "Sin partidos ese d\xEDa", textEn: "No matches this day" });
-      } else if (view === "todos") {
-        let n = 0;
-        for (const m of day) body.push(matchCard(m, n++, now));
-      } else {
-        let n = 0;
-        for (const g of groupByLeague(day)) {
-          body.push(leagueHeader(g, n));
-          for (const m of g.matches) body.push(matchCard(m, n++, now));
-        }
-      }
-    }
-  }
+function deportesView({ device = "phone", cats, cat, channels: channels2, chLoading = false, chFailed = false, chOffline = false, timers = [], shown = LV_STEP, page = 0 }) {
+  const head2 = [];
+  if (Array.isArray(cats) && cats.length > 1) head2.push(categoryPicker("sportsCat", cats, cat));
   return {
     type: "Scaffold",
     ...scaffoldChrome(device, "deportes", []),
-    body: scrollPage("dep-scroll", 12, body),
-    ...every ? { every } : {}
+    body: livePage("sp", head2, { channels: channels2, loading: chLoading, failed: chFailed, offline: chOffline, shown, page, cat, device }),
+    ...timers && timers.length ? { every: timers } : {}
   };
 }
 function categoryPicker(key, cats, cat) {
@@ -11933,7 +10241,7 @@ function pageRow(p, page, pages2, total) {
   return { type: "Row", key: p + "Pages", gap: 8, crossAxisAlignment: "center", children: kids };
 }
 var KINO_ID = /^[A-Za-z0-9._~-]{1,128}$/;
-var HTTPS2 = /^https:\/\//i;
+var HTTPS = /^https:\/\//i;
 var MAX_TITLE = 200;
 var NAME_STOP = /* @__PURE__ */ new Set(["de", "del", "la", "las", "el", "los", "y", "e", "en", "the", "of", "and"]);
 function channelInitials(title) {
@@ -11962,7 +10270,7 @@ function channelGridKey(p, cat, page = 0) {
 function channelTile(it, key, device, httpOk2) {
   const E3 = en5();
   const initials = channelInitials(it.title);
-  const logo = it.poster && (HTTPS2.test(it.poster) || httpOk2 && HTTP2.test(it.poster)) ? it.poster : null;
+  const logo = it.poster && (HTTPS.test(it.poster) || httpOk2 && HTTP.test(it.poster)) ? it.poster : null;
   return {
     type: "Card",
     key,
@@ -12084,7 +10392,7 @@ function channelItems(channels2) {
     const id = String(c.id || c.ref);
     if (!KINO_ID.test(id)) continue;
     const it = { id, ref: String(c.ref), title: (String(c.title || "").trim() || "\u2014").slice(0, MAX_TITLE), kind: "live" };
-    if (c.logo && HTTP2.test(c.logo)) it.poster = c.logo;
+    if (c.logo && HTTP.test(c.logo)) it.poster = c.logo;
     if (c.adult === true) it.adult = true;
     out.push(it);
   }
@@ -12127,18 +10435,12 @@ function livePage(p, head2, opts) {
 }
 function agoText(ms, E3) {
   if (!(ms >= 0)) return E3 ? "just now" : "hace un momento";
-  const m = Math.floor(ms / MIN4);
+  const m = Math.floor(ms / MIN3);
   if (m < 1) return E3 ? "just now" : "hace un momento";
   if (m < 60) return E3 ? `${m} min ago` : `hace ${m} min`;
   const h = Math.floor(m / 60);
   if (h < 48) return E3 ? `${h} h ago` : `hace ${h} h`;
   return E3 ? `${Math.floor(h / 24)} d ago` : `hace ${Math.floor(h / 24)} d`;
-}
-function ageLine(label, a, now, E3) {
-  if (!a) return E3 ? `${label[1]}: no data yet` : `${label[0]}: sin datos todav\xEDa`;
-  const parts2 = [E3 ? `${label[1]}: checked ${agoText(now - a.checkedAt, true)}` : `${label[0]}: revisado ${agoText(now - a.checkedAt, false)}`];
-  if (a.gen) parts2.push(E3 ? `published ${agoText(now - a.gen, true)}` : `publicado ${agoText(now - a.gen, false)}`);
-  return parts2.join(" \xB7 ");
 }
 function leftText(min) {
   const m = Math.max(0, Math.floor(Number(min) || 0));
@@ -12198,7 +10500,7 @@ function xuperSessionCard(s) {
 }
 function contribCard(c, now) {
   const on = !(c && c.on === false);
-  const at2 = c && Number(c.at) > 0 ? Number(c.at) : 0;
+  const at = c && Number(c.at) > 0 ? Number(c.at) : 0;
   return { type: "Card", key: "cfgContrib", children: [
     both("cfgContribTitle", ["Aportar", "Contribute"], { style: "h4" }),
     {
@@ -12217,7 +10519,7 @@ function contribCard(c, now) {
       ],
       { color: "muted", style: "caption" }
     ),
-    at2 ? both("cfgContribAt", [`\xDAltimo aporte ${agoText(now - at2, false)}`, `Last contribution ${agoText(now - at2, true)}`], { color: "muted", style: "caption" }) : both("cfgContribAt", ["Este aparato a\xFAn no ha aportado.", "This device has not contributed yet."], { color: "muted", style: "caption" }),
+    at ? both("cfgContribAt", [`\xDAltimo aporte ${agoText(now - at, false)}`, `Last contribution ${agoText(now - at, true)}`], { color: "muted", style: "caption" }) : both("cfgContribAt", ["Este aparato a\xFAn no ha aportado.", "This device has not contributed yet."], { color: "muted", style: "caption" }),
     { type: "ExpansionTile", key: "cfgContribWhat", items: [{
       key: "what",
       title: en5() ? "What is shared?" : "\xBFQu\xE9 se comparte?",
@@ -12284,10 +10586,8 @@ function devicesCard(d, now, device) {
     }] }
   ] };
 }
-function configView({ version, device = "phone", ages = null, now = Date.now(), seeds = null, contrib = null, devices = null } = {}) {
+function configView({ version, device = "phone", now = Date.now(), seeds = null, contrib = null, devices = null } = {}) {
   const E3 = en5();
-  const a = ages || {};
-  const lines = [[["Cat\xE1logo", "Catalog"], a.catalog], [["Partidos", "Matches"], a.matches]];
   return {
     type: "Scaffold",
     ...scaffoldChrome(device, "config", []),
@@ -12334,17 +10634,6 @@ function configView({ version, device = "phone", ages = null, now = Date.now(), 
       ...devices ? [devicesCard(devices, now, device)] : [],
       xuperSessionCard(seeds),
       contribCard(contrib, now),
-      { type: "Card", key: "cfgData", children: [
-        { type: "Text", key: "cfgDataTitle", style: "h4", text: E3 ? "Data" : "Datos", textEn: "Data" },
-        ...lines.map(([label, age], i) => ({
-          type: "Text",
-          key: "cfgAge" + i,
-          color: "muted",
-          style: "caption",
-          text: ageLine(label, age, now, E3),
-          textEn: ageLine(label, age, now, true)
-        }))
-      ] },
       { type: "Card", key: "cfgAbout", children: [
         { type: "Text", key: "cfgAboutTitle", style: "h4", text: E3 ? "About" : "Acerca de", textEn: "About" },
         { type: "Text", key: "cfgVer", color: "muted", text: `Xuper ${version || ""}`.trim(), textEn: `Xuper ${version || ""}`.trim() }
@@ -12353,7 +10642,16 @@ function configView({ version, device = "phone", ages = null, now = Date.now(), 
   };
 }
 
+// src/screen.js
+init_config();
+init_xuper();
+init_seeds();
+
 // src/seedContrib.js
+init_xuper();
+init_api();
+init_liveGate();
+init_store();
 var CONTRIB_INTERVAL_MS = 3 * 36e5;
 var VALIDATE_COLUMN = "masnew_movies";
 var REQUEST_MS = 1e4;
@@ -12448,12 +10746,12 @@ async function maybeContribute({ deadline: deadline2 = Infinity } = {}) {
         return null;
       }
       const seed = buildSeed(m.sn, m.act);
-      const left = end - Date.now();
-      if (left < 500) {
+      const left2 = end - Date.now();
+      if (left2 < 500) {
         trace("send", { ok: false, why: "time" });
         return null;
       }
-      const r = await postSeed(seed, Math.min(REQUEST_MS, left));
+      const r = await postSeed(seed, Math.min(REQUEST_MS, left2));
       if (!r.ok) {
         trace("send", { ok: false, code: r.status });
         return null;
@@ -12467,68 +10765,83 @@ async function maybeContribute({ deadline: deadline2 = Infinity } = {}) {
     running = false;
   }
 }
-var TRIAL_AT_KEY = "o2:contribTrialAt";
-var TRIAL_OFF_KEY = "o2:contribTrialOff";
-var TRIAL_BLOCKED_MS = 7 * 24 * 36e5;
-var TRIAL_MIN_WINDOW_MS = 6e3;
-var readStamp = (key) => {
-  const v = Number(getText(key));
-  return Number.isFinite(v) && v > 0 ? v : null;
-};
-var trialDue = (now) => {
-  const last = readStamp(TRIAL_AT_KEY);
-  if (last !== null && now - last >= 0 && now - last < CONTRIB_INTERVAL_MS) return false;
-  const off = readStamp(TRIAL_OFF_KEY);
-  return !(off !== null && now < off && off - now <= TRIAL_BLOCKED_MS);
-};
-var seedDue = (now) => {
-  const last = readAt();
-  return !(last !== null && now - last >= 0 && now - last < CONTRIB_INTERVAL_MS);
-};
-async function maybeContributeTrial({ deadline: deadline2 = Infinity } = {}) {
-  if (running) return false;
-  running = true;
-  try {
-    if (!enabled()) {
-      trace("trial_skip", { why: "off" });
-      return false;
-    }
-    const now = Date.now();
-    if (!trialDue(now)) {
-      trace("trial_skip", { why: "rate" });
-      return false;
-    }
-    const end = Math.min(now + TOTAL_MS, Number.isFinite(deadline2) ? deadline2 : Infinity);
-    if (end - now < TRIAL_MIN_WINDOW_MS) {
-      trace("trial_skip", { why: "time" });
-      return false;
-    }
-    setText(TRIAL_AT_KEY, String(now));
-    const r = await contribTrial(end);
-    if (!r.ok) {
-      if (r.status === "blocked") setText(TRIAL_OFF_KEY, String(now + TRIAL_BLOCKED_MS));
-      trace("trial_send", { ok: false, code: r.status });
-      return false;
-    }
-    trace("trial_done", { ok: r.contributed ? 1 : 0, why: r.reason || void 0 });
-    return r.contributed;
-  } catch (_) {
-    return false;
-  } finally {
-    running = false;
-  }
-}
 async function afterHome(homeStartedAt) {
   const deadline2 = Math.min(Date.now() + CONTRIB_WINDOW_MS, homeStartedAt + HOME_CONTRIB_END_MS);
-  if (seedDue(Date.now())) {
-    const before = getText(AT_KEY);
-    const seed = await maybeContribute({ deadline: deadline2 });
-    if (seed || getText(AT_KEY) !== before) return seed;
-  }
-  return await maybeContributeTrial({ deadline: deadline2 }) || null;
+  return maybeContribute({ deadline: deadline2 });
 }
 
+// src/mnvDiag.js
+init_store();
+init_xuper();
+var KEY = "o2:mnv:diag";
+var EVERY_MS = 10 * 6e4;
+var BUDGET_MS = 15e3;
+var PROBES = [
+  "masnew_Recommend",
+  "masnew_moviestv",
+  "masnew_seriestv",
+  "masnew_movies",
+  "masnew_series",
+  "masnew_anime",
+  "masnew_animetv",
+  "masnew_kids",
+  "masnew_cartoon"
+];
+var log9 = (line) => {
+  try {
+    kino.log("[mnv] " + line);
+  } catch (_) {
+  }
+};
+var clip = (v, n = 40) => String(v == null ? "" : v).replace(/[\r\n|]+/g, " ").slice(0, n);
+var why4 = (e) => clip(portalCodeOf(e) || e && (e.code || e.message || e.name) || "error", 60);
+function diagDue(now = Date.now()) {
+  const t2 = Number(getText(KEY));
+  return !(t2 > 0 && now - t2 >= 0 && now - t2 < EVERY_MS);
+}
+function describe(resp) {
+  const rows = resp && typeof resp === "object" ? Array.isArray(resp.recommendList) ? resp.recommendList : Array.isArray(resp.columnList) ? resp.columnList : [] : [];
+  const cards = columnCards(resp);
+  const names = rows.slice(0, 12).map((r) => r && typeof r === "object" ? clip(r.name ?? r.columnName ?? r.title) + "#" + clip(r.columnId ?? "", 20) + "/" + clip(r.columnCode ?? r.code ?? "", 30) : "?").join("|");
+  const top = cards.slice(0, 2).map((c) => clip(c && (c.name ?? c.title), 30)).join("|");
+  return `cols=${rows.length} cards=${cards.length} names=[${names}] top=[${top}]`;
+}
+async function runDiag(portal) {
+  if (!diagDue()) return false;
+  setText(KEY, String(Date.now()));
+  const call3 = portal || (await Promise.resolve().then(() => (init_xuper(), xuper_exports))).portalRequest;
+  const end = Date.now() + BUDGET_MS;
+  const probe2 = async (tag, code) => {
+    if (Date.now() > end) return log9(`${tag} ${code} SKIP budget`);
+    try {
+      log9(`${tag} ${code} ok ${describe(await call3("getNextColumns", { columnCode: code, pageNum: 1, pageSize: 5, version: "" }))}`);
+    } catch (e) {
+      log9(`${tag} ${code} FAIL ${why4(e)}`);
+    }
+  };
+  try {
+    log9("diag start v=1");
+    for (const col of COLUMNS) for (const code of col.codes) await probe2("col", code);
+    for (const code of PROBES) if (!COLUMNS.some((c) => c.codes.includes(code))) await probe2("probe", code);
+    try {
+      const resp = await call3("v3/searchByName", { value: "a", type: "0", columnId: "", filter: "", pageNum: 1, pageSize: 5 });
+      const items = searchCards(resp);
+      log9(`search a ok items=${items.length} top=[${items.slice(0, 3).map((c) => clip(c && (c.name ?? c.title), 40)).join("|")}]`);
+    } catch (e) {
+      log9(`search a FAIL ${why4(e)}`);
+    }
+    log9("diag end");
+  } catch (e) {
+    log9(`diag FAIL ${why4(e)}`);
+  }
+  return true;
+}
+
+// src/screen.js
+init_store();
+
 // src/devices.js
+init_api();
 var TIMEOUT_MS = 4e3;
 var MAX_ROWS = 12;
 var MAX_NAME = 40;
@@ -12576,31 +10889,12 @@ async function loadDevices() {
 // src/screen.js
 var HIDE_BUSY = [{ hide: "busy" }];
 var TICK_HIDE_BUSY = { ui: { hidden: { busy: true } } };
-var EMPTY_VIEW = { slides: [], rails: [], genres: [], all: [] };
 var LC_FILL_MAX_TICKS = 8;
 var LV_MAX_TICKS = 5;
-var CLOCK_BUDGET_MS = 4e3;
 function navName(v) {
   const s = String(v);
   return s === "deportes" || s === "vivo" || s === "config" ? s : "home";
 }
-function tabName(v) {
-  const n = String(v == null ? "" : v).toLowerCase();
-  return SECTIONS.some((s) => s.name === n) ? n : SECTIONS[0].name;
-}
-function todayStr() {
-  try {
-    const d = new Date(Date.now());
-    const p = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  } catch (_) {
-    return "";
-  }
-}
-var matchList = () => {
-  const m = matches();
-  return m ? m.matches : null;
-};
 function landing(cats, prefer) {
   if (!Array.isArray(cats) || !cats.length) return "";
   const hit = cats.find((c) => c && c.id === prefer);
@@ -12615,7 +10909,7 @@ async function chosen(want, cats, prefer) {
 function liveTab(state2) {
   const nav = navName(state2.nav);
   if (nav === "vivo") return { kind: "vivo", stateKey: "liveCat", prefer: "v.co" };
-  if (nav === "deportes" && state2.depTab === "canales") return { kind: "football", stateKey: "sportsCat", prefer: "v.sports" };
+  if (nav === "deportes") return { kind: "football", stateKey: "sportsCat", prefer: "v.sports" };
   return null;
 }
 async function liveTabData(tab, state2) {
@@ -12667,42 +10961,27 @@ async function screen(arg) {
     const view2 = configView({
       version: PLUGIN_VERSION,
       device,
-      ages: dataAges(),
       now: Date.now(),
       seeds: sessionStatus(),
       contrib: contribInfo(),
       devices: devicesNow()
     });
-    const every = [];
-    if (!devicesAsked() && !state2.devTried) every.push({ ms: 1e3, event: "devices" });
-    return every.length ? { ...view2, every } : view2;
+    const every2 = [];
+    if (!devicesAsked() && !state2.devTried) every2.push({ ms: 1e3, event: "devices" });
+    return every2.length ? { ...view2, every: every2 } : view2;
   }
   if (nav === "deportes") {
-    const depTab = state2.depTab === "canales" ? "canales" : "partidos";
-    if (depTab === "canales") {
-      const lv = await liveView(liveTab(state2), state2);
-      return deportesView({
-        depTab,
-        cats: lv.cats,
-        cat: lv.cat,
-        channels: lv.channels,
-        chLoading: lv.loading,
-        chFailed: lv.failed,
-        chOffline: lv.offline,
-        timers: lv.timers,
-        shown: lv.shown,
-        page: lv.page,
-        device
-      });
-    }
+    const lv = await liveView(liveTab(state2), state2);
     return deportesView({
-      depTab,
-      matches: matchList(),
-      failed: !!state2.matFail,
-      depDate: state2.depDate,
-      depView: state2.depView,
-      today: todayStr(),
-      now: Date.now(),
+      cats: lv.cats,
+      cat: lv.cat,
+      channels: lv.channels,
+      chLoading: lv.loading,
+      chFailed: lv.failed,
+      chOffline: lv.offline,
+      timers: lv.timers,
+      shown: lv.shown,
+      page: lv.page,
       device
     });
   }
@@ -12721,21 +11000,29 @@ async function screen(arg) {
       device
     });
   }
-  const tab = tabName(state2.tab);
-  const v2 = catalog();
-  const view = v2 ? sectionView(v2, tab) || EMPTY_VIEW : fallbackSectionView(tab);
-  return catalogView({ tab, view, fTag: state2.fTag, device, failed: !!state2.catFail });
+  const rows = homeRowsNow();
+  const loading = rows === null && !state2.mnvTried;
+  const every = [];
+  if (loading) every.push({ ms: 1e3, event: "mnvLoad" });
+  else if (!state2.mnvDiag && diagDue()) every.push({ ms: 1e3, event: "mnvDiag" });
+  const view = catalogView({ device, rows, loading, failed: rows === null && !!state2.mnvTried });
+  return every.length ? { ...view, every } : view;
 }
-async function tryFallback(tab) {
-  if (catalog() || fallbackSectionView(tab)) return;
-  if (!await currentBearer()) return;
-  try {
-    await loadFallbackSection(tab);
-  } catch (_) {
+var ROWS_KEY = "o2:mnv:rows";
+var ROWS_TTL_MS = 20 * 6e4;
+var _rows = null;
+function homeRowsNow() {
+  if (!_rows) {
+    const s = getJson(ROWS_KEY);
+    if (s && Array.isArray(s.rows)) _rows = s;
   }
+  return _rows && Date.now() - _rows.at < ROWS_TTL_MS && _rows.rows.length ? _rows.rows : null;
 }
-function failFlags(tab) {
-  return { catFail: !catalog() && !fallbackSectionView(tab), matFail: !matches() };
+async function loadHomeRows() {
+  const rows = await home();
+  _rows = { at: Date.now(), rows };
+  if (rows.length) setJson(ROWS_KEY, _rows, { ttlMs: ROWS_TTL_MS });
+  return rows.length;
 }
 function slog(line) {
   try {
@@ -12745,8 +11032,8 @@ function slog(line) {
 }
 async function signInFailed(e, via) {
   const banner = activateBanner(e);
-  const why4 = identityWhy(e);
-  slog("sign-in via=" + via + " FAILED cause=" + activateCause(e) + (why4 ? " why=" + why4 : "") + " -> banner=" + banner + " code=" + (e && e.code || "-") + " msg=" + String(e && e.message || e).slice(0, 160));
+  const why5 = identityWhy(e);
+  slog("sign-in via=" + via + " FAILED cause=" + activateCause(e) + (why5 ? " why=" + why5 : "") + " -> banner=" + banner + " code=" + (e && e.code || "-") + " msg=" + String(e && e.message || e).slice(0, 160));
   reportActivate(e, via);
   markReauthNeeded(banner);
   await syncReauthNotice();
@@ -12775,16 +11062,8 @@ async function onEvent(e, val, state2) {
     case "open": {
       forgetDevices();
       const auth = await relogin();
-      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), trialAtOpen()]);
-      const tab = tabName(state2.tab);
-      const hadFallback = !!fallbackSectionView(tab);
-      await tryFallback(tab);
-      const flags = failFlags(tab);
       const patch = { ...auth };
       if (navName(state2.nav) === "config" && state2.devTried) patch.devTried = null;
-      if (r.changed || !hadFallback && fallbackSectionView(tab)) patch.rev = r.rev;
-      if (flags.catFail) patch.catFail = true;
-      if (flags.matFail) patch.matFail = true;
       return Object.keys(patch).length ? { state: patch } : {};
     }
     case "activate":
@@ -12838,20 +11117,12 @@ async function onEvent(e, val, state2) {
     case "nav": {
       const nav = navName(val);
       const patch = { nav };
-      if (nav === "deportes" && state2.depTab !== "canales") patch.liveSig = liveSignature(matchList(), Date.now());
       if (nav === "config" && navName(state2.nav) !== "config") {
         forgetDevices();
         if (state2.devTried) patch.devTried = null;
       }
       return { state: patch, ui: HIDE_BUSY };
     }
-    case "tab": {
-      const tab = tabName(val);
-      await tryFallback(tab);
-      return { state: { tab, fTag: "" } };
-    }
-    case "fTag":
-      return { state: { fTag: String(val || "") } };
     case "search": {
       const typed = [val, state2.inputs && state2.inputs[SEARCH_FIELD]].find((x) => (typeof x === "string" || typeof x === "number") && String(x).trim());
       const q = String(typed == null ? "" : typed).trim().slice(0, 200);
@@ -12891,6 +11162,17 @@ async function onEvent(e, val, state2) {
       const patch = done ? { lvTried: { ...state2.lvTried || {}, [cat]: true } } : { lvN: { ...state2.lvN || {}, [cat]: n } };
       return { state: { ...patch, lvRev: Date.now(), ...TICK_HIDE_BUSY } };
     }
+    case "mnvLoad": {
+      try {
+        await loadHomeRows();
+      } catch (err) {
+        slog("mnv home failed: " + String(err && (err.code || err.message) || err).slice(0, 80));
+      }
+      return { state: { mnvTried: true, mnvRev: Date.now(), ...TICK_HIDE_BUSY } };
+    }
+    case "mnvDiag":
+      await runDiag();
+      return { state: { mnvDiag: true, ...TICK_HIDE_BUSY } };
     case "lvMore": {
       const shown = Math.min(LV_PAGE, (Number(state2.lvShown) || LV_STEP) + LV_STEP);
       return shown === Number(state2.lvShown) ? {} : { state: { lvShown: shown } };
@@ -12900,36 +11182,10 @@ async function onEvent(e, val, state2) {
       return { state: { lvPage: page, lvShown: null }, ui: HIDE_BUSY };
     }
     case "lcFill": {
-      const { n, left } = await fillScreenCategories();
+      const { n, left: left2 } = await fillScreenCategories();
       const ticks = (Number(state2.lcN) || 0) + 1;
-      const done = left === 0 || ticks >= LC_FILL_MAX_TICKS;
+      const done = left2 === 0 || ticks >= LC_FILL_MAX_TICKS;
       return { state: { lcN: ticks, ...n ? { lcRev: Date.now() } : {}, ...done ? { lcTried: true } : {}, ...TICK_HIDE_BUSY } };
-    }
-    case "depDate":
-      return { state: { depDate: String(val) } };
-    case "depView":
-      return { state: { depView: val === "todos" ? "todos" : "ligas" } };
-    case "depTab": {
-      const depTab = val === "canales" ? "canales" : "partidos";
-      const patch = { depTab };
-      if (depTab !== "canales") patch.liveSig = liveSignature(matchList(), Date.now());
-      return { state: patch, ui: HIDE_BUSY };
-    }
-    case "clock": {
-      const r = await revalidate({ matches: true, budgetMs: CLOCK_BUDGET_MS });
-      const sig = liveSignature(matchList(), Date.now());
-      if (!r.changed && sig === state2.liveSig) return {};
-      return { state: { liveSig: sig, ...r.changed ? { rev: r.rev } : {} } };
-    }
-    case "reload": {
-      const r = await revalidate({ catalog: true, force: true });
-      const tab = tabName(state2.tab);
-      await tryFallback(tab);
-      return { state: { rev: r.rev, catFail: failFlags(tab).catFail }, ui: HIDE_BUSY };
-    }
-    case "reloadDep": {
-      const r = await revalidate({ matches: true, force: true });
-      return { state: { rev: r.rev, matFail: !matches(), liveSig: liveSignature(matchList(), Date.now()) }, ui: HIDE_BUSY };
     }
     case "reloadVivo": {
       const tab = liveTab(state2);
@@ -13001,16 +11257,25 @@ async function screenEvent(ev) {
     if (e === "lvRefresh") return { state: { lvStop: true, ...TICK_HIDE_BUSY } };
     if (e === "lcFill") return { state: { lcTried: true, ...TICK_HIDE_BUSY } };
     if (e === "devices") return { state: { devTried: true } };
+    if (e === "mnvLoad") return { state: { mnvTried: true, ...TICK_HIDE_BUSY } };
+    if (e === "mnvDiag") return { state: { mnvDiag: true, ...TICK_HIDE_BUSY } };
     return { ui: HIDE_BUSY };
   }
 }
 
+// src/plugin.js
+init_flight();
+
 // src/upgrade.js
+init_store();
+init_api();
+var ORPHAN_KEYS = ["o2:cat", "o2:catm", "o2:mat", "o2:matm", "o2:ix", "o2:ixm", "o2:trial", "o2:contribTrialAt", "o2:contribTrialOff"];
 var _done = false;
 async function upgradeOnce() {
   if (_done) return 0;
   _done = true;
   try {
+    for (const k of ORPHAN_KEYS) remove(k);
     const n = sweepOld();
     if (n > 0) {
       markIntroSeen();
@@ -13027,41 +11292,9 @@ async function upgradeOnce() {
   }
 }
 
-// src/door.js
-var CATALOG_MAX = 40;
-var OVERVIEW_MAX = 300;
-var HTTPS3 = /^https:\/\//;
-function catalogItems(found) {
-  const out = [];
-  const list = Array.isArray(found) ? found : found && Array.isArray(found.items) ? found.items : [];
-  for (const it of list) {
-    if (out.length >= CATALOG_MAX) break;
-    if (!it || typeof it.id !== "string" || !it.id || typeof it.ref !== "string" || !it.ref || typeof it.title !== "string" || !it.title) continue;
-    const item = { id: it.id, ref: it.ref, title: it.title, kind: typeof it.kind === "string" && it.kind ? it.kind : "movie" };
-    if (typeof it.poster === "string" && HTTPS3.test(it.poster)) item.poster = it.poster;
-    if (typeof it.backdrop === "string" && HTTPS3.test(it.backdrop)) item.backdrop = it.backdrop;
-    if (it.year !== void 0 && it.year !== null && String(it.year)) item.year = String(it.year);
-    if (typeof it.overview === "string" && it.overview.trim()) item.overview = it.overview.trim().slice(0, OVERVIEW_MAX);
-    const tmdb = it.ids && Number.isInteger(it.ids.tmdb) ? it.ids.tmdb : Number.isInteger(it.tmdb) ? it.tmdb : 0;
-    if (tmdb > 0) item.tmdb = tmdb;
-    out.push(item);
-  }
-  return out;
-}
-function catalogQuery(arg) {
-  const q = String(arg && arg.q || "").trim().slice(0, 200);
-  const type = arg && (arg.type === "movie" || arg.type === "series") ? arg.type : "any";
-  return { q, type, season: 0, episode: 0, tmdbId: 0, year: 0, originalTitle: "", altTitles: [], cursor: null };
-}
-function catalogDoor(search3) {
-  return async (arg) => {
-    const query = catalogQuery(arg);
-    if (!query.q) return [];
-    return catalogItems(await search3(query));
-  };
-}
-
 // src/plugin.js
+init_kinoGate();
+init_api();
 async function begin(name) {
   beginCall();
   callFor(name);
@@ -13097,16 +11330,15 @@ async function search2(query) {
     return [];
   }
 }
-var proto_catalog_search = catalogDoor(search2);
 async function episodes2(ref) {
   await begin("episodes");
   if (old()) throw updateKinoError();
   return episodes(ref);
 }
-async function details2(ref) {
+async function details3(ref) {
   await begin("details");
   if (old()) throw updateKinoError();
-  return details(ref);
+  return details2(ref);
 }
 async function resolve3(ref, options) {
   await begin("resolve");
@@ -13118,10 +11350,10 @@ async function prepare2(ref) {
   if (old()) return null;
   return prepare(ref);
 }
-async function browse2(ref, cursor) {
+async function browse3(ref, cursor) {
   await begin("browse");
   if (old()) throw updateKinoError();
-  return browse(ref, cursor);
+  return browse2(ref, cursor);
 }
 async function categories3() {
   await begin("categories");
@@ -13155,9 +11387,9 @@ async function setupRun() {
   return { done: true };
 }
 export {
-  browse2 as browse,
+  browse3 as browse,
   categories3 as categories,
-  details2 as details,
+  details3 as details,
   episodes2 as episodes,
   home2 as home,
   job,
@@ -13165,7 +11397,6 @@ export {
   liveChannels2 as liveChannels,
   migrate3 as migrate,
   prepare2 as prepare,
-  proto_catalog_search,
   resolve3 as resolve,
   screen2 as screen,
   screenEvent2 as screenEvent,

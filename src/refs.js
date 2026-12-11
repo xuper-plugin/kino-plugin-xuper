@@ -1,8 +1,5 @@
 // The plugin's OPAQUE refs (a string Kino hands back as it got it). Format "<kind>:<a>:<b>":
-//   v:<contentId>:<type>      a VOD item (type: "1" = movie, "0" = series)
-//   e:<episodeId>:<seriesId>  an episode of a series
-//   cat:<name>                a whole section (pelicula/series/anime/ninos)
-//   col:<columnId>[:a]        a column/collection (a row's "Ver más"); ":a" = its titles are 18+ (an Adultos row)
+// (`v:`, `e:`, `cat:` and `col:` were the Oleada catalog's: it left this plugin, so they decode as "unknown".)
 //   L:<source>:<channel>      an AGGREGATED live channel — <source> = the connector's id, <channel> URL-encoded.
 //                             resolve dispatches to src/sources/<source>.resolve(<channel>).
 //   M:<source>:<channel>,<source>:<channel>,…
@@ -17,27 +14,13 @@
 // bare or xlive1:…).
 
 import { decodeMagis, legacyLiveCode } from "./legacy.js";
+import { columnOf } from "./masnewVod.js";
 
-export function itemRef(contentId, type) {
-  return `v:${contentId}:${type == null ? "" : type}`;
-}
-export function episodeRef(episodeId, seriesId) {
-  return `e:${episodeId}:${seriesId || ""}`;
-}
-export function catRef(name) { return `cat:${name}`; }
-/** A portal column's "Ver más". `adult`: the row is an Adultos one, so `browse` marks every title it pages as 18+. */
-export function colRef(columnId, adult = false) { return `col:${columnId}${adult ? ":a" : ""}`; }
 // An aggregated live channel: "L:<source>:<channel>". <channel> is URL-encoded (a URL, an Xtream id, a slug, a base64
 // descriptor...), so it never collides with the ":" and "|" separators. <source> is a connector id with no ":"
 // (e.g. "premiumtv", "supertv").
 export function liveRef(source, channel) {
   return `L:${source}:${encodeURIComponent(channel == null ? "" : String(channel))}`;
-}
-
-// An orthogonal quality mark: `<ref>|<quality>` (e.g. "v:123:1|720p"). A "|" never appears in a contentId, type or
-// series (they are ids), so it never collides. The quality picker uses it (lazy alternatives).
-export function withQuality(ref, quality) {
-  return quality ? `${ref}|${quality}` : ref;
 }
 
 /** A merged live channel's ref from its members (best first): each an `L:` ref, or a stored channel's Kino id. */
@@ -62,6 +45,8 @@ function liveMember(part) {
 
 export function decodeRef(ref) {
   const raw = String(ref || "");
+  const col = columnOf(raw);
+  if (col) return { kind: "mnvcol", code: col };   // a masnew VOD column's "Ver más" (src/masnewVod.js)
   let s = raw;
   let quality = "";
   const bar = s.indexOf("|");
@@ -69,26 +54,6 @@ export function decodeRef(ref) {
   const i = s.indexOf(":");
   const kind = i < 0 ? s : s.slice(0, i);
   const rest = i < 0 ? "" : s.slice(i + 1);
-  if (kind === "v") {
-    const j = rest.lastIndexOf(":");
-    const out = { kind: "item", id: j < 0 ? rest : rest.slice(0, j), type: j < 0 ? "" : rest.slice(j + 1) };
-    if (quality) out.quality = quality;
-    return out;
-  }
-  if (kind === "e") {
-    const j = rest.indexOf(":");
-    const out = { kind: "episode", id: j < 0 ? rest : rest.slice(0, j), series: j < 0 ? "" : rest.slice(j + 1) };
-    if (quality) out.quality = quality;
-    return out;
-  }
-  if (kind === "cat") return { kind: "category", name: rest };
-  if (kind === "col") {
-    const j = rest.indexOf(":");
-    if (j < 0) return { kind: "column", columnId: rest };
-    const out = { kind: "column", columnId: rest.slice(0, j) };
-    if (rest.slice(j + 1) === "a") out.adult = true;
-    return out;
-  }
   if (kind === "L") {
     const m = liveMember(rest);
     return { kind: "live", source: m.source, channel: m.channel };

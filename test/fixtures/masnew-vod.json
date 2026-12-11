@@ -1,0 +1,20 @@
+{
+ "note": "SYNTHETIC, in the Magis-family shape (getNextColumns -> recommendList[].assetList; searchItemList[].itemList; v4/getItemData -> assetData). Not recorded: masnew needs the backend Bearer to sample. Replace with a trimmed capture when one exists.",
+ "movies": { "totalSize": 45, "recommendList": [ { "columnId": 1, "name": "Estrenos", "assetList": [
+  { "contentId": "m100", "name": "Pelicula Uno", "programType": "movie", "year": "2024", "score": "7.5", "tags": "Accion,Drama",
+    "posterList": [ { "fileType": "stage", "fileUrl": "https://img.test/m100-stage.jpg" }, { "fileType": "icon", "fileUrl": "https://img.test/m100-icon.jpg" } ] },
+  { "contentId": "m101", "name": "Pelicula Dos", "type": "1", "posterList": [ { "fileType": "poster", "fileUrl": "https://img.test/m101.jpg" } ] },
+  { "contentId": "m100", "name": "Pelicula Uno (dup)", "programType": "movie" },
+  { "contentId": "bad id", "name": "Id invalido" },
+  { "contentId": "m102", "name": "" } ] } ] },
+ "series": { "recommendList": [ { "assetList": [
+  { "contentId": "s1", "name": "Lupin español T1", "programType": "teleplay" },
+  { "contentId": "s2", "name": "Lupin español T2", "programType": "teleplay" },
+  { "contentId": "s3", "name": "Otra Serie", "type": "0", "posterList": [ { "fileType": "icon", "fileUrl": "http://img.test/plain-http.jpg" } ] } ] } ] },
+ "search": { "searchItemList": [ { "itemList": [
+  { "contentId": "m100", "name": "Pelicula Uno", "programType": "movie" },
+  { "contentId": "m103", "name": "Pelicula Uno 2", "programType": "movie" },
+  { "contentId": "s1", "name": "Pelicula Serie T1", "programType": "teleplay" } ] } ] },
+ "itemMovie": { "assetData": { "contentId": "m100", "name": "Pelicula Uno", "keyWords": "tt1234567", "description": "Sinopsis.", "year": "2024",
+  "posterList": [ { "fileType": "icon", "fileUrl": "https://img.test/m100-icon.jpg" } ] } }
+}

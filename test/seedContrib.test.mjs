@@ -3,7 +3,6 @@
 // Gates, the validate-before-send rule, the exact POST /seed payload, the 3 h window and the after-Home budgets.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { world, portalError, T0, BEARER } from "./helpers/seed-world.mjs";
 import { res } from "./helpers/fake-kino.mjs";
 
@@ -164,33 +163,12 @@ test("the gate: no Bearer, or no portal secret, skips WITHOUT stamping the windo
   assert.equal(v.store.get(C.AT_KEY), undefined);
 });
 
-test("plugin.js home(): Home's rows first, then the contribution (bounded by Home), never failing Home", async () => {
-  // A stored catalog, as a device that revalidated it a minute ago (src/data.js; 0 requests within its TTL).
-  const { installKino, res } = await import("./helpers/fake-kino.mjs");
-  const data = await import("../src/data.js");
-  const { DATA_BASE, RELEASE_BASE } = await import("../src/config.js");
-  const legacy = readFileSync(new URL("./fixtures/home.reduced.json", import.meta.url), "utf8");
-  const prep = installKino({ routes: [
-    (url) => (url === DATA_BASE + "index.json" ? res(404, "") : undefined),
-    (url) => (url === RELEASE_BASE + "/home.json" ? res(200, JSON.stringify({ ...JSON.parse(legacy), generatedAt: 1794844780749 }), { ETag: '"e1"' }, { binary: true }) : undefined),
-  ] });
-  data._resetMemory();
-  beginCall();
-  await data.revalidate({ catalog: true });
-  const storage = Object.fromEntries(prep.store);
-  const w = await device({ start: realNow(), storage });
-  data._resetMemory();
+test("plugin.js home(): Home answers first (its masnew columns come back empty here), then the contribution (bounded by Home), never failing Home", async () => {
+  const w = await device({ start: realNow() });
   const plugin = await import("../src/plugin.js");
-  const rows = await plugin.home();
-  assert.ok(rows.length > 0, "Home's rows");
+  assert.deepEqual(await plugin.home(), []);
   for (let i = 0; i < 20 && w.seeds.length === 0; i++) await new Promise((r) => setImmediate(r));   // the detached contribution
   assert.equal(w.seeds.length, 1, "one fresh anonymous session contributed after Home");
-  assert.deepEqual(w.paths(), ["v3/snToken", "v8/active", "getNextColumns"]);
+  assert.deepEqual(w.paths().slice(0, 3), ["v3/snToken", "v8/active", "getNextColumns"]);   // Home's own session and columns first; the contribution mints after
   assert.equal(w.gets, 0);
-
-  // Home with no catalog at all throws (Kino keeps its rows) and nothing is minted.
-  const v = await device({ start: realNow() });
-  data._resetMemory();
-  await assert.rejects(() => plugin.home());
-  assert.equal(v.portal.length, 0);
 });

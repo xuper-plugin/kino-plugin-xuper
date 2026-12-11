@@ -8,18 +8,14 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { createHash } from "node:crypto";
 import { installKino, res } from "./helpers/fake-kino.mjs";
 
 globalThis.kino = { lang: "es", config: {} };
 const P = await import("../src/plugin.js");
 const { _resetUpgrade } = await import("../src/upgrade.js");
-const { fromLegacyHome, fromLegacyMatches, seal } = await import("../src/v2.js");
 const { BEARER_KEY, notActivatedText } = await import("../src/api.js");
 const { DEFAULT_SERVER, serverUrl } = await import("../src/config.js");
 
-const sha256 = (t) => createHash("sha256").update(t, "utf8").digest("hex");
-const legacyHome = JSON.parse(readFileSync(new URL("./fixtures/home.reduced.json", import.meta.url), "utf8"));
 const BACKEND = "https://x.xkplugins.site";
 
 // 2.6.9's storage on a device that used it: its portal session (JSON, with the person's portal tokens) and its caches.
@@ -42,20 +38,11 @@ function walk(node, fn) {
 const byKey = (tree, key) => { let hit; walk(tree, (n) => { if (!hit && n.key === key) hit = n; }); return hit; };
 const texts = (tree) => { const out = []; walk(tree, (n) => { for (const k of ["text", "textEn", "labelText", "title"]) if (typeof n[k] === "string") out.push(n[k]); }); return out.join("\n"); };
 
-/** The catalog stored as the plugin stores it (the screen draws with no request). */
-function storedCatalog() {
-  const cat = seal(fromLegacyHome(legacyHome), 1794844780749, sha256);
-  const mat = seal(fromLegacyMatches({ matches: [] }), 1794838230926, sha256);
-  const now = Date.now();
-  return {
-    "o2:cat": JSON.stringify(cat),
-    // b: 3 = converted by this version (src/data.js PARTS.catalog.build): an older conversion is rebuilt once
-    "o2:catm": JSON.stringify({ h: cat.hash, gen: cat.gen, etag: '"e1"', lm: "", src: "rel", b: 3, checkedAt: now, failAt: 0, failN: 0 }),
-    "o2:mat": JSON.stringify(mat),
-    "o2:matm": JSON.stringify({ h: mat.hash, gen: mat.gen, etag: '"m1"', lm: "", src: "rel", checkedAt: now, failAt: 0, failN: 0 }),
-    "o2:ixm": JSON.stringify({ checkedAt: now, missingUntil: now + 3600000 }),
-  };
-}
+/** A key of this version that stays (any `o2:` key the sweep must not touch). */
+function storedCatalog() { return { "o2:mig": "1" }; }
+
+/** What the Oleada catalog left under this version's prefix (it is its own plugin now). */
+const OLEADA_KEYS = ["o2:cat", "o2:catm", "o2:mat", "o2:matm", "o2:ix", "o2:ixm", "o2:trial", "o2:contribTrialAt", "o2:contribTrialOff"];
 
 /**
  * A device as Kino hands it to 3.0.0 right after the update: `storage` as it is, this runtime's Bearer memo cleared,
@@ -95,17 +82,24 @@ const SIGNED = { id: "p".repeat(32), token: "gate.token", deviceKey: "dk", signa
 
 test("the first call after the update removes 2.x's storage, `session` included, and keeps 3.x's own keys", async () => {
   const k = await updatedDevice({ storage: { ...STORAGE_269, ...storedCatalog() }, noFetch: true });
-  const rows = await P.home();
-  assert.ok(rows.length > 0, "Home draws from the stored catalog");
+  await P.home().catch(() => {});   // masnew's rows: no portal secret here, Home throws (Kino keeps its rows)
   for (const key of Object.keys(STORAGE_269)) assert.equal(k.store.has(key), false, key + " is gone");
   for (const key of Object.keys(storedCatalog())) assert.ok(k.store.has(key), key + " stays");
   assert.equal(k.requests.length, 0);
 });
 
+test("the first call removes the Oleada catalog's orphan keys (o2:cat, catm, mat, matm, ix, ixm, trial, contribTrial*) and keeps the other o2: keys", async () => {
+  const orphans = Object.fromEntries(OLEADA_KEYS.map((key) => [key, "x"]));
+  const k = await updatedDevice({ storage: { ...orphans, [BEARER_KEY]: "bearer-3x", "o2:contribAt": "1", "o2:intro": "1" }, noFetch: true });
+  await P.home().catch(() => {});
+  for (const key of OLEADA_KEYS) assert.equal(k.store.has(key), false, key + " is gone");
+  for (const key of [BEARER_KEY, "o2:contribAt", "o2:intro"]) assert.ok(k.store.has(key), key + " stays");
+});
+
 test("2.x's `session` is never read as the Bearer: no request carries it, and a play asks to activate (auth_required, ES and EN)", async () => {
   for (const lang of ["es", "en"]) {
     const k = await updatedDevice({ storage: { ...STORAGE_269 }, noFetch: true, lang });
-    await assert.rejects(P.resolve("v:ABC123:1"), (e) => e.code === "auth_required" && e.userMessage === notActivatedText(lang));
+    await assert.rejects(P.resolve("magis1:movie:0:ABC123"), (e) => e.code === "auth_required" && e.userMessage === notActivatedText(lang));
     assert.equal(k.requests.length, 0, "nothing is sent to the backend");
     assert.equal(k.store.has("session"), false);
     assert.equal(k.store.has(BEARER_KEY), false);
@@ -117,10 +111,12 @@ test("2.x's `session` is never read as the Bearer: no request carries it, and a 
 test("a 2.x `session` that comes back (a restored backup) is swept by the next runtime and never sent", async () => {
   const be = backend();
   const k = await updatedDevice({ storage: { ...storedCatalog(), [BEARER_KEY]: "bearer-3x" }, routes: [be.route] });
-  await P.search({ q: "Matrix" });
+  const devices = () => P.screenEvent({ name: "devices", state: { nav: "config" } });   // one backend call (GET /devices)
+  await devices();
   k.store.set("session", SESSION_269);   // restored behind the runtime's back
   _resetUpgrade();                        // a new runtime
-  await P.search({ q: "Dune" });
+  await devices();
+  assert.ok(be.seen.length >= 2, "the backend was asked");
   assert.equal(k.store.has("session"), false);
   for (const r of be.seen) assert.ok(!/SECRET/.test(r.auth + String(r.body)), "2.x's tokens never leave the device: " + r.path);
   assert.ok(be.seen.every((r) => r.auth === "Bearer bearer-3x"), "every backend call carries 3.x's own Bearer");
@@ -131,8 +127,8 @@ test("the sweep runs once per runtime (one keys() read), and finds nothing on a 
   let reads = 0;
   const keys = k.kino.storage.keys;
   k.kino.storage.keys = () => { reads++; return keys(); };
-  await P.home();
-  await P.home();
+  await P.home().catch(() => {});
+  await P.home().catch(() => {});
   await P.browse("cat:pelicula", null);
   assert.equal(reads, 1);
   assert.equal(k.store.has("o2:relogin"), false, "nothing of 2.x: no sign-in is marked");
@@ -165,7 +161,7 @@ test("a device that ran 2.x: the screen shows the loading view (not the intro) a
 test("a device that ran 2.x and already signed in to 3.x keeps its Bearer: no sign-in is marked", async () => {
   const ids = [];
   const k = await updatedDevice({ storage: { ...STORAGE_269, ...storedCatalog(), [BEARER_KEY]: "bearer-3x" }, identity: identityWith(ids, SIGNED), noFetch: true });
-  await P.home();
+  await P.home().catch(() => {});
   assert.equal(k.store.has("o2:relogin"), false);
   assert.equal(k.store.get(BEARER_KEY), "bearer-3x");
 });
@@ -225,7 +221,7 @@ test("no `server` setting: whatever kino.config holds under that key, the backen
   const k = await updatedDevice({ storage: { ...storedCatalog(), [BEARER_KEY]: "bearer-3x" }, routes: [be.route] });
   k.kino.config = { get: (key) => (key === "server" ? "https://evil.example" : undefined), server: "https://evil.example" };
   assert.equal(serverUrl(), DEFAULT_SERVER);
-  await P.search({ q: "Matrix" });
+  await P.screenEvent({ name: "devices", state: { nav: "config" } });
   assert.ok(k.requests.length > 0);
   assert.ok(k.requests.every((r) => !r.url.startsWith("https://evil.example")));
 });

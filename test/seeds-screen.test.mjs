@@ -94,7 +94,7 @@ test("25. Ajustes ▸ Sesión de Xuper in every state (own, seed with time left,
       if (s.kind === "own") assert.equal(all.includes(lang === "en" ? "Session: your own (anonymous)" : "Sesión: propia (anónima)"), !s.geo, name + ": plainly own only when not blocked");
       assert.equal(all.includes(lang === "en" ? "Your region: blocked by Xuper" : "Tu zona: bloqueada por Xuper"), s.geo, name + ": the region line only when blocked");
       const cards = tree.body.children[1].children[0].children.map((c) => c.key);
-      assert.deepEqual(cards, ["cfgAccount", "cfgSupport", "cfgXuper", "cfgContrib", "cfgData", "cfgAbout"], "the two cards between Apoyar and Datos");
+      assert.deepEqual(cards, ["cfgAccount", "cfgSupport", "cfgXuper", "cfgContrib", "cfgAbout"], "the two cards between Apoyar and Acerca de");
     }
     const seedTree = configView({ seeds: states.seed, contrib: { on: true, at: null } });
     assert.ok(texts(seedTree).includes(lang === "en" ? "Change seed" : "Cambiar semilla"));
@@ -191,7 +191,7 @@ test("screen events: Cambiar semilla's toasts (changed, 503, this hour, offline,
 
 test("24. manifest: telemetry true, the contributeSeeds toggle (default on) with its ES and EN texts, version 3.0.9", () => {
   const m = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url), "utf8"));
-  assert.equal(m.version, "3.1.18");
+  assert.equal(m.version, "3.2.1");
   assert.equal(m.telemetry, true, "the error board reports (kino.log.report) need telemetry declared");
   const s = m.settings.find((x) => x.key === "contributeSeeds");
   assert.deepEqual(s, {

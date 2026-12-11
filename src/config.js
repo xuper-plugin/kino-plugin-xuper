@@ -1,13 +1,12 @@
 // Config of the Xuper plugin. No crypto and no secrets here: sign-in, cookies, crypto and resolution live in the
-// backend. The plugin is a client of the backend plus an egress relay.
-// Here only: the backend's address, the published catalog's addresses and the sections of the menu.
+// backend. The plugin is a client of the backend.
 
 // Must match the manifest's first `hosts` entry (test/wiring.test.mjs): a host the manifest does not declare would
 // reach the backend only through `fetchHosts: "any"`, and moving it later would ask every person to approve again.
 export const DEFAULT_SERVER = "https://x.xkplugins.site";
 
 /** Must equal kino-plugin.json `version` (test/wiring.test.mjs checks it). */
-export const PLUGIN_VERSION = "3.1.18";
+export const PLUGIN_VERSION = "3.2.1";
 
 /** The oldest Kino Xuper runs on (owner rule: Xuper only on the latest Kino). The backend can raise it (src/kinoGate.js). */
 export const MIN_KINO_FLOOR = "0.9.91";
@@ -30,16 +29,6 @@ export const PLUGIN_ID = "xuper";
  * stream with a `drm` block, so a merged live channel skips its DRM members (caracol: Widevine) and plays another source.
  */
 export const DRM_DECLARED = true;
-
-// Published catalog data (no Bearer, no login: the publisher generates it, the plugin only reads it).
-// - DATA_BASE (phase 2, primary): `index.json` + content-hashed immutable `v2/**` files on the `data` branch.
-// - RELEASE_BASE (phase 1 and fallback): the legacy `home.json` / `matches.json` assets of the `catalog` Release.
-// Test builds swap them with esbuild: --define:XUPER_DATA_BASE='"https://…/"' --define:XUPER_RELEASE_BASE='"https://…"'.
-/* global XUPER_DATA_BASE, XUPER_RELEASE_BASE */
-export const DATA_BASE = typeof XUPER_DATA_BASE === "string" ? XUPER_DATA_BASE
-  : "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-xuper/data/";
-export const RELEASE_BASE = typeof XUPER_RELEASE_BASE === "string" ? XUPER_RELEASE_BASE
-  : "https://github.com/xuper-plugin/kino-plugin-xuper/releases/download/catalog";
 
 /**
  * The backend's address. Fixed: 3.0.0 has no `server` setting (an address the person typed would receive the
@@ -84,16 +73,3 @@ export function localTitle(t) {
   if (t && typeof t === "object") return String((lang() === "en" ? t.en : t.es) || t.es || t.en || "");
   return String(t == null ? "" : t);
 }
-
-// The menu's sections (the "tabs") → the `name` the catalog (GitHub) and /section/{name} understand.
-// `populares` = featured/recommended (its native shape is a carousel). `adultos` is 18+ and handled apart (gated by
-// Kino's 18+ lock).
-export const SECTIONS = [
-  { name: "populares", title: "Populares", titleEn: "Popular", genre: "otros" },
-  { name: "pelicula", title: "Películas", titleEn: "Movies", genre: "peliculas" },
-  { name: "series", title: "Series", titleEn: "Series", genre: "series" },
-  { name: "anime", title: "Anime", titleEn: "Anime", genre: "anime" },
-  { name: "ninos", title: "Niños", titleEn: "Kids", genre: "infantil" },
-  { name: "adultos", title: "Adultos", titleEn: "Adults", genre: "otros", adult: true },
-];
-

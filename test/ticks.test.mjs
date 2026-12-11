@@ -3,21 +3,17 @@
 // waits; a screenEvent past 20 s is cut and shows Kino's error state instead of the plugin's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { res } from "./helpers/fake-kino.mjs";
 import { installVirtualKino } from "./helpers/virtual-kino.mjs";
 
 const vk = installVirtualKino({ storage: { "o2:bearer": "bearer-token" } });
 const live = await import("../src/live.js");
 const ls = await import("../src/liveStore.js");
-const data = await import("../src/data.js");
 const { beginCall } = await import("../src/flight.js");
 const { screen, screenEvent } = await import("../src/screen.js");
-const { DATA_BASE, RELEASE_BASE } = await import("../src/config.js");
 
 const M = 60_000, D = 24 * 60 * M;
 const chans = (n, p = "c") => Array.from({ length: n }, (_, i) => ({ id: p + i, title: "Canal " + i }));
-const legacyHome = JSON.parse(readFileSync(new URL("./fixtures/home.reduced.json", import.meta.url), "utf8"));
 
 /** A fresh device on the virtual clock: storage with only the Bearer, cold memory. */
 function fresh() {
@@ -25,7 +21,6 @@ function fresh() {
   vk.store.clear();
   vk.store.set("o2:bearer", "bearer-token");
   ls._resetMemory();
-  data._resetMemory();
   live._setSources(null);
 }
 
@@ -161,25 +156,6 @@ test("lvRefresh on a merged category with many stale lists: the ticks go on whil
   assert.equal(refreshed(), 15, "every stale list refreshed");
 });
 
-// ── contract-1: the Fútbol clock tick revalidates the matches within 4 s ──
-
-test("clock tick: the matches revalidation stays within 4 s, even with GitHub hanging on both hops", async () => {
-  fresh();
-  const legacyM = { generatedAt: 1, matches: [{ matchName: "L", gameTime: "2026-11-16 15:00", team_a: { teamName: "A" }, team_b: { teamName: "B" } }] };
-  vk.setRoute((url) => (url.endsWith("index.json") ? { ms: 50, res: res(404, "") } : { ms: 50, res: res(200, JSON.stringify(legacyM), { etag: '"m1"' }) }));
-  beginCall();
-  await vk.run(() => data.revalidate({ matches: true }));
-  assert.ok(data.matches());
-  for (const skip of [31 * M, 6 * 60 * M]) {   // Release due (index still missing); then the index probe due too
-    vk.advance(skip);
-    vk.setRoute((url) => ({ hang: true, hops: url.startsWith(RELEASE_BASE) ? 2 : 1 }));   // the Release redirects once
-    const { heldMs, reqs } = await event("clock", { nav: "deportes" });
-    assert.ok(reqs.length >= 1, "it did revalidate");
-    for (const r of reqs) assert.ok(r.t <= 4000 && r.at <= 4000, JSON.stringify(r));
-    assert.ok(heldMs <= 4500, "held " + heldMs + " ms (was up to ~10 s) " + JSON.stringify(reqs));
-  }
-});
-
 // ── contract-2: lcFill fills one source per tick ──
 
 test("lcFill: one network source per tick (≤ 4 s each), the timer keeps going while sources are missing", async () => {
@@ -230,46 +206,11 @@ test("lcFill stops after 8 ticks in one opening, whatever is left; Recargar rese
   assert.equal(reload.out.state.lcTried, null);
 });
 
-// ── contract-3 / cache-8: the backend /section fallback is bounded by the call's budget ──
+// ── open: nothing to revalidate any more; it only signs in when due ──
 
-test("open with nothing stored, GitHub and the backend hanging: answers catFail within 17 s; tab waits ≤ 8 s, once a minute", async () => {
+test("open with a Bearer stored asks nothing and answers at once", async () => {
   fresh();
-  vk.setRoute((url) => (url.includes("/section/") || url.startsWith(DATA_BASE) || url.startsWith(RELEASE_BASE) ? { hang: true, hops: url.startsWith(RELEASE_BASE) ? 2 : 1 } : undefined));
   const open = await event("open", {});
-  assert.ok(open.heldMs < 17000, "open held " + open.heldMs + " ms (Kino cuts screenEvent at 20 s)");
-  assert.equal(open.out.state.catFail, true);
-  assert.equal(open.out.state.matFail, true);
-  for (const r of open.reqs) assert.ok(r.at + r.t * (r.path.startsWith(RELEASE_BASE) ? 2 : 1) <= 16500, JSON.stringify(r));
-
-  const tab = await event("tab", {}, "series");
-  const section = tab.reqs.filter((r) => r.path.includes("/section/"));
-  assert.equal(section.length, 1);
-  assert.ok(section[0].t <= 8000, "fallback timeout " + section[0].t);
-  assert.ok(tab.heldMs <= 8000, "tab held " + tab.heldMs);
-  assert.deepEqual(tab.out, { state: { tab: "series", fTag: "" } });
-
-  const again = await event("tab", {}, "series");
-  assert.equal(again.reqs.length, 0, "a failed fallback is not asked again within a minute");
-  vk.advance(61_000);
-  const later = await event("tab", {}, "series");
-  assert.equal(later.reqs.filter((r) => r.path.includes("/section/")).length, 1);
-});
-
-test("open: the fallback still runs when GitHub fails fast (time left), bounded at 8 s", async () => {
-  fresh();
-  vk.setRoute((url) => (url.includes("/section/") ? { hang: true } : { ms: 100, res: res(503, "") }));
-  const open = await event("open", {});
-  const section = open.reqs.filter((r) => r.path.includes("/section/"));
-  assert.equal(section.length, 1);
-  assert.ok(section[0].t <= 8000);
-  assert.ok(open.heldMs <= 9000, "held " + open.heldMs);
-  assert.equal(open.out.state.catFail, true);
-  // a home.json the fallback is never needed for: the catalog stored, no /section at all
-  fresh();
-  vk.setRoute((url) => (url.endsWith("index.json") ? { ms: 50, res: res(404, "") }
-    : url.endsWith("home.json") ? { ms: 50, res: res(200, JSON.stringify({ ...legacyHome, generatedAt: 1 }), { etag: '"e"' }) }
-      : { ms: 50, res: res(503, "") }));
-  const ok = await event("open", {});
-  assert.equal(ok.reqs.filter((r) => r.path.includes("/section/")).length, 0);
-  assert.ok(ok.out.state.rev);
+  assert.equal(open.reqs.length, 0);
+  assert.deepEqual(open.out, {});
 });

@@ -16,8 +16,6 @@ const api = await import("../src/api.js");
 const { screen, screenEvent } = await import("../src/screen.js");
 const { configView } = await import("../src/screenView.js");
 const { pluginNames, forgetDevices } = await import("../src/devices.js");
-const catalog = await import("../src/catalog.js");
-const { itemRef } = await import("../src/refs.js");
 const { beginCall } = await import("../src/flight.js");
 
 const BACKEND = "https://x.xkplugins.site";
@@ -37,7 +35,6 @@ async function device(answer, extra = {}) {
   await api.clearBearer();
   k.kino.storage.set("o2:bearer", "bearer-token");
   api._resetRateLimit();
-  catalog._resetResolveMemory();
   forgetDevices();
   beginCall();
   return k;
@@ -186,94 +183,67 @@ test("Kino's screen rules drop no node of Ajustes with the devices card (ES/EN �
 
 // ── rate limit (429) ──
 
-const searchHit = (title) => json({ programResult: { list: [{ contentId: "9", name: title, type: "1", posterList: [] }] } });
+const limited = (extra = {}) => res(429, JSON.stringify({ detail: "rate_limited" }), { "content-type": "application/json", ...extra });
+const call = (path) => api.authed("GET", path).then((v) => ({ ok: v }), (e) => ({ err: e }));
 
-test("search: a 429 is never retried; that family waits 60 s (no request), with the last answer for the query or []", async () => {
+test("authed: a 429 is never retried; that family waits 60 s with no request, then asks again", async () => {
   let status = 200;
-  const k = await device((p) => (p.startsWith("/search") ? (status === 200 ? searchHit("Matrix") : res(429, JSON.stringify({ detail: "rate_limited" }), { "content-type": "application/json" })) : undefined));
-  const first = await catalog.search({ q: "matrix" });
-  assert.equal(first.length, 1);
-  now += 4 * M;   // past the 3 min client cache
+  const k = await device((p) => (p.startsWith("/foo") ? (status === 200 ? json({ n: 1 }) : limited()) : undefined));
+  assert.deepEqual((await call("/foo/1")).ok, { n: 1 });
   status = 429;
-  const limited = await catalog.search({ q: "matrix" });
-  assert.deepEqual(limited, first, "the cached answer, however old");
-  assert.equal(paths(k).filter((p) => p.startsWith("/search")).length, 2, "one request, no immediate retry");
-  assert.deepEqual(await catalog.search({ q: "otra cosa" }), [], "nothing cached: []");
-  assert.deepEqual(await catalog.search({ q: "matrix" }), first);
-  assert.equal(paths(k).filter((p) => p.startsWith("/search")).length, 2, "inside the wait: no request at all");
+  const r = await call("/foo/2");
+  assert.ok(api.isRateLimited(r.err), "a rate-limited error");
+  assert.equal(r.err.userMessage, "Demasiadas solicitudes. Prueba en un minuto.");
+  assert.equal(k.requests.length, 2, "one request, no immediate retry");
+  assert.ok(api.isRateLimited((await call("/foo/3")).err));
+  assert.equal(k.requests.length, 2, "inside the wait: no request at all");
   now += 30_000;
-  await catalog.search({ q: "otra" });
+  await call("/foo/4");
   assert.equal(k.requests.length, 2, "still waiting at 30 s");
   now += 31_000;
   status = 200;
-  assert.equal((await catalog.search({ q: "otra" })).length, 1, "after 60 s the family asks again");
+  assert.deepEqual((await call("/foo/5")).ok, { n: 1 }, "after 60 s the family asks again");
   assert.equal(k.requests.length, 3);
 });
 
 test("Cloudflare's own 429 (an HTML page, not JSON) is the same: no retry, the family waits, the stamp is stored for a new runtime", async () => {
-  const k = await device((p) => (p.startsWith("/search") ? res(429, "<!DOCTYPE html><title>Too Many Requests</title>", { "content-type": "text/html" }) : undefined));
-  assert.deepEqual(await catalog.search({ q: "nueva" }), []);
+  const k = await device((p) => (p.startsWith("/foo") ? res(429, "<!DOCTYPE html><title>Too Many Requests</title>", { "content-type": "text/html" }) : undefined));
+  assert.ok(api.isRateLimited((await call("/foo/1")).err));
   const stamp = JSON.parse(k.kino.storage.get(api.RL_KEY));
-  assert.ok(stamp.search >= now + 60_000, "a small stored stamp: the family and until when");
+  assert.ok(stamp.foo >= now + 60_000, "a small stored stamp: the family and until when");
   api._resetRateLimit();   // a new runtime
-  assert.deepEqual(await catalog.search({ q: "nueva2" }), []);
+  assert.ok(api.isRateLimited((await call("/foo/2")).err));
   assert.equal(k.requests.length, 1, "a new runtime respects the stored wait");
 });
 
-test("a 429 on /search leaves the other families alone; Retry-After longer than 60 s is honoured (10 min at most)", async () => {
+test("a 429 leaves the other families alone; Retry-After longer than 60 s is honoured (10 min at most)", async () => {
   const k = await device((p) => {
-    if (p.startsWith("/search")) return res(429, "", { "Retry-After": "120" });
-    if (p === "/item/5") return json({ detail: { name: "X", simpleProgramList: [] } });   // an older backend: no /item/egress
+    if (p.startsWith("/foo")) return res(429, "", { "Retry-After": "120" });
+    if (p === "/bar/5") return json({ ok: true });
     return undefined;
   });
-  await catalog.search({ q: "a" });
-  const ep = await catalog.episodes(itemRef("5", "0"));
-  assert.ok(ep && Array.isArray(ep.episodes), "/item still answers");
-  assert.ok(api.limitedUntil("search") >= now + 120_000);
-  assert.equal(api.limitedUntil("item"), 0);
+  await call("/foo/1");
+  assert.deepEqual((await call("/bar/5")).ok, { ok: true }, "/bar still answers");
+  assert.ok(api.limitedUntil("foo") >= now + 120_000);
+  assert.equal(api.limitedUntil("bar"), 0);
   now += 90_000;
-  await catalog.search({ q: "b" });
-  assert.equal(paths(k).filter((p) => p.startsWith("/search")).length, 1, "still waiting at 90 s (Retry-After 120)");
+  await call("/foo/2");
+  assert.equal(paths(k).filter((p) => p.startsWith("/foo")).length, 1, "still waiting at 90 s (Retry-After 120)");
   now += 31_000;
-  await catalog.search({ q: "c" });
-  assert.equal(paths(k).filter((p) => p.startsWith("/search")).length, 2);
+  await call("/foo/3");
+  assert.equal(paths(k).filter((p) => p.startsWith("/foo")).length, 2);
 });
 
-test("resolve: a 429 throws 'too many requests' (ES/EN) with no retry and no backend call; the portal fallback only uses the stored catalog's title; inside the wait it throws with no request", async () => {
-  for (const lang of ["es", "en"]) {
-    {
-      const k = await device((p) => (p.startsWith("/resolve/") ? res(429, JSON.stringify({ detail: "rate_limited" })) : undefined));
-      k.kino.lang = lang;
-      const ref = itemRef("123", "1");
-      await assert.rejects(catalog.resolve(ref), (e) => {
-        assert.equal(e.userMessage, lang === "en" ? "Too many requests. Try again in a minute." : "Demasiadas solicitudes. Prueba en un minuto.");
-        assert.ok(api.isRateLimited(e));
-        return true;
-      });
-      assert.deepEqual(paths(k), ["/resolve/123?batch=1"], "one request: no retry, no /item lookup (no stored title here, so no portal fallback either)");
-      assert.equal(k.requests.length, 1);
-      await assert.rejects(catalog.resolve(ref), (e) => api.isRateLimited(e));
-      assert.equal(k.requests.length, 1, "inside the wait: no request");
-    }
-  }
-});
-
-test("resolve: a 429 on the relay's /resolve/step ends the chain at once (never a loop)", async () => {
-  let steps = 0;
-  const k = await device((p) => {
-    if (p.split("?")[0] === "/resolve/77") return json({ egress: { url: "https://portal.example/x", method: "POST", body: "c1" }, step: "s1" });
-    if (p === "/resolve/step") { steps++; return res(429, "{\"detail\":\"rate_limited\"}"); }
-    return undefined;
-  });
-  k.kino.fetch = ((orig) => async (url, init) => (url.startsWith("https://portal.example/") ? res(200, "cipher") : orig(url, init)))(k.kino.fetch);
-  await assert.rejects(catalog.resolve(itemRef("77", "1")), (e) => api.isRateLimited(e));
-  assert.equal(steps, 1);
+test("a 451 region_blocked is thrown at once, never retried", async () => {
+  const k = await device((p) => (p.startsWith("/foo") ? res(451, JSON.stringify({ detail: "region_blocked" })) : undefined));
+  const r = await call("/foo/1");
+  assert.equal(r.err.status, 451);
+  assert.equal(k.requests.length, 1);
 });
 
 test("familyOf: the path's first segment", () => {
   assert.equal(api.familyOf("/resolve/step"), "resolve");
-  assert.equal(api.familyOf("/search?q=x"), "search");
-  assert.equal(api.familyOf("/item/5"), "item");
+  assert.equal(api.familyOf("/foo?q=x"), "foo");
   assert.equal(api.familyOf("/live/categories"), "live");
   assert.equal(api.familyOf("/devices"), "devices");
 });

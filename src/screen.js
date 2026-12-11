@@ -4,15 +4,11 @@
 // never pressed "Desconectar": the backend moved or lost its sessions), or when this device updated from Xuper 2.x and
 // never signed in (src/upgrade.js). Then the screen keeps showing the app and `open` signs in with no tap (Kino
 // approved the identity at install or at the update; no consent sheet per call). An identity answer without the gate
-// token (a Kino that gives it to other authors only) shows the welcome view saying Kino must be updated. After that sign-in,
-// `open` also prepares the person's trial session from this device (src/api.js `trialAtOpen`: at most once every 6 h,
-// never while the stored one is valid), alongside the revalidation. With a
-// Bearer → the app, navigated by Kino's bottom bar: home (catalog) / deportes / vivo / config.
+// token (a Kino that gives it to other authors only) shows the welcome view saying Kino must be updated.
+// With a Bearer → the app, navigated by Kino's bottom bar: home (masnew's VOD rows) / deportes (Fútbol ▸
+// its channels) / vivo / config.
 //
-// `screen()` is a pure view: no kino.fetch, no pending work. The catalog and the matches come from src/data.js
-// (L0, else one synchronous storage read), so a cold runtime paints full content in its first frame. The reserved
-// `open` event migrates old storage once and revalidates when due, answering `{state: {rev}}` only when something
-// changed. "Reintentar"/reload force a revalidation inside the event, under the busy bar.
+// `screen()` is a pure view: no kino.fetch, no pending work. The reserved `open` event only signs in when due.
 // The live tabs (Vivo, Fútbol ▸ Canales) draw from src/live.js without the network: the exposed categories (virtual
 // ones: Colombia, Deportes…), lists from storage and code. Vivo lands on Colombia, Canales on Deportes (both paint from
 // code lists at once). A category picked with no list stored at all loads in that event (under the busy bar, 8 s); one
@@ -21,7 +17,7 @@
 // so far and the next tick fetches the next ones), and network sources never listed are fetched by the `lcFill` tick,
 // one source per tick.
 // Kino never preempts a running tick (a person's tap waits behind it), so every tick has its own short bounds:
-// lvRefresh 3 s (6 s to load missing lists), lcFill 4 s per source, the Fútbol clock 4 s. lvRefresh goes on while a
+// lvRefresh 3 s (6 s to load missing lists), lcFill 4 s per source. lvRefresh goes on while a
 // tick loaded or refreshed some member list and more are missing or stale, at most LV_MAX_TICKS per category
 // (`state.lvN[cat]`), then marks it tried
 // (`state.lvTried[cat]`); lcFill stops when nothing is left or after 8 ticks (`state.lcTried`, `state.lcN`). The
@@ -31,40 +27,29 @@
 // one-shot `devices` timer, src/devices.js), the Xuper session (own, a backup seed and its time left, none) and the Aportar switch; its
 // `seedChange` event is the person's "Cambiar semilla" (one GET /seed per tap, src/seeds.js) and `contrib` writes the
 // `contributeSeeds` setting. Neither the screen nor its timers ever ask for a seed on their own.
-import { ensureBearer, reauth, currentBearer, clearBearer, reloginPending, forgetRelogin, sessionExpiredText, trialAtOpen, isTokenMissing, reportActivate, activateBanner, activateCause, identityWhy, markReauthNeeded, notMemberActive, introSeen, markIntroSeen, clearIntro } from "./api.js";
+import { ensureBearer, reauth, currentBearer, clearBearer, reloginPending, forgetRelogin, sessionExpiredText, isTokenMissing, reportActivate, activateBanner, activateCause, identityWhy, markReauthNeeded, notMemberActive, introSeen, markIntroSeen, clearIntro } from "./api.js";
 import { syncReauthNotice } from "./reauthNotice.js";
 import { screenCategories, screenList, loadList, fillScreenCategories, exposedIdOf, TICK_BOUNDS, TICK_LOAD_BOUNDS, PICK_BOUNDS } from "./live.js";
-import { welcomeView, loadingView, introView, catalogView, deportesView, vivoView, configView, liveSignature, SEARCH_FIELD, LV_STEP, LV_PAGE } from "./screenView.js";
-import { SECTIONS, PLUGIN_VERSION, lang } from "./config.js";
-import { catalog, matches, revalidate, dataAges, loadFallbackSection, fallbackSectionView } from "./data.js";
-import { sectionView } from "./v2.js";
+import { welcomeView, loadingView, introView, catalogView, deportesView, vivoView, configView, SEARCH_FIELD, LV_STEP, LV_PAGE } from "./screenView.js";
+import { PLUGIN_VERSION, lang } from "./config.js";
 import { sessionStatus } from "./sources/xuper.js";
 import { manualChange } from "./seeds.js";
 import { contribInfo } from "./seedContrib.js";
+import { home as catalogHome } from "./catalog.js";
+import { runDiag, diagDue } from "./mnvDiag.js";   // DIAG masnew: quitar tras verificar
+import { getJson, setJson } from "./store.js";
 import { devicesNow, devicesAsked, forgetDevices, loadDevices } from "./devices.js";
 
 const HIDE_BUSY = [{ hide: "busy" }];
 // A timer's answer drops `ui`: it hides the busy bar through the state instead (Kino merges `ui.hidden` per key).
 const TICK_HIDE_BUSY = { ui: { hidden: { busy: true } } };
-const EMPTY_VIEW = { slides: [], rails: [], genres: [], all: [] };
 const LC_FILL_MAX_TICKS = 8;     // lcFill: at most this many one-source steps per opening
 const LV_MAX_TICKS = 5;          // lvRefresh: at most this many batches per category per opening
-const CLOCK_BUDGET_MS = 4000;    // the Partidos clock tick's matches revalidation
 
 function navName(v) {
   const s = String(v);
   return (s === "deportes" || s === "vivo" || s === "config") ? s : "home";
 }
-function tabName(v) {
-  const n = String(v == null ? "" : v).toLowerCase();
-  return SECTIONS.some((s) => s.name === n) ? n : SECTIONS[0].name;
-}
-function todayStr() {
-  try { const d = new Date(Date.now()); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
-  catch (_) { return ""; }
-}
-const matchList = () => { const m = matches(); return m ? m.matches : null; };
-
 // Landing category: the last one chosen (in state; an old raw id lands on the category its raw category went into),
 // else Colombia (Vivo) / Deportes (Canales): both paint from code lists with no request.
 function landing(cats, prefer) {
@@ -83,7 +68,7 @@ async function chosen(want, cats, prefer) {
 function liveTab(state) {
   const nav = navName(state.nav);
   if (nav === "vivo") return { kind: "vivo", stateKey: "liveCat", prefer: "v.co" };
-  if (nav === "deportes" && state.depTab === "canales") return { kind: "football", stateKey: "sportsCat", prefer: "v.sports" };
+  if (nav === "deportes") return { kind: "football", stateKey: "sportsCat", prefer: "v.sports" };
   return null;
 }
 
@@ -148,7 +133,7 @@ export async function screen(arg) {
   const nav = navName(state.nav);
 
   if (nav === "config") {
-    const view = configView({ version: PLUGIN_VERSION, device, ages: dataAges(), now: Date.now(), seeds: sessionStatus(), contrib: contribInfo(),
+    const view = configView({ version: PLUGIN_VERSION, device, now: Date.now(), seeds: sessionStatus(), contrib: contribInfo(),
       devices: devicesNow() });
     // "Dispositivos": asked once per visit by a one-shot timer (the view shows at once; the card appears when it answers).
     const every = [];
@@ -157,14 +142,9 @@ export async function screen(arg) {
   }
 
   if (nav === "deportes") {
-    const depTab = state.depTab === "canales" ? "canales" : "partidos";
-    if (depTab === "canales") {
-      const lv = await liveView(liveTab(state), state);
-      return deportesView({ depTab, cats: lv.cats, cat: lv.cat, channels: lv.channels, chLoading: lv.loading,
-        chFailed: lv.failed, chOffline: lv.offline, timers: lv.timers, shown: lv.shown, page: lv.page, device });
-    }
-    return deportesView({ depTab, matches: matchList(), failed: !!state.matFail, depDate: state.depDate,
-      depView: state.depView, today: todayStr(), now: Date.now(), device });
+    const lv = await liveView(liveTab(state), state);
+    return deportesView({ cats: lv.cats, cat: lv.cat, channels: lv.channels, chLoading: lv.loading,
+      chFailed: lv.failed, chOffline: lv.offline, timers: lv.timers, shown: lv.shown, page: lv.page, device });
   }
 
   if (nav === "vivo") {
@@ -173,22 +153,31 @@ export async function screen(arg) {
       offline: lv.offline, timers: lv.timers, shown: lv.shown, page: lv.page, device });
   }
 
-  const tab = tabName(state.tab);
-  const v2 = catalog();
-  const view = v2 ? (sectionView(v2, tab) || EMPTY_VIEW) : fallbackSectionView(tab);
-  return catalogView({ tab, view, fTag: state.fTag, device, failed: !!state.catFail });
+  // Home: the stored rows draw at once; the one-shot `mnvLoad` tick fetches them when there are none (a screen draws no network).
+  const rows = homeRowsNow();
+  const loading = rows === null && !state.mnvTried;
+  const every = [];
+  if (loading) every.push({ ms: 1000, event: "mnvLoad" });
+  else if (!state.mnvDiag && diagDue()) every.push({ ms: 1000, event: "mnvDiag" });   // DIAG masnew: quitar tras verificar
+  const view = catalogView({ device, rows, loading, failed: rows === null && !!state.mnvTried });
+  return every.length ? { ...view, every } : view;
 }
 
-// With nothing stored and GitHub failing, the screen still shows the section from the backend (Bearer), never stored.
-async function tryFallback(tab) {
-  if (catalog() || fallbackSectionView(tab)) return;
-  if (!(await currentBearer())) return;
-  try { await loadFallbackSection(tab); } catch (_) { /* still nothing: the error banner shows */ }
+// ── Home's masnew VOD rows: memory first, then storage (20 min), else null ──
+const ROWS_KEY = "o2:mnv:rows";
+const ROWS_TTL_MS = 20 * 60_000;
+let _rows = null;   // { at, rows }
+function homeRowsNow() {
+  if (!_rows) { const s = getJson(ROWS_KEY); if (s && Array.isArray(s.rows)) _rows = s; }
+  return _rows && Date.now() - _rows.at < ROWS_TTL_MS && _rows.rows.length ? _rows.rows : null;
 }
-
-/** State flags after a load: `catFail`/`matFail` only while nothing is stored (or in memory) for that part. */
-function failFlags(tab) {
-  return { catFail: !catalog() && !fallbackSectionView(tab), matFail: !matches() };
+/** Test helper: forget the rows this runtime holds. */
+export function _resetHomeRows() { _rows = null; }
+async function loadHomeRows() {
+  const rows = await catalogHome();
+  _rows = { at: Date.now(), rows };
+  if (rows.length) setJson(ROWS_KEY, _rows, { ttlMs: ROWS_TTL_MS });
+  return rows.length;
 }
 
 /**
@@ -243,16 +232,8 @@ async function onEvent(e, val, state) {
     case "open": {
       forgetDevices();   // a new opening: Ajustes asks for its devices again
       const auth = await relogin();
-      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), trialAtOpen()]);   // trialAtOpen never throws
-      const tab = tabName(state.tab);
-      const hadFallback = !!fallbackSectionView(tab);
-      await tryFallback(tab);
-      const flags = failFlags(tab);
       const patch = { ...auth };
       if (navName(state.nav) === "config" && state.devTried) patch.devTried = null;
-      if (r.changed || (!hadFallback && fallbackSectionView(tab))) patch.rev = r.rev;
-      if (flags.catFail) patch.catFail = true;
-      if (flags.matFail) patch.matFail = true;
       return Object.keys(patch).length ? { state: patch } : {};
     }
     case "activate":
@@ -299,19 +280,12 @@ async function onEvent(e, val, state) {
       // No network: the live tabs land on a code-only category, or on a stored one (a missing list is the tick's).
       const nav = navName(val);
       const patch = { nav };
-      if (nav === "deportes" && state.depTab !== "canales") patch.liveSig = liveSignature(matchList(), Date.now());
       if (nav === "config" && navName(state.nav) !== "config") {   // a new visit to Ajustes asks for its devices again
         forgetDevices();
         if (state.devTried) patch.devTried = null;
       }
       return { state: patch, ui: HIDE_BUSY };
     }
-    case "tab": {
-      const tab = tabName(val);
-      await tryFallback(tab);
-      return { state: { tab, fTag: "" } };   // switching section clears the filter
-    }
-    case "fTag": return { state: { fTag: String(val || "") } };
     case "search": {
       // The search sheet's field (its submit or its icon): Kino's search with this plugin as the source. Kino refuses
       // an empty `q` (1 to 200 characters), so an empty field does nothing.
@@ -355,6 +329,15 @@ async function onEvent(e, val, state) {
       const patch = done ? { lvTried: { ...(state.lvTried || {}), [cat]: true } } : { lvN: { ...(state.lvN || {}), [cat]: n } };
       return { state: { ...patch, lvRev: Date.now(), ...TICK_HIDE_BUSY } };
     }
+    case "mnvLoad": {
+      // Timer: Home's masnew rows, once per opening (a timer's answer keeps only `state`).
+      try { await loadHomeRows(); } catch (err) { slog("mnv home failed: " + String((err && (err.code || err.message)) || err).slice(0, 80)); }
+      return { state: { mnvTried: true, mnvRev: Date.now(), ...TICK_HIDE_BUSY } };
+    }
+    case "mnvDiag":
+      // DIAG masnew: quitar tras verificar. After Home drew; logs `[mnv]` lines, at most once per 10 min.
+      await runDiag();
+      return { state: { mnvDiag: true, ...TICK_HIDE_BUSY } };
     case "lvMore": {
       // The grid reached its last channel: show the rest of this page (src/screenView.js LV_STEP, LV_PAGE).
       const shown = Math.min(LV_PAGE, (Number(state.lvShown) || LV_STEP) + LV_STEP);
@@ -373,32 +356,6 @@ async function onEvent(e, val, state) {
       const ticks = (Number(state.lcN) || 0) + 1;
       const done = left === 0 || ticks >= LC_FILL_MAX_TICKS;
       return { state: { lcN: ticks, ...(n ? { lcRev: Date.now() } : {}), ...(done ? { lcTried: true } : {}), ...TICK_HIDE_BUSY } };
-    }
-    case "depDate": return { state: { depDate: String(val) } };
-    case "depView": return { state: { depView: val === "todos" ? "todos" : "ligas" } };
-    case "depTab": {
-      const depTab = val === "canales" ? "canales" : "partidos";
-      const patch = { depTab };
-      if (depTab !== "canales") patch.liveSig = liveSignature(matchList(), Date.now());
-      return { state: patch, ui: HIDE_BUSY };
-    }
-    case "clock": {
-      // Partidos timer: revalidates the matches when due (long-open screens on TV), re-renders only when the
-      // data changed or a LIVE badge flipped. A timer answer keeps only `state`.
-      const r = await revalidate({ matches: true, budgetMs: CLOCK_BUDGET_MS });
-      const sig = liveSignature(matchList(), Date.now());
-      if (!r.changed && sig === state.liveSig) return {};
-      return { state: { liveSig: sig, ...(r.changed ? { rev: r.rev } : {}) } };
-    }
-    case "reload": {
-      const r = await revalidate({ catalog: true, force: true });
-      const tab = tabName(state.tab);
-      await tryFallback(tab);
-      return { state: { rev: r.rev, catFail: failFlags(tab).catFail }, ui: HIDE_BUSY };
-    }
-    case "reloadDep": {
-      const r = await revalidate({ matches: true, force: true });
-      return { state: { rev: r.rev, matFail: !matches(), liveSig: liveSignature(matchList(), Date.now()) }, ui: HIDE_BUSY };
     }
     case "reloadVivo": {
       // "Recargar"/"Reintentar" on a live tab: the list on screen is fetched again now, and the lcFill tick may
@@ -471,6 +428,8 @@ export async function screenEvent(ev) {
     if (e === "lvRefresh") return { state: { lvStop: true, ...TICK_HIDE_BUSY } };
     if (e === "lcFill") return { state: { lcTried: true, ...TICK_HIDE_BUSY } };
     if (e === "devices") return { state: { devTried: true } };
+    if (e === "mnvLoad") return { state: { mnvTried: true, ...TICK_HIDE_BUSY } };
+    if (e === "mnvDiag") return { state: { mnvDiag: true, ...TICK_HIDE_BUSY } };
     return { ui: HIDE_BUSY };   // never leave the busy bar spinning
   }
 }

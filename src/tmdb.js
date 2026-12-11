@@ -1,3 +1,4 @@
+// NOTE: TMDB client: no importer since the Oleada catalog left (3.2.0); kept for the masnew VOD catalog (TODO masnewVod).
 // The TMDB reads the episode enrichment needs (ported from Xuper 2.x tmdb.js, the series subset). TMDB is an enrichment,
 // never a requirement: Kino's own TMDB door `kino.tmdb(path, params)` (Kino 0.9.53+, Kino's key, parsed JSON, its cache)
 // answers each read; when it is absent or throws (no_tmdb_key, not_allowed, a network slip), the read is simply `null` and
