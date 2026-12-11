@@ -299,11 +299,12 @@ function searchSheet() {
  * title rail whose «Ver más» opens that row's browse (`ref` = the row id); while `loading` a short note; with none (`failed`) the empty note.
  * The search sheet stays outside the list.
  */
-export function catalogView({ device = "phone", rows = null, loading = false, failed = false } = {}) {
+export function catalogView({ device = "phone", rows = null, loading = false, failed = false, detail = "" } = {}) {
   const E = en();
   const searchBtn = { type: "IconButton", key: "search", icon: "search", labelText: E ? "Search" : "Buscar", labelTextEn: "Search", tooltip: E ? "Search" : "Buscar", tooltipEn: "Search", onPressed: { ui: [{ open: "searchSheet" }] } };
   const note = (text, textEn) => ({ type: "Column", key: "homeEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 16, padding: { compact: 24, expanded: 48 }, children: [
-    { type: "Text", key: "empty", color: "muted", textAlign: "center", text: E ? textEn : text, textEn }] });
+    { type: "Text", key: "empty", color: "muted", textAlign: "center", text: E ? textEn : text, textEn },
+    ...(failed && detail ? [{ type: "Text", key: "emptyDetail", color: "muted", textAlign: "center", text: detail, textEn: detail }] : [])] });   // DIAG masnew: quitar tras verificar
   const content = rows && rows.length
     ? { type: "SingleChildScrollView", key: "homeScroll", flex: 1, children: [{ type: "Column", key: "homeCol", gap: 12, children:
         rows.map((r) => ({ type: "titleRail", key: "rail-" + r.id, title: r.title, titleEn: r.title, items: r.items, ...(r.ref ? { ref: r.ref } : {}) })) }] }

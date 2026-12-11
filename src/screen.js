@@ -157,7 +157,7 @@ export async function screen(arg) {
   const loading = rows === null && !state.mnvTried;
   const every = [];
   if (loading) every.push({ ms: 1000, event: "mnvLoad" });
-  const view = catalogView({ device, rows, loading, failed: rows === null && !!state.mnvTried });
+  const view = catalogView({ device, rows, loading, failed: rows === null && !!state.mnvTried, detail: state.mnvErr || "" });
   return every.length ? { ...view, every } : view;
 }
 
@@ -332,8 +332,9 @@ async function onEvent(e, val, state) {
     }
     case "mnvLoad": {
       // Timer: Home's masnew rows, once per opening (a timer's answer keeps only `state`).
-      try { await loadHomeRows(); } catch (err) { slog("mnv home failed: " + String((err && (err.mnv || err.code || err.message)) || err).slice(0, 160)); }
-      return { state: { mnvTried: true, mnvRev: Date.now(), ...TICK_HIDE_BUSY } };
+      let mnvErr = "";
+      try { await loadHomeRows(); } catch (err) { mnvErr = String((err && (err.mnv || err.code || err.message)) || err).slice(0, 160); slog("mnv home failed: " + mnvErr); }
+      return { state: { mnvTried: true, mnvErr, mnvRev: Date.now(), ...TICK_HIDE_BUSY } };   // DIAG masnew: mnvErr se muestra en pantalla, quitar tras verificar
     }
     case "lvMore": {
       // The grid reached its last channel: show the rest of this page (src/screenView.js LV_STEP, LV_PAGE).
@@ -425,7 +426,7 @@ export async function screenEvent(ev) {
     if (e === "lvRefresh") return { state: { lvStop: true, ...TICK_HIDE_BUSY } };
     if (e === "lcFill") return { state: { lcTried: true, ...TICK_HIDE_BUSY } };
     if (e === "devices") return { state: { devTried: true } };
-    if (e === "mnvLoad") return { state: { mnvTried: true, ...TICK_HIDE_BUSY } };
+    if (e === "mnvLoad") return { state: { mnvTried: true, mnvErr: "tick: " + String((err && (err.code || err.message)) || err).slice(0, 150), ...TICK_HIDE_BUSY } };   // DIAG masnew
     return { ui: HIDE_BUSY };   // never leave the busy bar spinning
   }
 }

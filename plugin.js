@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.2.2";
+var PLUGIN_VERSION = "3.2.3";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -10637,11 +10637,12 @@ function searchSheet() {
     ]
   };
 }
-function catalogView({ device = "phone", rows = null, loading = false, failed = false } = {}) {
+function catalogView({ device = "phone", rows = null, loading = false, failed = false, detail = "" } = {}) {
   const E3 = en5();
   const searchBtn = { type: "IconButton", key: "search", icon: "search", labelText: E3 ? "Search" : "Buscar", labelTextEn: "Search", tooltip: E3 ? "Search" : "Buscar", tooltipEn: "Search", onPressed: { ui: [{ open: "searchSheet" }] } };
   const note = (text2, textEn) => ({ type: "Column", key: "homeEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 16, padding: { compact: 24, expanded: 48 }, children: [
-    { type: "Text", key: "empty", color: "muted", textAlign: "center", text: E3 ? textEn : text2, textEn }
+    { type: "Text", key: "empty", color: "muted", textAlign: "center", text: E3 ? textEn : text2, textEn },
+    ...failed && detail ? [{ type: "Text", key: "emptyDetail", color: "muted", textAlign: "center", text: detail, textEn: detail }] : []
   ] });
   const content = rows && rows.length ? { type: "SingleChildScrollView", key: "homeScroll", flex: 1, children: [{ type: "Column", key: "homeCol", gap: 12, children: rows.map((r) => ({ type: "titleRail", key: "rail-" + r.id, title: r.title, titleEn: r.title, items: r.items, ...r.ref ? { ref: r.ref } : {} })) }] } : loading ? note("Cargando pel\xEDculas y series\u2026", "Loading movies and series\u2026") : note(
     failed ? "No se pudo cargar el cat\xE1logo. Vuelve a abrir Xuper en un momento." : "A\xFAn no hay t\xEDtulos. La TV en vivo est\xE1 en En vivo.",
@@ -11370,7 +11371,7 @@ async function screen(arg) {
   const loading = rows === null && !state2.mnvTried;
   const every = [];
   if (loading) every.push({ ms: 1e3, event: "mnvLoad" });
-  const view = catalogView({ device, rows, loading, failed: rows === null && !!state2.mnvTried });
+  const view = catalogView({ device, rows, loading, failed: rows === null && !!state2.mnvTried, detail: state2.mnvErr || "" });
   return every.length ? { ...view, every } : view;
 }
 var ROWS_KEY = "o2:mnv:rows2";
@@ -11531,12 +11532,14 @@ async function onEvent(e, val, state2) {
       return { state: { ...patch, lvRev: Date.now(), ...TICK_HIDE_BUSY } };
     }
     case "mnvLoad": {
+      let mnvErr = "";
       try {
         await loadHomeRows();
       } catch (err) {
-        slog("mnv home failed: " + String(err && (err.mnv || err.code || err.message) || err).slice(0, 160));
+        mnvErr = String(err && (err.mnv || err.code || err.message) || err).slice(0, 160);
+        slog("mnv home failed: " + mnvErr);
       }
-      return { state: { mnvTried: true, mnvRev: Date.now(), ...TICK_HIDE_BUSY } };
+      return { state: { mnvTried: true, mnvErr, mnvRev: Date.now(), ...TICK_HIDE_BUSY } };
     }
     case "lvMore": {
       const shown = Math.min(LV_PAGE, (Number(state2.lvShown) || LV_STEP) + LV_STEP);
@@ -11622,7 +11625,7 @@ async function screenEvent(ev) {
     if (e === "lvRefresh") return { state: { lvStop: true, ...TICK_HIDE_BUSY } };
     if (e === "lcFill") return { state: { lcTried: true, ...TICK_HIDE_BUSY } };
     if (e === "devices") return { state: { devTried: true } };
-    if (e === "mnvLoad") return { state: { mnvTried: true, ...TICK_HIDE_BUSY } };
+    if (e === "mnvLoad") return { state: { mnvTried: true, mnvErr: "tick: " + String(err && (err.code || err.message) || err).slice(0, 150), ...TICK_HIDE_BUSY } };
     return { ui: HIDE_BUSY };
   }
 }
