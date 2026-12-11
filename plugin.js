@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.18";
+var PLUGIN_VERSION = "3.1.19";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -44,6 +44,7 @@ var SECTIONS = [
   { name: "ninos", title: "Ni\xF1os", titleEn: "Kids", genre: "infantil" },
   { name: "adultos", title: "Adultos", titleEn: "Adults", genre: "otros", adult: true }
 ];
+var TL_HOME_URL = "https://github.com/xuper-plugin/kino-plugin-telelatino/releases/download/home/home.json";
 
 // src/store.js
 var KEY_PREFIX = "o2:";
@@ -1400,6 +1401,10 @@ function decodeRef(ref) {
     const out = { kind: "column", columnId: rest.slice(0, j) };
     if (rest.slice(j + 1) === "a") out.adult = true;
     return out;
+  }
+  if (kind === "shelf") {
+    const col = /^([1-9]\d{0,11})(?::|$)/.exec(rest);
+    return col ? { kind: "column", columnId: col[1] } : { kind: "unknown", raw: s };
   }
   if (kind === "L") {
     const m = liveMember(rest);
@@ -3655,16 +3660,16 @@ function parseSeriesByImdb(body) {
   if (tmdbId <= 0) return null;
   return { tmdbId, title: text(tv.name), poster: imageUrl(tv.poster_path, "w500"), backdrop: imageUrl(tv.backdrop_path, "w1280") };
 }
-function pickSeriesByTitle(body, title) {
+function pickRaw(body, title, nameKey, origKey, exactOnly = false) {
   const o = isObj5(body) ? body : null;
   const want = plainWords(title);
   if (!o || !Array.isArray(o.results) || want === "") return null;
   const hits = o.results.filter((r2) => isObj5(r2) && optInt2(r2.id) > 0).slice(0, 10);
-  const forms2 = (r2) => [plainWords(text(r2.name)), plainWords(text(r2.original_name))];
+  const forms2 = (r2) => [plainWords(text(r2[nameKey])), plainWords(text(r2[origKey]))];
   const exact = hits.filter((r2) => forms2(r2).includes(want));
   let r = null;
   if (exact.length === 1) r = exact[0];
-  else if (exact.length === 0) {
+  else if (exact.length === 0 && !exactOnly) {
     const words = want.split(" ");
     const holding = hits.filter((h) => forms2(h).some((f) => {
       const fw = f.split(" ");
@@ -3676,8 +3681,22 @@ function pickSeriesByTitle(body, title) {
       if ((Number(ranked[0].popularity) || 0) >= 2 * (Number(ranked[1].popularity) || 0) && (Number(ranked[0].popularity) || 0) > 0) r = ranked[0];
     }
   }
+  return r;
+}
+var EN_WORDS = /\b(the|of|and|to|for|with|from|my|your|his|her|their|is|are|was|when|how|what|who|into|you|we|they|after|before|under|over)\b/i;
+function esTitle(portal, tmdbEs) {
+  const p = text(portal).trim(), t2 = text(tmdbEs).trim();
+  if (!t2 || !/\p{Script=Latin}/u.test(t2) || plainWords(p) === plainWords(t2)) return p || t2;
+  return !/\p{Script=Latin}/u.test(p) || EN_WORDS.test(p) ? t2 : p;
+}
+function pickSeriesByTitle(body, title) {
+  const r = pickRaw(body, title, "name", "original_name");
   return r === null ? null : { tmdbId: optInt2(r.id), title: text(r.name), poster: imageUrl(r.poster_path, "w500"), backdrop: imageUrl(r.backdrop_path, "w1280") };
 }
+var POSTER_SIZE = "w342";
+var BACKDROP_SIZE = "w780";
+var BACKDROP_LARGE = "w1280";
+var artOf = (r) => ({ tmdbId: optInt2(r.id), poster: imageUrl(r.poster_path, POSTER_SIZE), backdrop: imageUrl(r.backdrop_path, BACKDROP_SIZE), backdropLarge: imageUrl(r.backdrop_path, BACKDROP_LARGE) });
 function parseSeasonEpisodes(body) {
   const o = isObj5(body) ? body : null;
   if (!o) return null;
@@ -3728,7 +3747,30 @@ function makeTmdb({ now = () => Date.now() } = {}) {
     const body = await read2(`/tv/${tvId}/season/${season}`, { language }, deadline2);
     return body === null ? null : parseSeasonEpisodes(body);
   }
-  return { seriesByImdb, seriesByTitle, seriesSeasons, seasonEpisodes };
+  async function artRaw({ title, year, kind, imdb } = {}, deadline2) {
+    const tv = kind === "series";
+    const pub = (r2) => {
+      const a = artOf(r2);
+      return a.poster || a.backdrop ? { poster: a.poster, backdrop: a.backdrop, backdropLarge: a.backdropLarge, title: text(tv ? r2.name : r2.title).trim() } : null;
+    };
+    if (typeof imdb === "string" && IMDB_ID.test(imdb)) {
+      const body2 = await read2(`/find/${imdb}`, { external_source: "imdb_id", language: TMDB_LANGUAGE }, deadline2);
+      if (body2 === null) return void 0;
+      const list = tv ? body2.tv_results : body2.movie_results;
+      const r2 = Array.isArray(list) ? list[0] : null;
+      const a = isObj5(r2) && optInt2(r2.id) > 0 ? pub(r2) : null;
+      if (a) return a;
+    }
+    if (typeof title !== "string" || title.trim() === "") return null;
+    const hasYear = /^\d{4}$/.test(String(year || ""));
+    const y = hasYear ? { [tv ? "first_air_date_year" : "year"]: String(year) } : {};
+    const body = await read2(tv ? "/search/tv" : "/search/movie", { query: title.trim(), language: TMDB_LANGUAGE, ...y }, deadline2);
+    if (body === null) return void 0;
+    const r = tv ? pickRaw(body, title, "name", "original_name", !hasYear) : pickRaw(body, title, "title", "original_title", !hasYear);
+    return r === null ? null : pub(r);
+  }
+  const art = async (q, deadline2) => await artRaw(q, deadline2) ?? null;
+  return { art, artRaw, seriesByImdb, seriesByTitle, seriesSeasons, seasonEpisodes };
 }
 
 // src/titleClean.js
@@ -4396,7 +4438,11 @@ function sectionView(v2, name) {
   if (!s) return null;
   const items = (ids) => (ids || []).map((i) => at(v2, i)).filter(Boolean);
   return {
-    slides: (s.slides || []).map((x) => ({ ...x })),
+    // The view adds the title's first genre and rating (from the stored items) for the hero's text; the stored slide is unchanged.
+    slides: (s.slides || []).map((x) => {
+      const k = itemById(v2, x.id);
+      return { ...x, ...k && k.genres && k.genres[0] ? { genre: k.genres[0] } : {}, ...k && k.rating ? { rating: k.rating } : {} };
+    }),
     rails: (s.rails || []).map((r) => {
       const rail = r.title ? { title: r.title, items: items(r.items) } : { items: items(r.items) };
       if (r.ref) rail.ref = r.ref;
@@ -4816,6 +4862,166 @@ function fallbackSectionView(name) {
   const b = _fallback.get(name);
   return b ? sectionView(b, name) : null;
 }
+
+// src/tlHome.js
+var KEY = "o2:tlh";
+var META = "o2:tlhm";
+var MAX_AGE_MS = 12 * 3600 * 1e3;
+var TTL_MS = 60 * 60 * 1e3;
+var RETRY_MS = 5 * 60 * 1e3;
+var MAX_SLIDES2 = 5;
+var RAIL_CAP2 = 20;
+var MAX_ROWS = 12;
+var ID32 = /^[0-9A-Fa-f]{32}$/;
+var ROW_ID = /^[A-Za-z0-9._~-]{1,128}$/;
+var SHELF = /^shelf:([1-9]\d{0,11}):/;
+var HTTPS2 = /^https:\/\//;
+var imgOk = (u) => typeof u === "string" && HTTPS2.test(u) && u.length <= 2048;
+function normItem(i) {
+  if (!i || typeof i.id !== "string" || !ID32.test(i.id) || typeof i.title !== "string" || !i.title.trim()) return null;
+  const m = /^v:([0-9A-Fa-f]{32}):([01])$/.exec(String(i.ref || ""));
+  if (!m || m[1] !== i.id) return null;
+  const out = { id: i.id, ref: i.ref, title: i.title.trim().slice(0, 200), kind: m[2] === "0" ? "series" : "movie" };
+  if (imgOk(i.poster)) out.poster = i.poster;
+  if (imgOk(i.backdrop)) out.backdrop = i.backdrop;
+  if (!out.poster && !out.backdrop) return null;
+  if (typeof i.overview === "string" && i.overview.trim()) out.overview = i.overview.trim().slice(0, 2e3);
+  if (/^\d{4}$/.test(String(i.year || ""))) out.year = String(i.year);
+  const score = Number(i.score);
+  if (score > 0 && score <= 10) out.rating = score;
+  if (typeof i.genre === "string" && i.genre.trim() && i.genre.length <= 30) out.genre = i.genre.trim();
+  return out;
+}
+function parseTlHome(j, now = Date.now()) {
+  const at2 = Date.parse(j && j.generatedAt);
+  if (!j || j.v !== 1 || !Array.isArray(j.rows) || !Number.isFinite(at2) || now - at2 > MAX_AGE_MS) return null;
+  const rows = [];
+  for (const r of j.rows) {
+    if (!r || typeof r.id !== "string" || !ROW_ID.test(r.id) || typeof r.title !== "string" || !r.title.trim() || !Array.isArray(r.items)) continue;
+    const items = r.items.map(normItem).filter(Boolean).slice(0, RAIL_CAP2);
+    if (!items.length) continue;
+    const m = SHELF.exec(String(r.ref || ""));
+    rows.push({ id: r.id, title: r.title.trim().slice(0, 200), ...m ? { col: m[1] } : {}, items });
+    if (rows.length >= MAX_ROWS) break;
+  }
+  if (!rows.length) return null;
+  const featured = (Array.isArray(j.featured) ? j.featured : []).map(normItem).filter((x) => x && x.backdrop).slice(0, MAX_SLIDES2);
+  return { at: at2, featured, rows };
+}
+var _l0 = null;
+function tlHome() {
+  const text2 = getText(KEY);
+  if (text2 === null) return null;
+  let v;
+  if (_l0 && _l0.text === text2) v = _l0.v;
+  else {
+    try {
+      v = JSON.parse(text2);
+    } catch (_) {
+      return null;
+    }
+    _l0 = { text: text2, v };
+  }
+  return v && Number.isFinite(v.at) && Array.isArray(v.rows) && Date.now() - v.at <= MAX_AGE_MS ? v : null;
+}
+function tlRev() {
+  const h = tlHome();
+  return h ? h.at.toString(36) : "";
+}
+async function revalidateTl({ force = false } = {}) {
+  try {
+    const now = Date.now();
+    const m = getJson(META) || {};
+    const haveText = getText(KEY) !== null;
+    if (!force && m.failAt && now - m.failAt >= 0 && now - m.failAt < RETRY_MS) return false;
+    if (!force && haveText && m.checkedAt && now - m.checkedAt >= 0 && now - m.checkedAt < TTL_MS) return false;
+    const r = await condGet(TL_HOME_URL, { etag: haveText ? m.etag : "", lm: haveText ? m.lm : "", timeoutMs: 6e3 });
+    if (r.status === 304) {
+      setJson(META, { ...m, checkedAt: now, failAt: 0 });
+      return false;
+    }
+    if (r.status !== 200) {
+      setJson(META, { ...m, failAt: now });
+      return false;
+    }
+    let v = null;
+    try {
+      v = parseTlHome(JSON.parse(r.text), now);
+    } catch (_) {
+      v = null;
+    }
+    if (!v) {
+      setJson(META, { ...m, failAt: now });
+      return false;
+    }
+    const text2 = JSON.stringify(v);
+    const changed2 = text2 !== getText(KEY);
+    if (!setText(KEY, text2)) return false;
+    setJson(META, { etag: r.etag, lm: r.lm, checkedAt: now, failAt: 0 });
+    return changed2;
+  } catch (_) {
+    return false;
+  }
+}
+function kinoItem(i, v2) {
+  const { genre, ...it } = i;
+  const known = v2 ? itemById(v2, i.id) : null;
+  if (known && known.adult === true) it.adult = true;
+  if (known && known.ids) it.ids = { ...known.ids };
+  return it;
+}
+function tlHomeRows(v2) {
+  const h = tlHome();
+  return h ? h.rows.map((r) => ({ id: r.id, title: r.title, ...r.col ? { ref: colRef(r.col) } : {}, items: r.items.map((i) => kinoItem(i, v2)) })) : [];
+}
+function tlView(v2) {
+  const h = tlHome();
+  if (!h) return null;
+  const slides = h.featured.filter((f) => !kinoItem(f, v2).adult).map((f) => ({
+    id: f.id,
+    ref: f.ref,
+    kind: f.kind,
+    title: f.title,
+    image: f.backdrop,
+    ...f.overview ? { text: f.overview.slice(0, 160) } : {},
+    ...f.rating ? { rating: f.rating } : {},
+    ...f.genre ? { genre: f.genre } : {}
+  }));
+  const rails = tlHomeRows(v2).map((r) => ({ title: r.title, items: r.items, ...r.ref ? { ref: r.ref } : {} }));
+  return { slides, rails };
+}
+
+// src/names.js
+var GENRE_ES = {
+  Action: "Acci\xF3n",
+  Drama: "Drama",
+  Adventure: "Aventura",
+  Crime: "Crimen",
+  "Sci-Fi": "Ciencia ficci\xF3n",
+  Cartoon: "Animados",
+  Comedy: "Comedia",
+  Horror: "Terror",
+  Romance: "Romance",
+  Thriller: "Suspenso",
+  Documentary: "Documental",
+  Animation: "Animaci\xF3n",
+  Family: "Familia",
+  Fantasy: "Fantas\xEDa",
+  War: "Guerra",
+  Western: "Western",
+  Mystery: "Misterio",
+  Music: "M\xFAsica",
+  History: "Historia",
+  Biography: "Biograf\xEDa",
+  Sport: "Deporte",
+  Musical: "Musical",
+  News: "Noticias",
+  Reality: "Reality",
+  Kids: "Infantil"
+};
+var genreEs = (en6) => GENRE_ES[en6] || en6;
+var ROW_ES = { all: "Todo", todos: "Todo", "body horror": "Terror corporal", "deep sea survival": "Supervivencia en el mar", "trailer highlight": "Tr\xE1iler destacado", "turkey series": "Series turcas", "classic animation": "Animaci\xF3n cl\xE1sica", "animation film": "Pel\xEDcula de animaci\xF3n", "animation series": "Serie de animaci\xF3n" };
+var rowNameEs = (n) => ROW_ES[String(n).trim().toLowerCase()] || GENRE_ES[String(n).trim()] || n;
 
 // src/sources/m3u.js
 var STATE_PREFIX = "o2:m3u:";
@@ -10870,9 +11076,10 @@ async function itemData(id, type, deadline2) {
   return authed("GET", `/item/${encodeURIComponent(id)}`, void 0, timeoutMs, void 0, deadline2);
 }
 async function home() {
-  await revalidate({ catalog: true });
+  await Promise.all([revalidate({ catalog: true }), revalidateTl()]);
   const v2 = catalog();
-  const rows = v2 ? homeRows(v2) : [];
+  const tl = tlHomeRows(v2).map((r) => ({ ...r, title: rowNameEs(r.title), titleEn: r.title }));
+  const rows = tl.length ? tl : v2 ? homeRows(v2) : [];
   if (!rows.length) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
   return rows;
 }
@@ -10944,7 +11151,17 @@ async function details(ref) {
     if (!await currentBearer()) return null;
     const data = await itemData(r.id, r.type);
     const imdb = String(data && data.detail && data.detail.keyWords || "").trim();
-    return IMDB_ID2.test(imdb) ? { ids: { imdb } } : null;
+    if (!IMDB_ID2.test(imdb)) return null;
+    const out = { ids: { imdb } };
+    const a = await makeTmdb().art({ imdb, kind: "movie" }, Date.now() + 5e3).catch(() => null);
+    if (a) {
+      const portal = String(data.detail && data.detail.name || "");
+      const title = esTitle(portal, a.title);
+      if (title) out.title = title;
+      if (a.poster) out.poster = a.poster;
+      if (a.backdropLarge) out.backdrop = a.backdropLarge;
+    }
+    return out;
   } catch (_) {
     return null;
   }
@@ -11123,7 +11340,7 @@ async function search(query) {
     const arr = b && (b.list || b.assetList || b.resourceList);
     if (Array.isArray(arr)) cards.push(...arr);
   }
-  let items = toItems(cards, false, { poster: "recommended" });
+  let items = columnItems(cards, false);
   items = collapseSeasons(items, (it) => ({ title: it.title, series: it.kind === "series" }));
   for (const it of items) {
     const clean = displaySeriesTitle(it.title);
@@ -11506,12 +11723,18 @@ function groupGateView(E3, device) {
   };
 }
 var HERO_H = { compact: 200, expanded: 240 };
+function heroText(s) {
+  const E3 = en5();
+  const genre = s.genre ? E3 ? s.genre : genreEs(s.genre) : s.kind === "series" ? E3 ? "Series" : "Serie" : s.kind === "movie" ? E3 ? "Movie" : "Pel\xEDcula" : "";
+  const score = Number(s.rating) > 0 ? "\u2605 " + Number(s.rating).toFixed(1) : "";
+  return [genre, score, s.text].filter(Boolean).join(" \xB7 ");
+}
 var slideNode = (s) => ({
   type: "heroCard",
   key: "slide-" + s.id,
   h: HERO_H,
   title: s.title,
-  ...s.text ? { text: s.text } : {},
+  ...heroText(s) ? { text: heroText(s) } : {},
   image: s.image,
   buttons: [{
     type: "ElevatedButton",
@@ -11595,7 +11818,7 @@ function filterSheet(genres, fTag) {
     ] }]
   };
 }
-var railNode = (r, i) => ({ type: "titleRail", key: "rail-" + i, ...r.title ? { title: r.title, titleEn: r.title } : {}, ...r.ref ? { ref: r.ref } : {}, items: r.items, size: "medium" });
+var railNode = (r, i) => ({ type: "titleRail", key: "rail-" + i, ...r.title ? { title: rowNameEs(r.title), titleEn: r.title } : {}, ...r.ref ? { ref: r.ref } : {}, items: r.items, size: "medium" });
 var SEARCH_FIELD = "sq";
 function searchSheet() {
   const E3 = en5();
@@ -11629,7 +11852,7 @@ function searchSheet() {
     ]
   };
 }
-function catalogView({ tab, view, fTag = "", device = "phone", failed = false }) {
+function catalogView({ tab, view, fTag = "", device = "phone", failed = false, caps = [] }) {
   const E3 = en5();
   const tabs = SECTIONS.map((s) => ({ value: s.name, label: E3 ? s.titleEn : s.title, labelEn: s.titleEn }));
   const body = [];
@@ -11669,9 +11892,10 @@ function catalogView({ tab, view, fTag = "", device = "phone", failed = false })
       else body.push(inset({ type: "Text", key: "empty", color: "muted", text: E3 ? "No content" : "Sin contenido", textEn: "No content" }));
     }
   }
-  const searchBtn = { type: "IconButton", key: "search", icon: "search", labelText: E3 ? "Search" : "Buscar", labelTextEn: "Search", tooltip: E3 ? "Search" : "Buscar", tooltipEn: "Search", onPressed: { ui: [{ open: "searchSheet" }] } };
+  const searchHere = Array.isArray(caps) && caps.includes("searchHere");
+  const searchBtn = { type: "IconButton", key: "search", icon: "search", labelText: E3 ? "Search" : "Buscar", labelTextEn: "Search", tooltip: E3 ? "Search" : "Buscar", tooltipEn: "Search", onPressed: searchHere ? { go: { search: { q: "" } } } : { ui: [{ open: "searchSheet" }] } };
   const actions = [searchBtn];
-  const sheets = [searchSheet()];
+  const sheets = searchHere ? [] : [searchSheet()];
   if (genres.length) {
     actions.push({ type: "IconButton", key: "filter", icon: "tune", labelText: E3 ? "Filter" : "Filtros", labelTextEn: "Filter", tooltip: E3 ? "Filter" : "Filtros", tooltipEn: "Filter", onPressed: { ui: [{ open: "filterSheet" }] } });
     sheets.push(filterSheet(genres, fTag));
@@ -11933,7 +12157,7 @@ function pageRow(p, page, pages2, total) {
   return { type: "Row", key: p + "Pages", gap: 8, crossAxisAlignment: "center", children: kids };
 }
 var KINO_ID = /^[A-Za-z0-9._~-]{1,128}$/;
-var HTTPS2 = /^https:\/\//i;
+var HTTPS3 = /^https:\/\//i;
 var MAX_TITLE = 200;
 var NAME_STOP = /* @__PURE__ */ new Set(["de", "del", "la", "las", "el", "los", "y", "e", "en", "the", "of", "and"]);
 function channelInitials(title) {
@@ -11962,7 +12186,7 @@ function channelGridKey(p, cat, page = 0) {
 function channelTile(it, key, device, httpOk2) {
   const E3 = en5();
   const initials = channelInitials(it.title);
-  const logo = it.poster && (HTTPS2.test(it.poster) || httpOk2 && HTTP2.test(it.poster)) ? it.poster : null;
+  const logo = it.poster && (HTTPS3.test(it.poster) || httpOk2 && HTTP2.test(it.poster)) ? it.poster : null;
   return {
     type: "Card",
     key,
@@ -12530,7 +12754,7 @@ async function afterHome(homeStartedAt) {
 
 // src/devices.js
 var TIMEOUT_MS = 4e3;
-var MAX_ROWS = 12;
+var MAX_ROWS2 = 12;
 var MAX_NAME = 40;
 var PLUGIN_NAMES = { xuper: "Xuper", "ultra-hd": "Ultra HD", "super-tv": "SuperTV" };
 function pluginNames(ids) {
@@ -12568,7 +12792,7 @@ async function loadDevices() {
     card = { hidden: true };
     return false;
   }
-  const list = r.devices.filter((d) => d && typeof d === "object" && !Array.isArray(d)).slice(0, MAX_ROWS).map((d) => ({ current: d.current === true, names: pluginNames(d.plugins), lastSeen: Math.max(0, Number(d.lastSeen) || 0) }));
+  const list = r.devices.filter((d) => d && typeof d === "object" && !Array.isArray(d)).slice(0, MAX_ROWS2).map((d) => ({ current: d.current === true, names: pluginNames(d.plugins), lastSeen: Math.max(0, Number(d.lastSeen) || 0) }));
   card = { used: r.used, max: r.max, list };
   return true;
 }
@@ -12723,8 +12947,10 @@ async function screen(arg) {
   }
   const tab = tabName(state2.tab);
   const v2 = catalog();
-  const view = v2 ? sectionView(v2, tab) || EMPTY_VIEW : fallbackSectionView(tab);
-  return catalogView({ tab, view, fTag: state2.fTag, device, failed: !!state2.catFail });
+  let view = v2 ? sectionView(v2, tab) || EMPTY_VIEW : fallbackSectionView(tab);
+  const tl = tab === "populares" ? tlView(v2) : null;
+  if (tl && tl.rails.length) view = { ...view || EMPTY_VIEW, slides: tl.slides, rails: tl.rails };
+  return catalogView({ tab, view, fTag: state2.fTag, device, failed: !!state2.catFail, caps: arg && arg.caps });
 }
 async function tryFallback(tab) {
   if (catalog() || fallbackSectionView(tab)) return;
@@ -12775,14 +13001,16 @@ async function onEvent(e, val, state2) {
     case "open": {
       forgetDevices();
       const auth = await relogin();
-      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), trialAtOpen()]);
+      const before = tlRev();
+      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), trialAtOpen(), revalidateTl()]);
+      const tlNew = tlRev() !== before;
       const tab = tabName(state2.tab);
       const hadFallback = !!fallbackSectionView(tab);
       await tryFallback(tab);
       const flags = failFlags(tab);
       const patch = { ...auth };
       if (navName(state2.nav) === "config" && state2.devTried) patch.devTried = null;
-      if (r.changed || !hadFallback && fallbackSectionView(tab)) patch.rev = r.rev;
+      if (r.changed || tlNew || !hadFallback && fallbackSectionView(tab)) patch.rev = r.rev + "." + tlRev();
       if (flags.catFail) patch.catFail = true;
       if (flags.matFail) patch.matFail = true;
       return Object.keys(patch).length ? { state: patch } : {};
@@ -12922,10 +13150,10 @@ async function onEvent(e, val, state2) {
       return { state: { liveSig: sig, ...r.changed ? { rev: r.rev } : {} } };
     }
     case "reload": {
-      const r = await revalidate({ catalog: true, force: true });
+      const [r] = await Promise.all([revalidate({ catalog: true, force: true }), revalidateTl({ force: true })]);
       const tab = tabName(state2.tab);
       await tryFallback(tab);
-      return { state: { rev: r.rev, catFail: failFlags(tab).catFail }, ui: HIDE_BUSY };
+      return { state: { rev: r.rev + "." + tlRev(), catFail: failFlags(tab).catFail }, ui: HIDE_BUSY };
     }
     case "reloadDep": {
       const r = await revalidate({ matches: true, force: true });
@@ -13030,7 +13258,7 @@ async function upgradeOnce() {
 // src/door.js
 var CATALOG_MAX = 40;
 var OVERVIEW_MAX = 300;
-var HTTPS3 = /^https:\/\//;
+var HTTPS4 = /^https:\/\//;
 function catalogItems(found) {
   const out = [];
   const list = Array.isArray(found) ? found : found && Array.isArray(found.items) ? found.items : [];
@@ -13038,8 +13266,8 @@ function catalogItems(found) {
     if (out.length >= CATALOG_MAX) break;
     if (!it || typeof it.id !== "string" || !it.id || typeof it.ref !== "string" || !it.ref || typeof it.title !== "string" || !it.title) continue;
     const item = { id: it.id, ref: it.ref, title: it.title, kind: typeof it.kind === "string" && it.kind ? it.kind : "movie" };
-    if (typeof it.poster === "string" && HTTPS3.test(it.poster)) item.poster = it.poster;
-    if (typeof it.backdrop === "string" && HTTPS3.test(it.backdrop)) item.backdrop = it.backdrop;
+    if (typeof it.poster === "string" && HTTPS4.test(it.poster)) item.poster = it.poster;
+    if (typeof it.backdrop === "string" && HTTPS4.test(it.backdrop)) item.backdrop = it.backdrop;
     if (it.year !== void 0 && it.year !== null && String(it.year)) item.year = String(it.year);
     if (typeof it.overview === "string" && it.overview.trim()) item.overview = it.overview.trim().slice(0, OVERVIEW_MAX);
     const tmdb = it.ids && Number.isInteger(it.ids.tmdb) ? it.ids.tmdb : Number.isInteger(it.tmdb) ? it.tmdb : 0;

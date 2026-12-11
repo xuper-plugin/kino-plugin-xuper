@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "generatedAt": "2026-12-11T02:00:00Z",
+  "featured": [
+    { "id": "F1000000000000000000000000000000", "ref": "v:F1000000000000000000000000000000:1", "title": "La sustancia", "kind": "movie", "year": "2024", "overview": "x", "score": 7.9, "genre": "Horror",
+      "poster": "https://image.tmdb.org/t/p/w342/a.jpg", "backdrop": "https://image.tmdb.org/t/p/w1280/a.jpg", "backdropLarge": "https://image.tmdb.org/t/p/w1280/a.jpg" }
+  ],
+  "rows": [
+    { "id": "Body_Horror", "title": "Body Horror", "titleEn": "Body Horror", "ref": "shelf:85231:Body Horror", "items": [
+      { "id": "A1000000000000000000000000000000", "ref": "v:A1000000000000000000000000000000:1", "title": "Titane", "kind": "movie", "year": "2021", "overview": "", "score": 7.1,
+        "poster": "https://image.tmdb.org/t/p/w342/b.jpg", "backdrop": "https://image.tmdb.org/t/p/w780/b.jpg", "backdropLarge": "https://image.tmdb.org/t/p/w1280/b.jpg" },
+      { "id": "A2000000000000000000000000000000", "ref": "v:A2000000000000000000000000000000:0", "title": "Serie rara", "kind": "series", "year": "2020", "overview": "",
+        "poster": "https://p/h2.jpg", "backdrop": "https://p/s2.jpg", "backdropLarge": "https://p/s2.jpg" }
+    ] }
+  ]
+}

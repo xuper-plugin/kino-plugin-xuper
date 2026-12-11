@@ -7,7 +7,7 @@
 export const DEFAULT_SERVER = "https://x.xkplugins.site";
 
 /** Must equal kino-plugin.json `version` (test/wiring.test.mjs checks it). */
-export const PLUGIN_VERSION = "3.1.18";
+export const PLUGIN_VERSION = "3.1.19";
 
 /** The oldest Kino Xuper runs on (owner rule: Xuper only on the latest Kino). The backend can raise it (src/kinoGate.js). */
 export const MIN_KINO_FLOOR = "0.9.91";
@@ -97,3 +97,6 @@ export const SECTIONS = [
   { name: "adultos", title: "Adultos", titleEn: "Adults", genre: "otros", adult: true },
 ];
 
+
+/** TeleLatino's pre-built home (contract v1): the Populares tab's hero and rails, and Kino's Home. Same file Oleada TV reads. */
+export const TL_HOME_URL = "https://github.com/xuper-plugin/kino-plugin-telelatino/releases/download/home/home.json";

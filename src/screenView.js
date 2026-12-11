@@ -7,6 +7,7 @@ import { SECTIONS, lang, httpImages, SUPPORT_URL, canRelinkTelegram } from "./co
 import { X_LOGO_DATA } from "./logo.js";
 import { isLiveMatch, matchStart, visibleMatches, LIVE_BEFORE_MS } from "./v2.js";
 import { KINO_GROUP_URL } from "./api.js";
+import { genreEs, rowNameEs } from "./names.js";
 
 const en = () => lang() === "en";
 const HTTP = /^https?:\/\//;          // MagisPro serves http(s); both accepted for team crests
@@ -271,9 +272,17 @@ function groupGateView(E, device) {
 // ── hero ──
 const HERO_H = { compact: 200, expanded: 240 };   // Kino's size scale (180/260 were dropped)
 
+/** A slide's text: "<genre> · ★ <score> · <synopsis>". The genre comes from its tags, else from its kind; each part only when there is one. */
+export function heroText(s) {
+  const E = en();
+  const genre = s.genre ? (E ? s.genre : genreEs(s.genre)) : s.kind === "series" ? (E ? "Series" : "Serie") : s.kind === "movie" ? (E ? "Movie" : "Película") : "";
+  const score = Number(s.rating) > 0 ? "★ " + Number(s.rating).toFixed(1) : "";
+  return [genre, score, s.text].filter(Boolean).join(" · ");
+}
+
 const slideNode = (s) => ({
   type: "heroCard", key: "slide-" + s.id, h: HERO_H,
-  title: s.title, ...(s.text ? { text: s.text } : {}), image: s.image,
+  title: s.title, ...(heroText(s) ? { text: heroText(s) } : {}), image: s.image,
   buttons: [{ type: "ElevatedButton", key: "play-" + s.id, icon: "play",
     labelText: en() ? "Play" : "Reproducir", labelTextEn: "Play",
     onPressed: { go: { play: { ref: s.ref, kind: s.kind, id: s.id, title: s.title } } } }],
@@ -331,7 +340,7 @@ function filterSheet(genres, fTag) {
 }
 
 // With its `ref` (the row's portal column), Kino adds the row's «Ver más», which pages it through `browse`.
-const railNode = (r, i) => ({ type: "titleRail", key: "rail-" + i, ...(r.title ? { title: r.title, titleEn: r.title } : {}), ...(r.ref ? { ref: r.ref } : {}), items: r.items, size: "medium" });
+const railNode = (r, i) => ({ type: "titleRail", key: "rail-" + i, ...(r.title ? { title: rowNameEs(r.title), titleEn: r.title } : {}), ...(r.ref ? { ref: r.ref } : {}), items: r.items, size: "medium" });
 
 /** The search sheet's field key: its text reaches `screenEvent("search")` as `value` (and in `state.inputs`). */
 export const SEARCH_FIELD = "sq";
@@ -368,7 +377,7 @@ function searchSheet() {
  * 0.5–0.75 s on a Redmi Note 9 Pro (Choreographer: 32–45 skipped frames). The sheets stay outside the list, so they
  * open wherever the list is scrolled to.
  */
-export function catalogView({ tab, view, fTag = "", device = "phone", failed = false }) {
+export function catalogView({ tab, view, fTag = "", device = "phone", failed = false, caps = [] }) {
   const E = en();
   const tabs = SECTIONS.map((s) => ({ value: s.name, label: E ? s.titleEn : s.title, labelEn: s.titleEn }));
   const body = [];
@@ -402,9 +411,11 @@ export function catalogView({ tab, view, fTag = "", device = "phone", failed = f
       else body.push(inset({ type: "Text", key: "empty", color: "muted", text: E ? "No content" : "Sin contenido", textEn: "No content" }));
     }
   }
-  const searchBtn = { type: "IconButton", key: "search", icon: "search", labelText: E ? "Search" : "Buscar", labelTextEn: "Search", tooltip: E ? "Search" : "Buscar", tooltipEn: "Search", onPressed: { ui: [{ open: "searchSheet" }] } };
+  // A Kino that declares `searchHere` opens its own search in this sheet (go.search with an empty q); older ones keep our sheet.
+  const searchHere = Array.isArray(caps) && caps.includes("searchHere");
+  const searchBtn = { type: "IconButton", key: "search", icon: "search", labelText: E ? "Search" : "Buscar", labelTextEn: "Search", tooltip: E ? "Search" : "Buscar", tooltipEn: "Search", onPressed: searchHere ? { go: { search: { q: "" } } } : { ui: [{ open: "searchSheet" }] } };
   const actions = [searchBtn];
-  const sheets = [searchSheet()];   // hidden until opened
+  const sheets = searchHere ? [] : [searchSheet()];   // hidden until opened
   if (genres.length) {
     actions.push({ type: "IconButton", key: "filter", icon: "tune", labelText: E ? "Filter" : "Filtros", labelTextEn: "Filter", tooltip: E ? "Filter" : "Filtros", tooltipEn: "Filter", onPressed: { ui: [{ open: "filterSheet" }] } });
     sheets.push(filterSheet(genres, fTag));

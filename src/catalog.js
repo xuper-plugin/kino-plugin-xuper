@@ -17,6 +17,9 @@ import { collapseSeasons, displaySeriesTitle } from "./titleClean.js";
 import { pickPoster, toItems } from "./items.js";
 import { catalog as storedCatalog, revalidate } from "./data.js";
 import { homeRows, browsePage, itemById, categoryTiles } from "./v2.js";
+import { revalidateTl, tlHomeRows } from "./tlHome.js";
+import { rowNameEs } from "./names.js";
+import { esTitle } from "./tmdb.js";
 import { resolveLive, hashId } from "./live.js";
 import { callStartedAt } from "./flight.js";
 import { lang } from "./config.js";
@@ -186,9 +189,11 @@ async function itemData(id, type, deadline) {
 /** Kino Home: the stored catalog, revalidated first when due. With nothing at all it THROWS: an empty answer
  *  would replace the rows Kino already painted, a throw keeps them (PluginHomeRows) and Kino retries later. */
 export async function home() {
-  await revalidate({ catalog: true });
+  await Promise.all([revalidate({ catalog: true }), revalidateTl()]);
   const v2 = storedCatalog();
-  const rows = v2 ? homeRows(v2) : [];
+  // TeleLatino's home first (its art comes resolved); the v2 catalog's section rows when it is missing, old or invalid.
+  const tl = tlHomeRows(v2).map((r) => ({ ...r, title: rowNameEs(r.title), titleEn: r.title }));
+  const rows = tl.length ? tl : v2 ? homeRows(v2) : [];
   if (!rows.length) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
   return rows;
 }
@@ -288,7 +293,18 @@ export async function details(ref) {
     if (!(await currentBearer())) return null;
     const data = await itemData(r.id, r.type);
     const imdb = String((data && data.detail && data.detail.keyWords) || "").trim();
-    return IMDB_ID.test(imdb) ? { ids: { imdb } } : null;
+    if (!IMDB_ID.test(imdb)) return null;
+    const out = { ids: { imdb } };
+    // Poster, backdrop and Spanish title from TMDB by the exact IMDb id (one /find, a person's open, not a tick); if it fails the ids stay.
+    const a = await makeTmdb().art({ imdb, kind: "movie" }, Date.now() + 5000).catch(() => null);
+    if (a) {
+      const portal = String((data.detail && data.detail.name) || "");
+      const title = esTitle(portal, a.title);
+      if (title) out.title = title;
+      if (a.poster) out.poster = a.poster;
+      if (a.backdropLarge) out.backdrop = a.backdropLarge;
+    }
+    return out;
   } catch (_) {
     return null;
   }
@@ -528,7 +544,7 @@ export async function search(query) {
     const arr = b && (b.list || b.assetList || b.resourceList);
     if (Array.isArray(arr)) cards.push(...arr);
   }
-  let items = toItems(cards, false, { poster: "recommended" });   // the vertical cover, like Home and the categories
+  let items = columnItems(cards, false);   // the vertical cover, like Home and the categories; adult and ids from the stored catalog
   // One entry per series: the portal lists each season as its own title ("Lupin T1/T2/T3") — show only the lowest, the rest
   // are the season chips inside the detail (2.x's collapseSeasons). Then the shown name drops its season tag ("Lupin").
   items = collapseSeasons(items, (it) => ({ title: it.title, series: it.kind === "series" }));

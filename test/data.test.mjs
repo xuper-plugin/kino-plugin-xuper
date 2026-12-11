@@ -80,7 +80,7 @@ test("a cold runtime with storage makes 0 requests (reads and revalidation withi
   call();
   const rows = await catalogMod.home();
   assert.equal(rows.length, 1, "the reduced fixture has one non-adult section");
-  assert.equal(requests.length, 0);
+  assert.equal(requests.filter((r) => !r.url.includes("kino-plugin-telelatino")).length, 0, "TeleLatino's home is asked apart (test/tl-home.test.mjs)");
 });
 
 test("due + unchanged: conditional request → 304, checkedAt moves, o2:cat is not rewritten", async () => {

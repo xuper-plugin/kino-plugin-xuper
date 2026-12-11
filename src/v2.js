@@ -364,7 +364,11 @@ export function sectionView(v2, name) {
   if (!s) return null;
   const items = (ids) => (ids || []).map((i) => at(v2, i)).filter(Boolean);
   return {
-    slides: (s.slides || []).map((x) => ({ ...x })),
+    // The view adds the title's first genre and rating (from the stored items) for the hero's text; the stored slide is unchanged.
+    slides: (s.slides || []).map((x) => {
+      const k = itemById(v2, x.id);
+      return { ...x, ...(k && k.genres && k.genres[0] ? { genre: k.genres[0] } : {}), ...(k && k.rating ? { rating: k.rating } : {}) };
+    }),
     rails: (s.rails || []).map((r) => {
       const rail = r.title ? { title: r.title, items: items(r.items) } : { items: items(r.items) };
       if (r.ref) rail.ref = r.ref;

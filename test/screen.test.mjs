@@ -417,7 +417,7 @@ test("open: {} when fresh (0 requests), {state:{rev}} when the catalog changed",
   const fresh = cold({ storage: storedDevice(), noFetch: true });
   beginCall();
   assert.deepEqual(await screenEvent({ name: "open", state: {} }), {});
-  assert.equal(fresh.requests.length, 0);
+  assert.equal(fresh.requests.filter((r) => !r.url.includes("kino-plugin-telelatino")).length, 0);
 
   const stale = storedDevice();
   const m = JSON.parse(stale["o2:catm"]); m.checkedAt = 1; stale["o2:catm"] = JSON.stringify(m);
@@ -426,7 +426,7 @@ test("open: {} when fresh (0 requests), {state:{rev}} when the catalog changed",
   beginCall();
   const out = await screenEvent({ name: "open", state: {} });
   assert.ok(out.state && typeof out.state.rev === "string");
-  assert.equal(requests.length, 1);
+  assert.equal(requests.filter((r) => !r.url.includes("kino-plugin-telelatino")).length, 1);
   beginCall();
   const v = await screen({ state: { ...out.state } });
   assert.equal(byType(v, "titleRail")[0].title, "Nueva fila");
@@ -449,8 +449,8 @@ test("reload forces a revalidation in the event and hides the busy bar", async (
   const out = await screenEvent({ name: "reload", state: {} });
   assert.deepEqual(out.ui, [{ hide: "busy" }]);
   assert.equal(out.state.catFail, false);
-  assert.equal(requests.length, 1, "forced even though fresh");
-  assert.equal(requests[0].headers["If-None-Match"], '"e1"');
+  assert.equal(requests.filter((r) => !r.url.includes("kino-plugin-telelatino")).length, 1, "forced even though fresh");
+  assert.equal(requests.filter((r) => !r.url.includes("kino-plugin-telelatino"))[0].headers["If-None-Match"], '"e1"');
 });
 
 test("clock: {} when nothing is due and no badge flipped", async () => {

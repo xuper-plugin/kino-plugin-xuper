@@ -99,7 +99,7 @@ test("the first call after the update removes 2.x's storage, `session` included,
   assert.ok(rows.length > 0, "Home draws from the stored catalog");
   for (const key of Object.keys(STORAGE_269)) assert.equal(k.store.has(key), false, key + " is gone");
   for (const key of Object.keys(storedCatalog())) assert.ok(k.store.has(key), key + " stays");
-  assert.equal(k.requests.length, 0);
+  assert.equal(k.requests.filter((r) => !r.url.includes("kino-plugin-telelatino")).length, 0);
 });
 
 test("2.x's `session` is never read as the Bearer: no request carries it, and a play asks to activate (auth_required, ES and EN)", async () => {

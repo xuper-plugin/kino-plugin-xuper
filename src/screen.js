@@ -38,6 +38,7 @@ import { welcomeView, loadingView, introView, catalogView, deportesView, vivoVie
 import { SECTIONS, PLUGIN_VERSION, lang } from "./config.js";
 import { catalog, matches, revalidate, dataAges, loadFallbackSection, fallbackSectionView } from "./data.js";
 import { sectionView } from "./v2.js";
+import { revalidateTl, tlView, tlRev } from "./tlHome.js";
 import { sessionStatus } from "./sources/xuper.js";
 import { manualChange } from "./seeds.js";
 import { contribInfo } from "./seedContrib.js";
@@ -175,8 +176,11 @@ export async function screen(arg) {
 
   const tab = tabName(state.tab);
   const v2 = catalog();
-  const view = v2 ? (sectionView(v2, tab) || EMPTY_VIEW) : fallbackSectionView(tab);
-  return catalogView({ tab, view, fTag: state.fTag, device, failed: !!state.catFail });
+  let view = v2 ? (sectionView(v2, tab) || EMPTY_VIEW) : fallbackSectionView(tab);
+  // Populares: the hero and rails of TeleLatino's home when it is fresh (genres and the filter's list stay the catalog's); else v2 as before.
+  const tl = tab === "populares" ? tlView(v2) : null;
+  if (tl && tl.rails.length) view = { ...(view || EMPTY_VIEW), slides: tl.slides, rails: tl.rails };
+  return catalogView({ tab, view, fTag: state.fTag, device, failed: !!state.catFail, caps: arg && arg.caps });
 }
 
 // With nothing stored and GitHub failing, the screen still shows the section from the backend (Bearer), never stored.
@@ -243,14 +247,16 @@ async function onEvent(e, val, state) {
     case "open": {
       forgetDevices();   // a new opening: Ajustes asks for its devices again
       const auth = await relogin();
-      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), trialAtOpen()]);   // trialAtOpen never throws
+      const before = tlRev();
+      const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), trialAtOpen(), revalidateTl()]);   // none of them throws
+      const tlNew = tlRev() !== before;
       const tab = tabName(state.tab);
       const hadFallback = !!fallbackSectionView(tab);
       await tryFallback(tab);
       const flags = failFlags(tab);
       const patch = { ...auth };
       if (navName(state.nav) === "config" && state.devTried) patch.devTried = null;
-      if (r.changed || (!hadFallback && fallbackSectionView(tab))) patch.rev = r.rev;
+      if (r.changed || tlNew || (!hadFallback && fallbackSectionView(tab))) patch.rev = r.rev + "." + tlRev();
       if (flags.catFail) patch.catFail = true;
       if (flags.matFail) patch.matFail = true;
       return Object.keys(patch).length ? { state: patch } : {};
@@ -391,10 +397,10 @@ async function onEvent(e, val, state) {
       return { state: { liveSig: sig, ...(r.changed ? { rev: r.rev } : {}) } };
     }
     case "reload": {
-      const r = await revalidate({ catalog: true, force: true });
+      const [r] = await Promise.all([revalidate({ catalog: true, force: true }), revalidateTl({ force: true })]);
       const tab = tabName(state.tab);
       await tryFallback(tab);
-      return { state: { rev: r.rev, catFail: failFlags(tab).catFail }, ui: HIDE_BUSY };
+      return { state: { rev: r.rev + "." + tlRev(), catFail: failFlags(tab).catFail }, ui: HIDE_BUSY };
     }
     case "reloadDep": {
       const r = await revalidate({ matches: true, force: true });

@@ -3,6 +3,7 @@
 //   e:<episodeId>:<seriesId>  an episode of a series
 //   cat:<name>                a whole section (pelicula/series/anime/ninos)
 //   col:<columnId>[:a]        a column/collection (a row's "Ver más"); ":a" = its titles are 18+ (an Adultos row)
+//   shelf:<col>:<name>        TeleLatino's home row (src/tlHome.js): decodes as the column <col>, like col:<col>
 //   L:<source>:<channel>      an AGGREGATED live channel — <source> = the connector's id, <channel> URL-encoded.
 //                             resolve dispatches to src/sources/<source>.resolve(<channel>).
 //   M:<source>:<channel>,<source>:<channel>,…
@@ -88,6 +89,10 @@ export function decodeRef(ref) {
     const out = { kind: "column", columnId: rest.slice(0, j) };
     if (rest.slice(j + 1) === "a") out.adult = true;
     return out;
+  }
+  if (kind === "shelf") {   // TeleLatino's home row: shelf:<col>:<name> is the same portal column as col:<col>
+    const col = /^([1-9]\d{0,11})(?::|$)/.exec(rest);
+    return col ? { kind: "column", columnId: col[1] } : { kind: "unknown", raw: s };
   }
   if (kind === "L") {
     const m = liveMember(rest);
