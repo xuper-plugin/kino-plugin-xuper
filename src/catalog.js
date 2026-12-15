@@ -556,6 +556,15 @@ export async function search(query) {
   // are the season chips inside the detail (2.x's collapseSeasons). Then the shown name drops its season tag ("Lupin").
   items = collapseSeasons(items, (it) => ({ title: it.title, series: it.kind === "series" }));
   for (const it of items) { const clean = displaySeriesTitle(it.title); if (clean && clean !== it.title) it.title = clean; }
+  // Kino no pone el póster de TMDB en la búsqueda: los 8 primeros lo buscan aquí, dentro de los 15 s de search; sin respuesta queda el del portal.
+  const tmdb = makeTmdb(), deadline = callStartedAt() + 13000;
+  await Promise.all(items.slice(0, 8).map(async (it) => {
+    const a = await tmdb.art({ title: it.title, kind: it.kind, imdb: it.ids && it.ids.imdb }, deadline).catch(() => null);
+    if (!a) return;
+    if (a.poster) it.poster = a.poster;
+    if (a.backdrop) it.backdrop = a.backdrop;
+    if (a.title) it.title = esTitle(it.title, a.title);
+  }));
   _searchCache.delete(key);                 // inserted again at the end (an LRU by insertion order)
   _searchCache.set(key, { at: now, items });
   while (_searchCache.size > SEARCH_CACHE_MAX) _searchCache.delete(_searchCache.keys().next().value);

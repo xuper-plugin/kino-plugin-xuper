@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.21";
+var PLUGIN_VERSION = "3.1.22";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -11197,6 +11197,14 @@ async function search(query) {
     const clean = displaySeriesTitle(it.title);
     if (clean && clean !== it.title) it.title = clean;
   }
+  const tmdb = makeTmdb(), deadline2 = callStartedAt() + 13e3;
+  await Promise.all(items.slice(0, 8).map(async (it) => {
+    const a = await tmdb.art({ title: it.title, kind: it.kind, imdb: it.ids && it.ids.imdb }, deadline2).catch(() => null);
+    if (!a) return;
+    if (a.poster) it.poster = a.poster;
+    if (a.backdrop) it.backdrop = a.backdrop;
+    if (a.title) it.title = esTitle(it.title, a.title);
+  }));
   _searchCache.delete(key);
   _searchCache.set(key, { at: now, items });
   while (_searchCache.size > SEARCH_CACHE_MAX) _searchCache.delete(_searchCache.keys().next().value);

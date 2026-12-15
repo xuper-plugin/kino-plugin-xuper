@@ -55,6 +55,18 @@ test("search paints the vertical cover (icon), not the wide art", async () => {
   assert.equal(items[0].backdrop, "https://x/wide.jpg");
 });
 
+test("search paints TMDB's poster over the portal's (Kino puts none in search)", async () => {
+  const withArt = { programResult: { list: [{ contentId: "78", name: "Arrival", type: "1", posterList: [
+    { fileType: "icon", fileUrl: "https://x/portal.jpg" },
+  ] }] } };
+  await device((p) => (p.startsWith("/search/egress") ? json({ results: withArt }) : undefined));
+  globalThis.kino.tmdb = async (path) => (path === "/search/movie"
+    ? { results: [{ id: 329865, title: "Arrival", original_title: "Arrival", poster_path: "/arr.jpg" }] } : {});
+  const items = await catalog.search({ q: "Arrival" });
+  delete globalThis.kino.tmdb;
+  assert.equal(items[0].poster, "https://image.tmdb.org/t/p/w342/arr.jpg");
+});
+
 test("an egress ticket: the device asks the portal (8 s, no cookies, the ticket's headers) and hands the raw answer to /search/step", async () => {
   const k = await device((p) => {
     if (p.startsWith("/search/egress")) return json(TICKET(1));
