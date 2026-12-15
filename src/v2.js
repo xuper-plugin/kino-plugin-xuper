@@ -386,7 +386,7 @@ const MAX_CATEGORY_TITLE = 40;   // the contract's output.categories.maxTitleCha
  * `art` its first item's backdrop, else its poster. The 18+ section's tile is `adult` (Kino shows it only while the 18+
  * lock is open) and has no picture.
  */
-export function categoryTiles(v2) {
+export function categoryTiles(v2, paint = (x) => x) {
   const out = [];
   if (!v2 || !v2.sections) return out;
   const en = lang() === "en";
@@ -396,7 +396,7 @@ export function categoryTiles(v2) {
     const tile = { id: `sec-${sec.name}`, title: (en ? sec.titleEn : sec.title).slice(0, MAX_CATEGORY_TITLE), ref: `cat:${sec.name}` };
     if (sec.adult) tile.adult = true;
     else {
-      const first = s.all.map((i) => at(v2, i)).find(Boolean);
+      const first = paint(s.all.map((i) => at(v2, i)).find(Boolean));
       const art = first && (first.backdrop || first.poster);
       if (art) tile.art = art;
     }

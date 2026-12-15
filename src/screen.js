@@ -40,6 +40,7 @@ import { SECTIONS, PLUGIN_VERSION, lang } from "./config.js";
 import { catalog, matches, revalidate, dataAges, loadFallbackSection, fallbackSectionView } from "./data.js";
 import { sectionView } from "./v2.js";
 import { revalidateTl, tlView, tlRev } from "./tlHome.js";
+import { fetchArt, painted, unknownArt } from "./artCache.js";
 import { sessionStatus } from "./sources/xuper.js";
 import { manualChange } from "./seeds.js";
 import { contribInfo } from "./seedContrib.js";
@@ -179,16 +180,48 @@ export async function screen(arg) {
 
   const tab = tabName(state.tab);
   const v2 = catalog();
-  let view = v2 ? (sectionView(v2, tab) || EMPTY_VIEW) : fallbackSectionView(tab);
-  // Populares: the hero and rails of TeleLatino's home when it is fresh (genres and the filter's list stay the catalog's); else v2 as before.
-  const tl = tab === "populares" ? tlView(v2) : null;
-  if (tl && tl.rails.length) view = { ...(view || EMPTY_VIEW), slides: tl.slides, rails: tl.rails };
-  const out = catalogView({ tab, view, fTag: state.fTag, device, failed: !!state.catFail, caps: arg && arg.caps });
+  const { view, tlUsed } = tabView(tab, v2);
+  const out = catalogView({ tab, view: paintView(view, state.fTag), fTag: state.fTag, device, failed: !!state.catFail, caps: arg && arg.caps });
   // One-shot timers: the trial session (once per opening) and, with no catalog stored, the catalog `open` left out.
   const every = [];
+  // TMDB's art for what this tab shows, ART_PER_ROUND titles per round, one round per Kino TMDB window, ART_ROUNDS at most.
+  const artKey = tab + "|" + (state.fTag || ""), same = state.artKey === artKey;
+  if ((same ? state.artRound || 0 : 0) < ART_ROUNDS && unknownArt(artTodo(tab, view, state.fTag, tlUsed)).length) {
+    every.push({ ms: same && state.artAt ? Math.max(1200, ART_WINDOW_MS - (Date.now() - state.artAt)) : 1200, event: "artTick" });
+  }
   if (!state.trialTried) every.push({ ms: 1500, event: "trialTick" });
   if (!v2 && !state.catTried) every.push({ ms: 1000, event: "catTick" });
   return every.length ? { ...out, every } : out;
+}
+
+/** A section tab's view: the stored catalog (or the backend's fallback); Populares takes TeleLatino's hero and rails when fresh. */
+function tabView(tab, v2 = catalog()) {
+  let view = v2 ? (sectionView(v2, tab) || EMPTY_VIEW) : fallbackSectionView(tab);
+  // Populares: the hero and rails of TeleLatino's home when it is fresh (genres and the filter's list stay the catalog's); else v2 as before.
+  const tl = tab === "populares" ? tlView(v2) : null;
+  const tlUsed = !!(tl && tl.rails.length);
+  if (tlUsed) view = { ...(view || EMPTY_VIEW), slides: tl.slides, rails: tl.rails };
+  return { view, tlUsed };
+}
+
+const ART_PER_ROUND = 8, ART_WINDOW_MS = 10000, ART_ROUNDS = 6;   // Kino: 20 TMDB calls every 10 s per plugin (1 or 2 a title)
+const filteredBy = (view, fTag) => (view.all || []).filter((it) => (it.genres || []).includes(fTag)).slice(0, 60);   // catalogView's grid
+
+/** The view with the cached TMDB art over the portal's (copies: the stored catalog is never changed). */
+function paintView(view, fTag) {
+  if (!view) return view;
+  return { ...view, slides: (view.slides || []).map(painted), rails: (view.rails || []).map((r) => ({ ...r, items: (r.items || []).map(painted) })),
+    ...(fTag ? { all: (view.all || []).map(painted) } : {}) };
+}
+
+/** What artTick asks TMDB for, most visible first: the filter's grid, else the hero, each rail's first card, then the rest.
+ *  Never the 18+ tab, nor TeleLatino's rails (they come with TMDB's art). */
+function artTodo(tab, view, fTag, tlUsed) {
+  if (!view || tab === "adultos") return [];
+  if (fTag) return filteredBy(view, fTag);
+  if (tlUsed) return [];
+  const rails = view.rails || [];
+  return [...(view.slides || []), ...rails.map((r) => r.items && r.items[0]), ...rails.flatMap((r) => r.items || [])].filter(Boolean);
 }
 
 // With nothing stored and GitHub failing, the screen still shows the section from the backend (Bearer), never stored.
@@ -288,6 +321,14 @@ async function onEvent(e, val, state) {
       const before = tlRev();
       const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), revalidateTl()]);
       return { state: { ...(await settle(state, {}, r, tlRev() !== before)), catTried: true, ...TICK_HIDE_BUSY } };
+    }
+    case "artTick": {
+      // Timer: TMDB's art for up to ART_PER_ROUND unknown titles of the tab on screen; the new state redraws it painted.
+      const tab = tabName(state.tab), fTag = String(state.fTag || ""), key = tab + "|" + fTag, same = state.artKey === key;
+      if (same && state.artAt && Date.now() - state.artAt < ART_WINDOW_MS) return {};
+      const { view, tlUsed } = tabView(tab);
+      await fetchArt(artTodo(tab, view, fTag, tlUsed), Date.now() + 9000, ART_PER_ROUND);
+      return { state: { artKey: key, artRound: (same ? state.artRound || 0 : 0) + 1, artAt: Date.now(), ...TICK_HIDE_BUSY } };
     }
     case "trialTick":
       // Timer (once per opening, Bearer only): the trial session `open` used to prepare. It decides by itself whether one
@@ -511,6 +552,7 @@ export async function screenEvent(ev) {
     if (e === "lcFill") return { state: { lcTried: true, ...TICK_HIDE_BUSY } };
     if (e === "trialTick") return { state: { trialTried: true, ...TICK_HIDE_BUSY } };
     if (e === "catTick") return { state: { catTried: true, ...TICK_HIDE_BUSY } };
+    if (e === "artTick") return { state: { artKey: tabName(state.tab) + "|" + (state.fTag || ""), artRound: ART_ROUNDS, ...TICK_HIDE_BUSY } };   // off until the tab or filter changes
     if (e === "devices") return { state: { devTried: true } };
     return { ui: HIDE_BUSY };   // never leave the busy bar spinning
   }

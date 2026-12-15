@@ -22,6 +22,7 @@ import { rowNameEs } from "./names.js";
 import { esTitle } from "./tmdb.js";
 import { resolveLive, hashId } from "./live.js";
 import { callStartedAt } from "./flight.js";
+import { fetchArt, painted } from "./artCache.js";
 import { lang } from "./config.js";
 
 /**
@@ -202,7 +203,9 @@ export async function home() {
   const tl = tlHomeRows(v2).map((r) => ({ ...r, title: rowNameEs(r.title), titleEn: r.title }));
   const rows = tl.length ? tl : v2 ? homeRows(v2) : [];
   if (!rows.length) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
-  return rows;
+  if (tl.length) return rows;   // TeleLatino's home already carries TMDB's art
+  await fetchArt(rows.flatMap((r) => r.items || []), callStartedAt() + 17000);
+  return rows.map((r) => ({ ...r, items: (r.items || []).map(painted) }));
 }
 
 /**
@@ -238,7 +241,7 @@ export async function browse(ref, cursor) {
       v2 = storedCatalog();
     }
     if (!v2) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
-    return browsePage(v2, r.name, cursor);
+    return withArt(browsePage(v2, r.name, cursor));
   }
   if (r.kind === "column") {
     const data = await columnPage(r.columnId, page);
@@ -248,9 +251,16 @@ export async function browse(ref, cursor) {
     items = collapseSeasons(items, (it) => ({ title: it.title, series: it.kind === "series" }));
     for (const it of items) { const clean = displaySeriesTitle(it.title); if (clean && clean !== it.title) it.title = clean; }
     const total = Number(data && data.total) || 0;
-    return { items, next: page * COLUMN_PAGE_SIZE < total ? String(page + 1) : null };
+    return withArt({ items, next: page * COLUMN_PAGE_SIZE < total ? String(page + 1) : null });
   }
   return { items: [], next: null };
+}
+
+// A «Ver más» page with TMDB's posters: up to 8 unknown titles asked within browse's 20 s, the cached ones painted.
+async function withArt(page) {
+  const items = (page && page.items) || [];
+  await fetchArt(items, callStartedAt() + 18000);
+  return { ...page, items: items.map(painted) };
 }
 
 /**
@@ -264,7 +274,7 @@ export async function categories() {
     v2 = storedCatalog();
   }
   if (!v2) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
-  return categoryTiles(v2);
+  return categoryTiles(v2, painted);   // a tile's picture: its first title's TMDB art when known
 }
 
 /**
@@ -556,15 +566,9 @@ export async function search(query) {
   // are the season chips inside the detail (2.x's collapseSeasons). Then the shown name drops its season tag ("Lupin").
   items = collapseSeasons(items, (it) => ({ title: it.title, series: it.kind === "series" }));
   for (const it of items) { const clean = displaySeriesTitle(it.title); if (clean && clean !== it.title) it.title = clean; }
-  // Kino no pone el póster de TMDB en la búsqueda: los 8 primeros lo buscan aquí, dentro de los 15 s de search; sin respuesta queda el del portal.
-  const tmdb = makeTmdb(), deadline = callStartedAt() + 13000;
-  await Promise.all(items.slice(0, 8).map(async (it) => {
-    const a = await tmdb.art({ title: it.title, kind: it.kind, imdb: it.ids && it.ids.imdb }, deadline).catch(() => null);
-    if (!a) return;
-    if (a.poster) it.poster = a.poster;
-    if (a.backdrop) it.backdrop = a.backdrop;
-    if (a.title) it.title = esTitle(it.title, a.title);
-  }));
+  // Kino puts no TMDB poster in search: up to 8 unknown titles are asked here, within search's 15 s; the rest keep the portal's.
+  await fetchArt(items, callStartedAt() + 13000);
+  items = items.map(painted);
   _searchCache.delete(key);                 // inserted again at the end (an LRU by insertion order)
   _searchCache.set(key, { at: now, items });
   while (_searchCache.size > SEARCH_CACHE_MAX) _searchCache.delete(_searchCache.keys().next().value);

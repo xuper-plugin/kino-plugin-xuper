@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.22";
+var PLUGIN_VERSION = "3.1.23";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -250,13 +250,13 @@ var t = (es, en6) => lang() === "en" ? en6 : es;
 function jsonBody(body) {
   return body === void 0 ? void 0 : { json: body };
 }
-async function rawBackend(method, path, body, bearer, timeoutMs = 2e4, attempt) {
+async function rawBackend(method, path2, body, bearer, timeoutMs = 2e4, attempt) {
   const headers = { "Content-Type": "application/json", "X-Plugin-Version": PLUGIN_VERSION };
   if (bearer) headers["Authorization"] = "Bearer " + bearer;
   if (attempt) headers["X-Kino-Attempt"] = attempt;
   const kv = kinoVersion();
   if (kv) headers["X-Kino-Version"] = kv;
-  const res = await kino.fetch(serverUrl() + path, {
+  const res = await kino.fetch(serverUrl() + path2, {
     method,
     headers,
     body: jsonBody(body),
@@ -265,7 +265,7 @@ async function rawBackend(method, path, body, bearer, timeoutMs = 2e4, attempt) 
   });
   if (res && res.status === 426) {
     learnMinKino(res.headers && res.headers["x-min-kino"]);
-    log2("backend: 426 update_kino on " + path + " (Kino " + (kv || "?") + ", minimum " + (res.headers && res.headers["x-min-kino"] || "?") + ")");
+    log2("backend: 426 update_kino on " + path2 + " (Kino " + (kv || "?") + ", minimum " + (res.headers && res.headers["x-min-kino"] || "?") + ")");
     throw updateKinoError();
   }
   return res;
@@ -549,8 +549,8 @@ var RL_KEY = "o2:rl";
 var RL_MIN_MS = 6e4;
 var RL_MAX_MS = 10 * 6e4;
 var _rl = null;
-function familyOf(path) {
-  const m = /^\/*([^/?#]+)/.exec(String(path == null ? "" : path));
+function familyOf(path2) {
+  const m = /^\/*([^/?#]+)/.exec(String(path2 == null ? "" : path2));
   return m ? m[1].toLowerCase() : "";
 }
 function rlMap() {
@@ -611,33 +611,33 @@ function regionBlocked(fam) {
 function isRateLimited(e) {
   return !!e && (e.rateLimited === true || /rate limited \(429\)/.test(String(e.message || "")));
 }
-async function authed(method, path, body, timeoutMs, fam, deadline2) {
-  const family = fam || familyOf(path);
+async function authed(method, path2, body, timeoutMs, fam, deadline2) {
+  const family = fam || familyOf(path2);
   try {
-    return await authedOnce(method, path, body, timeoutBefore(deadline2, timeoutMs, family), fam);
+    return await authedOnce(method, path2, body, timeoutBefore(deadline2, timeoutMs, family), fam);
   } catch (e) {
     if (!trialNeeded(e)) throw e;
   }
   await trialForRetry(family, deadline2);
   try {
-    return await authedOnce(method, path, body, timeoutBefore(deadline2, timeoutMs, family), fam);
+    return await authedOnce(method, path2, body, timeoutBefore(deadline2, timeoutMs, family), fam);
   } catch (e) {
     throw trialNeeded(e) ? trialError(family) : e;
   }
 }
-function authedStep(method, path, body, timeoutMs, fam, deadline2) {
-  return authedOnce(method, path, body, timeoutBefore(deadline2, timeoutMs, fam || familyOf(path)), fam);
+function authedStep(method, path2, body, timeoutMs, fam, deadline2) {
+  return authedOnce(method, path2, body, timeoutBefore(deadline2, timeoutMs, fam || familyOf(path2)), fam);
 }
-async function authedOnce(method, path, body, timeoutMs, fam) {
+async function authedOnce(method, path2, body, timeoutMs, fam) {
   const b = await storedBearer();
   if (!b) throw notActivated();
   if (notMemberActive()) throw notMember();
-  const family = fam || familyOf(path);
+  const family = fam || familyOf(path2);
   if (limitedUntil(family)) throw rateLimited(family);
-  const res = await rawBackend(method, path, body, b, timeoutMs);
+  const res = await rawBackend(method, path2, body, b, timeoutMs);
   if (res.status === 401) {
     bearerRefused(b);
-    const e = kino.error("unavailable", "Xuper: session refused (401) on " + path, { userMessage: sessionExpiredText() });
+    const e = kino.error("unavailable", "Xuper: session refused (401) on " + path2, { userMessage: sessionExpiredText() });
     try {
       e.status = 401;
     } catch (_) {
@@ -801,12 +801,12 @@ function timeoutIn(o, max) {
   return timeoutBefore(o.deadline, max, o.family);
 }
 async function postStep(body, o) {
-  const path = o.stepPath === EGRESS_STEP && _noRoute.egressStep ? SEARCH_STEP : o.stepPath;
+  const path2 = o.stepPath === EGRESS_STEP && _noRoute.egressStep ? SEARCH_STEP : o.stepPath;
   const post = o.post === authed ? authedStep : o.post;
   try {
-    return await post("POST", path, body, timeoutIn(o, o.backendTimeoutMs), o.family, o.deadline);
+    return await post("POST", path2, body, timeoutIn(o, o.backendTimeoutMs), o.family, o.deadline);
   } catch (e) {
-    if (path !== EGRESS_STEP || !routeMissing(e)) throw e;
+    if (path2 !== EGRESS_STEP || !routeMissing(e)) throw e;
     _noRoute.egressStep = true;
     log2("egress: the backend has no /egress/step: steps go to /search/step");
     return post("POST", SEARCH_STEP, body, timeoutIn(o, o.backendTimeoutMs), o.family, o.deadline);
@@ -2731,11 +2731,11 @@ function log4(line) {
 }
 var state = { sn: "", own: null, epoch: 0, preferredHost: null, nextSlotAt: 0, sharedSeq: -1, ownGeoSeq: -1, ownFailSeq: -1 };
 var PortalError = class extends Error {
-  constructor(code, message, path) {
+  constructor(code, message, path2) {
     super(message || code);
     this.name = "PortalError";
     this.code = code;
-    this.path = path || "";
+    this.path = path2 || "";
   }
 };
 function deviceDict(sn) {
@@ -2802,7 +2802,7 @@ function openBlob(wireHex, keyHex) {
   }
   return decryptBlob(wireHex, keyHex);
 }
-async function portalCall(path, bean = {}, opts = {}) {
+async function portalCall(path2, bean = {}, opts = {}) {
   const cfg = opts.cfg || await getConfig();
   const { baseFields = true, userId = "", userToken = "", sn = "", timeoutMs = REQUEST_TIMEOUT_MS } = opts;
   const body = {
@@ -2820,7 +2820,7 @@ async function portalCall(path, bean = {}, opts = {}) {
   for (let i = 0; i < order.length; i++) {
     const host = order[i];
     try {
-      const res = await liveFetch(`https://${host}/api/portalCore/${path}`, {
+      const res = await liveFetch(`https://${host}/api/portalCore/${path2}`, {
         method: "POST",
         headers,
         body: wire,
@@ -2841,7 +2841,7 @@ async function portalCall(path, bean = {}, opts = {}) {
       const code = rc === void 0 || rc === null ? "" : String(rc);
       if (code !== "" && code !== "0") {
         const em = typeof answer.errorMessage === "string" ? answer.errorMessage : "";
-        throw new PortalError(code, em || code, path);
+        throw new PortalError(code, em || code, path2);
       }
       if (typeof answer.data === "string" && answer.data !== "") {
         const inner = JSON.parse(openBlob(answer.data, cfg.magisKey));
@@ -3111,7 +3111,7 @@ async function withSession(step, opts = {}) {
     }
   }
 }
-var call = (path, bean, opts) => withSession((s) => portalCall(path, bean, sessionOpts(s)), opts);
+var call = (path2, bean, opts) => withSession((s) => portalCall(path2, bean, sessionOpts(s)), opts);
 function sessionStatus(now) {
   return status(hasOwnSession(), now);
 }
@@ -3649,7 +3649,7 @@ function optInt2(v) {
   if (typeof v === "string" && INT3.test(v.trim())) return Number(v.trim());
   return 0;
 }
-var imageUrl = (path, size) => typeof path !== "string" || blank3(path) || path === "null" ? "" : `${IMG}/${size}${path}`;
+var imageUrl = (path2, size) => typeof path2 !== "string" || blank3(path2) || path2 === "null" ? "" : `${IMG}/${size}${path2}`;
 var plainWords = (t2) => String(t2).toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 function parseSeriesByImdb(body) {
   const o = isObj5(body) ? body : null;
@@ -3716,11 +3716,11 @@ function parseSeasonEpisodes(body) {
   });
 }
 function makeTmdb({ now = () => Date.now() } = {}) {
-  async function read2(path, params, deadline2) {
+  async function read2(path2, params, deadline2) {
     try {
       if (typeof deadline2 === "number" && deadline2 - now() < MIN_LEFT_MS2) return null;
       if (typeof kino.tmdb !== "function") return null;
-      const body = await kino.tmdb(path, { ...params });
+      const body = await kino.tmdb(path2, { ...params });
       return isObj5(body) ? body : null;
     } catch (_) {
       return null;
@@ -4257,16 +4257,16 @@ function seal(body, gen2, sha2562) {
   for (const k of Object.keys(body)) if (k !== "schema" && k !== "hash" && k !== "gen") out[k] = body[k];
   return out;
 }
-function emptyStrings(v, path, bad) {
+function emptyStrings(v, path2, bad) {
   if (v === "") {
-    bad("empty string at " + path);
+    bad("empty string at " + path2);
     return;
   }
   if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i++) emptyStrings(v[i], path + "[" + i + "]", bad);
+    for (let i = 0; i < v.length; i++) emptyStrings(v[i], path2 + "[" + i + "]", bad);
     return;
   }
-  if (v && typeof v === "object") for (const k of Object.keys(v)) emptyStrings(v[k], path + "." + k, bad);
+  if (v && typeof v === "object") for (const k of Object.keys(v)) emptyStrings(v[k], path2 + "." + k, bad);
 }
 var isIdx = (n, len) => Number.isInteger(n) && n >= 0 && n < len;
 var httpsUrl = (u) => typeof u === "string" && HTTPS.test(u) && u.length <= 2048;
@@ -4452,7 +4452,7 @@ function sectionView(v2, name) {
   };
 }
 var MAX_CATEGORY_TITLE = 40;
-function categoryTiles(v2) {
+function categoryTiles(v2, paint = (x) => x) {
   const out = [];
   if (!v2 || !v2.sections) return out;
   const en6 = lang() === "en";
@@ -4462,7 +4462,7 @@ function categoryTiles(v2) {
     const tile = { id: `sec-${sec.name}`, title: (en6 ? sec.titleEn : sec.title).slice(0, MAX_CATEGORY_TITLE), ref: `cat:${sec.name}` };
     if (sec.adult) tile.adult = true;
     else {
-      const first = s.all.map((i) => at(v2, i)).find(Boolean);
+      const first = paint(s.all.map((i) => at(v2, i)).find(Boolean));
       const art = first && (first.backdrop || first.poster);
       if (art) tile.art = art;
     }
@@ -4988,11 +4988,11 @@ function pathOf(url) {
   return String(url || "").replace(/[?#].*$/, "").replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "").toLowerCase();
 }
 function mimeFor(url) {
-  const path = pathOf(url);
-  if (/\.mpd$/.test(path)) return DASH;
-  if (/\.m3u8?$/.test(path)) return HLS;
-  if (/\.(?:ts|mts|m2ts)$/.test(path)) return TS;
-  if (/\/play\/[^/.]+$/.test(path)) return TS;
+  const path2 = pathOf(url);
+  if (/\.mpd$/.test(path2)) return DASH;
+  if (/\.m3u8?$/.test(path2)) return HLS;
+  if (/\.(?:ts|mts|m2ts)$/.test(path2)) return TS;
+  if (/\/play\/[^/.]+$/.test(path2)) return TS;
   const u = String(url || "").toLowerCase();
   if (u.indexOf(".mpd") >= 0) return DASH;
   if (u.indexOf(".ts") >= 0 && u.indexOf(".m3u8") < 0) return TS;
@@ -6096,8 +6096,8 @@ function parseServerLine(line) {
   if (!url.startsWith("http://") && !url.startsWith("https://")) return null;
   try {
     const u = new URL(url);
-    const path = u.pathname.toLowerCase();
-    if (!path.endsWith("player_api.php") && !path.endsWith("get.php")) return null;
+    const path2 = u.pathname.toLowerCase();
+    if (!path2.endsWith("player_api.php") && !path2.endsWith("get.php")) return null;
     const username = u.searchParams.get("username") || u.searchParams.get("user") || "";
     const password = u.searchParams.get("password") || u.searchParams.get("pass") || "";
     if (!username) return null;
@@ -6611,27 +6611,27 @@ var REQUEST_HEADERS = {
   "Accept": "application/json, text/plain, */*",
   "User-Agent": "okhttp/4.12.0"
 };
-function api(path, params = {}) {
-  const u = new URL(BASE + "/" + path);
+function api(path2, params = {}) {
+  const u = new URL(BASE + "/" + path2);
   for (const [k, v] of Object.entries(params)) if (v !== "" && v !== void 0 && v !== null) u.searchParams.set(k, String(v));
   return u.toString();
 }
-function httpError(status2, path) {
+function httpError(status2, path2) {
   const geo = status2 === 403;
-  const err = new Error(geo ? en() ? "Caracol: only available in Colombia" : "Caracol: solo disponible en Colombia" : en() ? "Caracol answered " + status2 + " on " + path : "Caracol respondi\xF3 " + status2 + " en " + path);
+  const err = new Error(geo ? en() ? "Caracol: only available in Colombia" : "Caracol: solo disponible en Colombia" : en() ? "Caracol answered " + status2 + " on " + path2 : "Caracol respondi\xF3 " + status2 + " en " + path2);
   err.outsideColombia = geo;
   err.status = status2;
   return err;
 }
-async function get2(path, params = {}) {
-  const r = await liveFetch(api(path, params), { headers: { ...REQUEST_HEADERS } });
-  if (!r.ok) throw httpError(r.status, path);
+async function get2(path2, params = {}) {
+  const r = await liveFetch(api(path2, params), { headers: { ...REQUEST_HEADERS } });
+  if (!r.ok) throw httpError(r.status, path2);
   return r.json();
 }
-async function getWithToken(path) {
-  const url = api(path);
+async function getWithToken(path2) {
+  const url = api(path2);
   const r = await liveFetch(url, { headers: { ...REQUEST_HEADERS } });
-  if (!r.ok) throw httpError(r.status, path);
+  if (!r.ok) throw httpError(r.status, path2);
   const token = kino.cookies.get(url, COOKIE_TOKEN) || "";
   return { json: r.json(), token };
 }
@@ -6677,8 +6677,8 @@ function entitlementBlock(userData) {
   }
   return null;
 }
-async function checkEntitlement(path) {
-  const data = await get2(path);
+async function checkEntitlement(path2) {
+  const data = await get2(path2);
   const reason = entitlementBlock(data);
   if (reason) {
     const err = new Error("Caracol: " + reason);
@@ -7624,8 +7624,8 @@ function makeStremio(cfg) {
     return { id, catalog: id };
   }
   async function catalogMetas(cat) {
-    const path = cat.path || "/catalog/tv/" + encodeURIComponent(cat.catalog || cat.id) + ".json";
-    const body = await getJson2(base + path, cfg.listTimeoutMs || 15e3);
+    const path2 = cat.path || "/catalog/tv/" + encodeURIComponent(cat.catalog || cat.id) + ".json";
+    const body = await getJson2(base + path2, cfg.listTimeoutMs || 15e3);
     let metas = Array.isArray(body && body.metas) ? body.metas : [];
     metas = metas.filter(usableMeta);
     if (cfg.filterMeta) metas = metas.filter(cfg.filterMeta);
@@ -7914,8 +7914,8 @@ function clock(utc) {
   const p = (n) => String(n).padStart(2, "0");
   return p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + " UTC";
 }
-function baseOfPath(path) {
-  const m = /^\/ver\/([\w.-]+)\.php$/.exec(String(path));
+function baseOfPath(path2) {
+  const m = /^\/ver\/([\w.-]+)\.php$/.exec(String(path2));
   return m ? m[1] : "";
 }
 function channelsOf(match, categoryId) {
@@ -10129,7 +10129,7 @@ async function categoryChannels(categoryId, opts) {
   const errors = [];
   const results = new Array(st.length).fill(null);
   const loaded = /* @__PURE__ */ new Set();
-  const load = async (i) => {
+  const load2 = async (i) => {
     const l = await loadMember(st[i], !!o.force);
     loaded.add(i);
     if (l.error) errors.push(l.error);
@@ -10144,7 +10144,7 @@ async function categoryChannels(categoryId, opts) {
       }
       return;
     }
-    if (plan.has(i) && !later.includes(i)) await load(i);
+    if (plan.has(i) && !later.includes(i)) await load2(i);
   }).concat(aux.slice(0, 2).map((s) => loadMember(s, false))));
   const shows = (s, i) => {
     const l = results[i] || s.stored;
@@ -10157,7 +10157,7 @@ async function categoryChannels(categoryId, opts) {
       return !!m && !!m.h && Date.now() - m.at < st[i].pol.fresh;
     };
     const left = callStartedAt() + o.softMs - Date.now();
-    if (left >= MIN_TIMEOUT_MS) await within(left, () => inTurn(later, MAX_IN_FLIGHT, (i) => fresh(i) ? null : load(i), (i) => st[i].m.src, MAX_PER_HOST), { strict: true });
+    if (left >= MIN_TIMEOUT_MS) await within(left, () => inTurn(later, MAX_IN_FLIGHT, (i) => fresh(i) ? null : load2(i), (i) => st[i].m.src, MAX_PER_HOST), { strict: true });
   }
   const lists = [];
   let stale = false, partial = false, failed = false, refreshable = 0, have = 0;
@@ -10331,13 +10331,13 @@ function probeScope(url) {
   }
 }
 function probeable(out) {
-  let path = "";
+  let path2 = "";
   try {
-    path = new URL(out.url).pathname;
+    path2 = new URL(out.url).pathname;
   } catch (_) {
     return false;
   }
-  if (!/\.m3u8?$/i.test(path) || /mp2t/i.test(String(out.mime || ""))) return false;
+  if (!/\.m3u8?$/i.test(path2) || /mp2t/i.test(String(out.mime || ""))) return false;
   return !isRedirectingScope(probeScope(out.url));
 }
 async function siblingsOf(ref) {
@@ -10802,6 +10802,70 @@ async function resolveLive(ref, siblings) {
   }
 }
 
+// src/artCache.js
+var KEY2 = "o2:art1";
+var HIT_MS = 30 * 864e5;
+var MISS_MS = 3 * 864e5;
+var MAX = 600;
+var BATCH = 6;
+var IMG3 = "https://image.tmdb.org/t/p";
+var mem = null;
+var load = () => {
+  if (mem) return mem;
+  mem = /* @__PURE__ */ new Map();
+  const o = getJson(KEY2);
+  if (o && typeof o === "object") {
+    for (const [k, v] of Object.entries(o)) if (Array.isArray(v)) mem.set(k, v);
+  }
+  return mem;
+};
+var path = (u) => {
+  const m = typeof u === "string" && u.startsWith(IMG3 + "/") ? /^\/(?:w\d+|original)(\/[^/?#]+)$/.exec(u.slice(IMG3.length)) : null;
+  return m ? m[1] : "";
+};
+function cachedArt(id, now = Date.now()) {
+  const e = load().get(String(id));
+  if (!e || !(now - e[0] < (e.length > 1 ? HIT_MS : MISS_MS))) return void 0;
+  if (e.length < 2) return null;
+  if (!e[1] && !e[2]) return void 0;
+  return { title: e[3] || "", poster: e[1] ? `${IMG3}/w342${e[1]}` : "", backdrop: e[2] ? `${IMG3}/w780${e[2]}` : "", backdropLarge: e[2] ? `${IMG3}/w1280${e[2]}` : "" };
+}
+function rememberArt(id, a, now = Date.now()) {
+  const m = load(), k = String(id);
+  m.delete(k);
+  m.set(k, a ? [now, path(a.poster), path(a.backdrop || a.backdropLarge), String(a.title || "")] : [now]);
+  while (m.size > MAX) m.delete(m.keys().next().value);
+}
+var paintable = (it) => !!(it && it.id && it.kind !== "live");
+function painted(it) {
+  const a = paintable(it) ? cachedArt(it.id) : null;
+  if (!a) return it;
+  const out = { ...it };
+  if (a.title) out.title = esTitle(it.title, a.title);
+  if (a.poster) out.poster = a.poster;
+  if (a.backdrop) out.backdrop = a.backdrop;
+  if (a.backdropLarge && typeof it.image === "string") out.image = a.backdropLarge;
+  return out;
+}
+function unknownArt(items) {
+  const seen = /* @__PURE__ */ new Set();
+  return (items || []).filter((i) => paintable(i) && !seen.has(i.id) && (seen.add(i.id), cachedArt(i.id) === void 0));
+}
+async function fetchArt(items, deadline2, max = 8, tmdb = makeTmdb()) {
+  const todo = unknownArt(items).slice(0, max);
+  let dirty = false;
+  for (let n = 0; n < todo.length && deadline2 - Date.now() > 2e3; n += BATCH) {
+    await Promise.all(todo.slice(n, n + BATCH).map(async (i) => {
+      const a = await tmdb.artRaw({ title: i.title, year: i.year, kind: i.kind, imdb: i.ids && i.ids.imdb }, deadline2).catch(() => void 0);
+      if (a === void 0) return;
+      rememberArt(i.id, a);
+      dirty = true;
+    }));
+  }
+  if (dirty) setJson(KEY2, Object.fromEntries(load()));
+  return unknownArt(items).length;
+}
+
 // src/catalog.js
 var RESOLVE_BUDGET_MS = 17e3;
 var VOD_FALLBACK_MIN_MS = 6e3;
@@ -10932,7 +10996,9 @@ async function home() {
   const tl = tlHomeRows(v2).map((r) => ({ ...r, title: rowNameEs(r.title), titleEn: r.title }));
   const rows = tl.length ? tl : v2 ? homeRows(v2) : [];
   if (!rows.length) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
-  return rows;
+  if (tl.length) return rows;
+  await fetchArt(rows.flatMap((r) => r.items || []), callStartedAt() + 17e3);
+  return rows.map((r) => ({ ...r, items: (r.items || []).map(painted) }));
 }
 function columnItems(cards, adult) {
   const items = toItems(cards, adult, { poster: "recommended" });
@@ -10957,7 +11023,7 @@ async function browse(ref, cursor) {
       v2 = catalog();
     }
     if (!v2) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
-    return browsePage(v2, r.name, cursor);
+    return withArt(browsePage(v2, r.name, cursor));
   }
   if (r.kind === "column") {
     const data = await columnPage(r.columnId, page);
@@ -10968,9 +11034,14 @@ async function browse(ref, cursor) {
       if (clean && clean !== it.title) it.title = clean;
     }
     const total = Number(data && data.total) || 0;
-    return { items, next: page * COLUMN_PAGE_SIZE < total ? String(page + 1) : null };
+    return withArt({ items, next: page * COLUMN_PAGE_SIZE < total ? String(page + 1) : null });
   }
   return { items: [], next: null };
+}
+async function withArt(page) {
+  const items = page && page.items || [];
+  await fetchArt(items, callStartedAt() + 18e3);
+  return { ...page, items: items.map(painted) };
 }
 async function categories2() {
   let v2 = catalog();
@@ -10979,7 +11050,7 @@ async function categories2() {
     v2 = catalog();
   }
   if (!v2) throw kino.error("unavailable", "Xuper: no catalog stored yet and the refresh failed");
-  return categoryTiles(v2);
+  return categoryTiles(v2, painted);
 }
 async function episodes(ref) {
   const r = decodeRef(ref);
@@ -11197,14 +11268,8 @@ async function search(query) {
     const clean = displaySeriesTitle(it.title);
     if (clean && clean !== it.title) it.title = clean;
   }
-  const tmdb = makeTmdb(), deadline2 = callStartedAt() + 13e3;
-  await Promise.all(items.slice(0, 8).map(async (it) => {
-    const a = await tmdb.art({ title: it.title, kind: it.kind, imdb: it.ids && it.ids.imdb }, deadline2).catch(() => null);
-    if (!a) return;
-    if (a.poster) it.poster = a.poster;
-    if (a.backdrop) it.backdrop = a.backdrop;
-    if (a.title) it.title = esTitle(it.title, a.title);
-  }));
+  await fetchArt(items, callStartedAt() + 13e3);
+  items = items.map(painted);
   _searchCache.delete(key);
   _searchCache.set(key, { at: now, items });
   while (_searchCache.size > SEARCH_CACHE_MAX) _searchCache.delete(_searchCache.keys().next().value);
@@ -12806,14 +12871,43 @@ async function screen(arg) {
   }
   const tab = tabName(state2.tab);
   const v2 = catalog();
-  let view = v2 ? sectionView(v2, tab) || EMPTY_VIEW : fallbackSectionView(tab);
-  const tl = tab === "populares" ? tlView(v2) : null;
-  if (tl && tl.rails.length) view = { ...view || EMPTY_VIEW, slides: tl.slides, rails: tl.rails };
-  const out = catalogView({ tab, view, fTag: state2.fTag, device, failed: !!state2.catFail, caps: arg && arg.caps });
+  const { view, tlUsed } = tabView(tab, v2);
+  const out = catalogView({ tab, view: paintView(view, state2.fTag), fTag: state2.fTag, device, failed: !!state2.catFail, caps: arg && arg.caps });
   const every = [];
+  const artKey = tab + "|" + (state2.fTag || ""), same2 = state2.artKey === artKey;
+  if ((same2 ? state2.artRound || 0 : 0) < ART_ROUNDS && unknownArt(artTodo(tab, view, state2.fTag, tlUsed)).length) {
+    every.push({ ms: same2 && state2.artAt ? Math.max(1200, ART_WINDOW_MS - (Date.now() - state2.artAt)) : 1200, event: "artTick" });
+  }
   if (!state2.trialTried) every.push({ ms: 1500, event: "trialTick" });
   if (!v2 && !state2.catTried) every.push({ ms: 1e3, event: "catTick" });
   return every.length ? { ...out, every } : out;
+}
+function tabView(tab, v2 = catalog()) {
+  let view = v2 ? sectionView(v2, tab) || EMPTY_VIEW : fallbackSectionView(tab);
+  const tl = tab === "populares" ? tlView(v2) : null;
+  const tlUsed = !!(tl && tl.rails.length);
+  if (tlUsed) view = { ...view || EMPTY_VIEW, slides: tl.slides, rails: tl.rails };
+  return { view, tlUsed };
+}
+var ART_PER_ROUND = 8;
+var ART_WINDOW_MS = 1e4;
+var ART_ROUNDS = 6;
+var filteredBy = (view, fTag) => (view.all || []).filter((it) => (it.genres || []).includes(fTag)).slice(0, 60);
+function paintView(view, fTag) {
+  if (!view) return view;
+  return {
+    ...view,
+    slides: (view.slides || []).map(painted),
+    rails: (view.rails || []).map((r) => ({ ...r, items: (r.items || []).map(painted) })),
+    ...fTag ? { all: (view.all || []).map(painted) } : {}
+  };
+}
+function artTodo(tab, view, fTag, tlUsed) {
+  if (!view || tab === "adultos") return [];
+  if (fTag) return filteredBy(view, fTag);
+  if (tlUsed) return [];
+  const rails = view.rails || [];
+  return [...view.slides || [], ...rails.map((r) => r.items && r.items[0]), ...rails.flatMap((r) => r.items || [])].filter(Boolean);
 }
 async function tryFallback(tab) {
   if (catalog() || fallbackSectionView(tab)) return;
@@ -12892,6 +12986,13 @@ async function onEvent(e, val, state2) {
       const before = tlRev();
       const [r] = await Promise.all([revalidate({ catalog: true, matches: true }), revalidateTl()]);
       return { state: { ...await settle(state2, {}, r, tlRev() !== before), catTried: true, ...TICK_HIDE_BUSY } };
+    }
+    case "artTick": {
+      const tab = tabName(state2.tab), fTag = String(state2.fTag || ""), key = tab + "|" + fTag, same2 = state2.artKey === key;
+      if (same2 && state2.artAt && Date.now() - state2.artAt < ART_WINDOW_MS) return {};
+      const { view, tlUsed } = tabView(tab);
+      await fetchArt(artTodo(tab, view, fTag, tlUsed), Date.now() + 9e3, ART_PER_ROUND);
+      return { state: { artKey: key, artRound: (same2 ? state2.artRound || 0 : 0) + 1, artAt: Date.now(), ...TICK_HIDE_BUSY } };
     }
     case "trialTick":
       await trialAtOpen();
@@ -13111,6 +13212,7 @@ async function screenEvent(ev) {
     if (e === "lcFill") return { state: { lcTried: true, ...TICK_HIDE_BUSY } };
     if (e === "trialTick") return { state: { trialTried: true, ...TICK_HIDE_BUSY } };
     if (e === "catTick") return { state: { catTried: true, ...TICK_HIDE_BUSY } };
+    if (e === "artTick") return { state: { artKey: tabName(state2.tab) + "|" + (state2.fTag || ""), artRound: ART_ROUNDS, ...TICK_HIDE_BUSY } };
     if (e === "devices") return { state: { devTried: true } };
     return { ui: HIDE_BUSY };
   }
