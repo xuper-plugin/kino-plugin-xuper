@@ -8,6 +8,7 @@ const TMDB_LANGUAGE = "es-MX";
 const MIN_LEFT_MS = 500;   // less time than this before the caller's deadline: TMDB is skipped
 const IMG = "https://image.tmdb.org/t/p";
 const IMDB_ID = /^tt\d{7,}$/;
+const LOGO_PATH = /^\/[A-Za-z0-9._-]{1,80}$/;   // a TMDB file_path ("/abc.png")
 const AIR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const INT = /^[+-]?\d+$/;
 const MIN_RUNTIME = 1;
@@ -166,15 +167,28 @@ export function makeTmdb({ now = () => Date.now() } = {}) {
    * `undefined` = TMDB could not answer (the caller must not remember that as "no match"). By IMDb id when given, else by
    * title (+ year when known). Without a year only an EXACT title counts: the loose "holds every word" pick is too risky.
    */
+  // The title's logo path (TMDB /images: Spanish, else English, else one with no language); "" when it has none or TMDB
+  // did not answer (the art is still kept; the logo comes back with the next refresh of the entry).
+  async function logoPath(tv, id, deadline) {
+    const body = await read(`/${tv ? "tv" : "movie"}/${id}/images`, { include_image_language: "es,en,null" }, deadline);
+    const list = isObj(body) && Array.isArray(body.logos) ? body.logos.filter((l) => isObj(l) && typeof l.file_path === "string" && LOGO_PATH.test(l.file_path)) : [];
+    const l = list.find((x) => x.iso_639_1 === "es") || list.find((x) => x.iso_639_1 === "en") || list.find((x) => !x.iso_639_1);
+    return l ? l.file_path : "";
+  }
   async function artRaw({ title, year, kind, imdb } = {}, deadline) {
     const tv = kind === "series";
-    const pub = (r) => { const a = artOf(r); return a.poster || a.backdrop ? { poster: a.poster, backdrop: a.backdrop, backdropLarge: a.backdropLarge, title: text(tv ? r.name : r.title).trim() } : null; };
+    const pub = async (r) => {
+      const a = artOf(r);
+      if (!a.poster && !a.backdrop) return null;
+      const logo = a.tmdbId > 0 ? await logoPath(tv, a.tmdbId, deadline) : "";
+      return { poster: a.poster, backdrop: a.backdrop, backdropLarge: a.backdropLarge, title: text(tv ? r.name : r.title).trim(), ...(logo ? { logo } : {}) };
+    };
     if (typeof imdb === "string" && IMDB_ID.test(imdb)) {
       const body = await read(`/find/${imdb}`, { external_source: "imdb_id", language: TMDB_LANGUAGE }, deadline);
       if (body === null) return undefined;
       const list = tv ? body.tv_results : body.movie_results;
       const r = Array.isArray(list) ? list[0] : null;
-      const a = isObj(r) && optInt(r.id) > 0 ? pub(r) : null;
+      const a = isObj(r) && optInt(r.id) > 0 ? await pub(r) : null;
       if (a) return a;
     }
     if (typeof title !== "string" || title.trim() === "") return null;
@@ -183,7 +197,7 @@ export function makeTmdb({ now = () => Date.now() } = {}) {
     const body = await read(tv ? "/search/tv" : "/search/movie", { query: title.trim(), language: TMDB_LANGUAGE, ...y }, deadline);
     if (body === null) return undefined;
     const r = tv ? pickRaw(body, title, "name", "original_name", !hasYear) : pickRaw(body, title, "title", "original_title", !hasYear);
-    return r === null ? null : pub(r);
+    return r === null ? null : await pub(r);
   }
   const art = async (q, deadline) => (await artRaw(q, deadline)) ?? null;
 

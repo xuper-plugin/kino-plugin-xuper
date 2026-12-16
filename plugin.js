@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.24";
+var PLUGIN_VERSION = "3.1.25";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -3637,6 +3637,7 @@ var TMDB_LANGUAGE = "es-MX";
 var MIN_LEFT_MS2 = 500;
 var IMG = "https://image.tmdb.org/t/p";
 var IMDB_ID = /^tt\d{7,}$/;
+var LOGO_PATH = /^\/[A-Za-z0-9._-]{1,80}$/;
 var AIR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 var INT3 = /^[+-]?\d+$/;
 var MIN_RUNTIME = 1;
@@ -3746,18 +3747,26 @@ function makeTmdb({ now = () => Date.now() } = {}) {
     const body = await read2(`/tv/${tvId}/season/${season}`, { language }, deadline2);
     return body === null ? null : parseSeasonEpisodes(body);
   }
+  async function logoPath(tv, id, deadline2) {
+    const body = await read2(`/${tv ? "tv" : "movie"}/${id}/images`, { include_image_language: "es,en,null" }, deadline2);
+    const list = isObj5(body) && Array.isArray(body.logos) ? body.logos.filter((l2) => isObj5(l2) && typeof l2.file_path === "string" && LOGO_PATH.test(l2.file_path)) : [];
+    const l = list.find((x) => x.iso_639_1 === "es") || list.find((x) => x.iso_639_1 === "en") || list.find((x) => !x.iso_639_1);
+    return l ? l.file_path : "";
+  }
   async function artRaw({ title, year, kind, imdb } = {}, deadline2) {
     const tv = kind === "series";
-    const pub = (r2) => {
+    const pub = async (r2) => {
       const a = artOf(r2);
-      return a.poster || a.backdrop ? { poster: a.poster, backdrop: a.backdrop, backdropLarge: a.backdropLarge, title: text(tv ? r2.name : r2.title).trim() } : null;
+      if (!a.poster && !a.backdrop) return null;
+      const logo = a.tmdbId > 0 ? await logoPath(tv, a.tmdbId, deadline2) : "";
+      return { poster: a.poster, backdrop: a.backdrop, backdropLarge: a.backdropLarge, title: text(tv ? r2.name : r2.title).trim(), ...logo ? { logo } : {} };
     };
     if (typeof imdb === "string" && IMDB_ID.test(imdb)) {
       const body2 = await read2(`/find/${imdb}`, { external_source: "imdb_id", language: TMDB_LANGUAGE }, deadline2);
       if (body2 === null) return void 0;
       const list = tv ? body2.tv_results : body2.movie_results;
       const r2 = Array.isArray(list) ? list[0] : null;
-      const a = isObj5(r2) && optInt2(r2.id) > 0 ? pub(r2) : null;
+      const a = isObj5(r2) && optInt2(r2.id) > 0 ? await pub(r2) : null;
       if (a) return a;
     }
     if (typeof title !== "string" || title.trim() === "") return null;
@@ -3766,7 +3775,7 @@ function makeTmdb({ now = () => Date.now() } = {}) {
     const body = await read2(tv ? "/search/tv" : "/search/movie", { query: title.trim(), language: TMDB_LANGUAGE, ...y }, deadline2);
     if (body === null) return void 0;
     const r = tv ? pickRaw(body, title, "name", "original_name", !hasYear) : pickRaw(body, title, "title", "original_title", !hasYear);
-    return r === null ? null : pub(r);
+    return r === null ? null : await pub(r);
   }
   const art = async (q, deadline2) => await artRaw(q, deadline2) ?? null;
   return { art, artRaw, seriesByImdb, seriesByTitle, seriesSeasons, seasonEpisodes };
@@ -10803,7 +10812,7 @@ async function resolveLive(ref, siblings) {
 }
 
 // src/artCache.js
-var KEY2 = "o2:art1";
+var KEY2 = "o2:art2";
 var HIT_MS = 30 * 864e5;
 var MISS_MS = 3 * 864e5;
 var MAX = 600;
@@ -10828,12 +10837,12 @@ function cachedArt(id, now = Date.now()) {
   if (!e || !(now - e[0] < (e.length > 1 ? HIT_MS : MISS_MS))) return void 0;
   if (e.length < 2) return null;
   if (!e[1] && !e[2]) return void 0;
-  return { title: e[3] || "", poster: e[1] ? `${IMG3}/w342${e[1]}` : "", backdrop: e[2] ? `${IMG3}/w780${e[2]}` : "", backdropLarge: e[2] ? `${IMG3}/w1280${e[2]}` : "" };
+  return { title: e[3] || "", poster: e[1] ? `${IMG3}/w342${e[1]}` : "", backdrop: e[2] ? `${IMG3}/w780${e[2]}` : "", backdropLarge: e[2] ? `${IMG3}/w1280${e[2]}` : "", logo: e[4] ? `${IMG3}/w500${e[4]}` : "" };
 }
 function rememberArt(id, a, now = Date.now()) {
   const m = load(), k = String(id);
   m.delete(k);
-  m.set(k, a ? [now, path(a.poster), path(a.backdrop || a.backdropLarge), String(a.title || "")] : [now]);
+  m.set(k, a ? [now, path(a.poster), path(a.backdrop || a.backdropLarge), String(a.title || ""), typeof a.logo === "string" && /^\/[A-Za-z0-9._-]{1,80}$/.test(a.logo) ? a.logo : ""] : [now]);
   while (m.size > MAX) m.delete(m.keys().next().value);
 }
 var paintable = (it) => !!(it && it.id && it.kind !== "live");
@@ -10845,6 +10854,7 @@ function painted(it) {
   if (a.poster) out.poster = a.poster;
   if (a.backdrop) out.backdrop = a.backdrop;
   if (a.backdropLarge && typeof it.image === "string") out.image = a.backdropLarge;
+  if (a.logo) out.logo = a.logo;
   return out;
 }
 function unknownArt(items) {
@@ -11324,12 +11334,22 @@ function tvLine(c) {
   const score = Number(c.rating) > 0 ? "\u2605 " + Number(c.rating).toFixed(1) : "";
   return [[kes, g ? genreEs(g) : "", score].filter(Boolean).join(" \xB7 "), [ken, g, score].filter(Boolean).join(" \xB7 ")];
 }
-function tvFocusData(c) {
+function tvFocusData(c, logos = false) {
   const [es, en6] = tvLine(c);
   const backdrop = c.backdrop || c.image || c.poster;
-  return { ...backdrop ? { backdrop } : {}, title: c.title, titleEn: c.title, subtitle: es, subtitleEn: en6, ref: c.ref, kind: c.kind, id: c.id };
+  return {
+    ...backdrop ? { backdrop } : {},
+    title: c.title,
+    titleEn: c.title,
+    subtitle: es,
+    subtitleEn: en6,
+    ref: c.ref,
+    kind: c.kind,
+    id: c.id,
+    ...logos && c.logo ? { logo: c.logo } : {}
+  };
 }
-var slideItem = (s) => ({ id: s.id, ref: s.ref, kind: s.kind, title: s.title, ...s.image ? { poster: s.image, backdrop: s.image } : {} });
+var slideItem = (s) => ({ id: s.id, ref: s.ref, kind: s.kind, title: s.title, ...s.image ? { poster: s.image, backdrop: s.image } : {}, ...s.logo ? { logo: s.logo } : {} });
 var moreCard = (key, r) => ({
   type: "titleCard",
   key: key + "-more",
@@ -11348,12 +11368,14 @@ function rowNode(key, title, titleEn, items, focus, { size = "medium", more = nu
     ] }
   ] };
 }
-function tvHomeBody(view) {
+function tvHomeBody(view, { focusLogo = false } = {}) {
   const slides = view && view.slides || [];
   const rails = (view && view.rails || []).filter((r) => r && Array.isArray(r.items) && r.items.length);
   const lead = slides[0] || rails[0] && rails[0].items[0] || null;
   if (!lead) return null;
-  const f = tvFocusData(lead);
+  const focus = (it) => tvFocusData(it, focusLogo);
+  const f = focus(lead);
+  const firstLogo = focusLogo ? f.logo || [...slides, ...rails.flatMap((r) => r.items)].map((c) => c && c.logo).find(Boolean) || "" : "";
   const back = [
     ...f.backdrop ? [{ type: "Image", key: "tvBackdrop", url: f.backdrop, fit: "cover", alt: f.title, altEn: f.title, positioned: FILL, focusSlot: "backdrop" }] : [],
     { type: "Image", key: "tvScrimRight", url: SCRIM_RIGHT, fit: "cover", alt: "", altEn: "", positioned: FILL },
@@ -11362,15 +11384,16 @@ function tvHomeBody(view) {
   const head2 = { type: "Column", key: "tvHead", padding: { top: 0, bottom: 0, start: 48, end: 0 }, positioned: { top: 0, left: 0, right: 0, height: TV_INFO_H }, children: [
     { type: "Spacer", key: "tvHeadTop", h: NAV_CLEAR },
     { type: "Column", key: "tvHeadText", w: 560, gap: 8, children: [
+      ...firstLogo ? [{ type: "Image", key: "tvLogoSlot", url: firstLogo, fit: "contain", w: 320, h: 120, alignSelf: "start", alt: f.title, altEn: f.title, focusSlot: "logo" }] : [],
       { type: "Text", key: "tvName", style: "h1", bold: true, maxLines: 1, text: f.title, textEn: f.title, focusSlot: "title" },
       { type: "Text", key: "tvSub", style: "caption", color: "muted", maxLines: 2, text: f.subtitle, textEn: f.subtitleEn, focusSlot: "subtitle" }
     ] }
   ] };
   const rows = [
-    ...slides.length ? [rowNode("tvRail-hero", "Destacados", "Featured", slides.map(slideItem), (it) => tvFocusData(slides.find((s) => s.id === it.id) || it), { size: "large" })] : [],
+    ...slides.length ? [rowNode("tvRail-hero", "Destacados", "Featured", slides.map(slideItem), (it) => focus(slides.find((s) => s.id === it.id) || it), { size: "large" })] : [],
     ...rails.map((r, i) => {
       const key = "tvRail-" + i;
-      return rowNode(key, rowNameEs(r.title || ""), r.title || "", r.items, tvFocusData, { more: r.ref ? moreCard(key, r) : null });
+      return rowNode(key, rowNameEs(r.title || ""), r.title || "", r.items, focus, { more: r.ref ? moreCard(key, r) : null });
     })
   ];
   const build = (n2) => [...back, head2, {
@@ -11907,7 +11930,7 @@ function catalogView({ tab, view, fTag = "", device = "phone", failed = false, c
     actions.push({ type: "IconButton", key: "filter", icon: "tune", labelText: E3 ? "Filter" : "Filtros", labelTextEn: "Filter", tooltip: E3 ? "Filter" : "Filtros", tooltipEn: "Filter", onPressed: { ui: [{ open: "filterSheet" }] } });
     sheets.push(filterSheet(genres, fTag));
   }
-  const tvBody = device === "tv" && Array.isArray(caps) && caps.includes("focusDetails") && view && !failed && !fTag && tab !== "adultos" ? tvHomeBody(view) : null;
+  const tvBody = device === "tv" && Array.isArray(caps) && caps.includes("focusDetails") && view && !failed && !fTag && tab !== "adultos" ? tvHomeBody(view, { focusLogo: caps.includes("focusLogo") }) : null;
   if (tvBody) {
     return {
       type: "Scaffold",
@@ -12985,7 +13008,7 @@ function tabView(tab, v2 = catalog()) {
   if (tlUsed) view = { ...view || EMPTY_VIEW, slides: tl.slides, rails: tl.rails };
   return { view, tlUsed };
 }
-var ART_PER_ROUND = 8;
+var ART_PER_ROUND = 6;
 var ART_WINDOW_MS = 1e4;
 var ART_ROUNDS = 6;
 var filteredBy = (view, fTag) => (view.all || []).filter((it) => (it.genres || []).includes(fTag)).slice(0, 60);

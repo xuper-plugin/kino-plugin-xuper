@@ -28,15 +28,16 @@ export function tvLine(c) {
   return [[kes, g ? genreEs(g) : "", score].filter(Boolean).join(" · "), [ken, g, score].filter(Boolean).join(" · ")];
 }
 
-/** What Kino shows when [c] has the focus: its landscape art, name, line and what it opens. */
-export function tvFocusData(c) {
+/** What Kino shows when [c] has the focus: its landscape art, name, line, logo (with `logos`, caps focusLogo) and what it opens. */
+export function tvFocusData(c, logos = false) {
   const [es, en] = tvLine(c);
   const backdrop = c.backdrop || c.image || c.poster;
-  return { ...(backdrop ? { backdrop } : {}), title: c.title, titleEn: c.title, subtitle: es, subtitleEn: en, ref: c.ref, kind: c.kind, id: c.id };
+  return { ...(backdrop ? { backdrop } : {}), title: c.title, titleEn: c.title, subtitle: es, subtitleEn: en, ref: c.ref, kind: c.kind, id: c.id,
+    ...(logos && c.logo ? { logo: c.logo } : {}) };
 }
 
 /** A hero slide as a card item (its art is landscape: poster and backdrop alike). */
-const slideItem = (s) => ({ id: s.id, ref: s.ref, kind: s.kind, title: s.title, ...(s.image ? { poster: s.image, backdrop: s.image } : {}) });
+const slideItem = (s) => ({ id: s.id, ref: s.ref, kind: s.kind, title: s.title, ...(s.image ? { poster: s.image, backdrop: s.image } : {}), ...(s.logo ? { logo: s.logo } : {}) });
 
 /** «Ver más» as the row's last card: a Kino titleCard (same size, shape and focus as the others) with its own art. */
 const moreCard = (key, r) => ({ type: "titleCard", key: key + "-more", size: "medium", onTap: { go: { browse: { ref: r.ref, title: rowNameEs(r.title || ""), titleEn: r.title || "" } } },
@@ -58,12 +59,16 @@ function rowNode(key, title, titleEn, items, focus, { size = "medium", more = nu
  * The TV home's body (a Stack's children) for the catalog [view] ({ slides, rails }): the backdrop and its ramps, the head
  * with the focus slots, and the rows (Destacados first). Null when there is nothing to draw (the caller keeps its own view).
  */
-export function tvHomeBody(view) {
+export function tvHomeBody(view, { focusLogo = false } = {}) {
   const slides = (view && view.slides) || [];
   const rails = ((view && view.rails) || []).filter((r) => r && Array.isArray(r.items) && r.items.length);
   const lead = slides[0] || (rails[0] && rails[0].items[0]) || null;
   if (!lead) return null;
-  const f = tvFocusData(lead);
+  const focus = (it) => tvFocusData(it, focusLogo);
+  const f = focus(lead);
+  // with focusLogo: a logo slot (Kino shows the focused title's logo and hides the name while it has one); its first picture
+  // is the lead's logo, else the first any card has (none at all: no slot, the name stays)
+  const firstLogo = focusLogo ? f.logo || [...slides, ...rails.flatMap((r) => r.items)].map((c) => c && c.logo).find(Boolean) || "" : "";
   const back = [
     ...(f.backdrop ? [{ type: "Image", key: "tvBackdrop", url: f.backdrop, fit: "cover", alt: f.title, altEn: f.title, positioned: FILL, focusSlot: "backdrop" }] : []),
     { type: "Image", key: "tvScrimRight", url: SCRIM_RIGHT, fit: "cover", alt: "", altEn: "", positioned: FILL },
@@ -72,13 +77,14 @@ export function tvHomeBody(view) {
   const head = { type: "Column", key: "tvHead", padding: { top: 0, bottom: 0, start: 48, end: 0 }, positioned: { top: 0, left: 0, right: 0, height: TV_INFO_H }, children: [
     { type: "Spacer", key: "tvHeadTop", h: NAV_CLEAR },
     { type: "Column", key: "tvHeadText", w: 560, gap: 8, children: [
+      ...(firstLogo ? [{ type: "Image", key: "tvLogoSlot", url: firstLogo, fit: "contain", w: 320, h: 120, alignSelf: "start", alt: f.title, altEn: f.title, focusSlot: "logo" }] : []),
       { type: "Text", key: "tvName", style: "h1", bold: true, maxLines: 1, text: f.title, textEn: f.title, focusSlot: "title" },
       { type: "Text", key: "tvSub", style: "caption", color: "muted", maxLines: 2, text: f.subtitle, textEn: f.subtitleEn, focusSlot: "subtitle" },
     ] },
   ] };
   const rows = [
-    ...(slides.length ? [rowNode("tvRail-hero", "Destacados", "Featured", slides.map(slideItem), (it) => tvFocusData(slides.find((s) => s.id === it.id) || it), { size: "large" })] : []),
-    ...rails.map((r, i) => { const key = "tvRail-" + i; return rowNode(key, rowNameEs(r.title || ""), r.title || "", r.items, tvFocusData, { more: r.ref ? moreCard(key, r) : null }); }),
+    ...(slides.length ? [rowNode("tvRail-hero", "Destacados", "Featured", slides.map(slideItem), (it) => focus(slides.find((s) => s.id === it.id) || it), { size: "large" })] : []),
+    ...rails.map((r, i) => { const key = "tvRail-" + i; return rowNode(key, rowNameEs(r.title || ""), r.title || "", r.items, focus, { more: r.ref ? moreCard(key, r) : null }); }),
   ];
   const build = (n) => [...back, head, { type: "SingleChildScrollView", key: "tvRows", gap: 24, padding: { top: 0, bottom: 24, start: 48, end: 16 },
     positioned: { top: TV_INFO_H, left: 0, right: 0, bottom: 0 }, children: rows.slice(0, n) }];

@@ -423,7 +423,7 @@ export function catalogView({ tab, view, fTag = "", device = "phone", failed = f
   }
   // A TV with Kino's focusDetails, on the plain home (no genre filter, not the adult tab: no hero there): the backdrop of
   // the focused title, its name and line, and rows of titleCards (src/tvView.js). Anything else keeps the list below.
-  const tvBody = device === "tv" && Array.isArray(caps) && caps.includes("focusDetails") && view && !failed && !fTag && tab !== "adultos" ? tvHomeBody(view) : null;
+  const tvBody = device === "tv" && Array.isArray(caps) && caps.includes("focusDetails") && view && !failed && !fTag && tab !== "adultos" ? tvHomeBody(view, { focusLogo: caps.includes("focusLogo") }) : null;
   if (tvBody) {
     return {
       type: "Scaffold", ...scaffoldChrome(device, "home", actions),

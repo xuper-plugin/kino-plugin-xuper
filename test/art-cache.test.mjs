@@ -51,7 +51,7 @@ test("fetchArt remembers TMDB's answer in kino.storage; painted copies it over t
   assert.equal(await art.fetchArt([it], Date.now() + 9000), 0);
   assert.equal(art.painted(it).poster, TMDB_POSTER);
   assert.equal(it.poster, PORTAL, "the original is never changed");
-  assert.ok(k.kino.storage.get("o2:art1").includes("/ti.jpg"));
+  assert.ok(k.kino.storage.get("o2:art2").includes("/ti.jpg"));
   art.resetArtCache();
   assert.equal(art.painted(it).poster, TMDB_POSTER, "read back from storage");
 
@@ -76,10 +76,19 @@ test("the screen's tab: artTick asks TMDB, the next draw shows its poster, and t
   assert.ok(posters(first).includes(PORTAL));
   assert.ok((first.every || []).some((t) => t.event === "artTick"));
   const tick = await screenEvent({ name: "artTick", state: { tab: "pelicula" } });
-  assert.equal(tmdbCalls, 1);
+  assert.equal(tmdbCalls, 2, "the search, then the matched title's images (its logo)");
   assert.equal(tick.state.artRound, 1);
   const again = await screen({ state: { tab: "pelicula", ...tick.state } });
   assert.ok(posters(again).includes(TMDB_POSTER));
   assert.ok(!posters(again).includes(PORTAL));
   assert.ok(!(again.every || []).some((t) => t.event === "artTick"));
+});
+
+test("the logo: TMDB's Spanish logo of the matched title is kept with its art and painted on the item", async () => {
+  art.resetArtCache();
+  art.rememberArt("lg1", { poster: "https://image.tmdb.org/t/p/w342/p.jpg", backdrop: "https://image.tmdb.org/t/p/w780/b.jpg", title: "Logo", logo: "/logoEs.png" });
+  const it = art.painted({ id: "lg1", ref: "x", kind: "movie", title: "Logo" });
+  assert.equal(it.logo, "https://image.tmdb.org/t/p/w500/logoEs.png");
+  art.rememberArt("lg2", { poster: "https://image.tmdb.org/t/p/w342/p.jpg", title: "Bad", logo: "https://evil.test/x.png" });
+  assert.equal(art.painted({ id: "lg2", ref: "y", kind: "movie", title: "Bad" }).logo, undefined, "only a TMDB path");
 });

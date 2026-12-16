@@ -204,7 +204,7 @@ function tabView(tab, v2 = catalog()) {
   return { view, tlUsed };
 }
 
-const ART_PER_ROUND = 8, ART_WINDOW_MS = 10000, ART_ROUNDS = 6;   // Kino: 20 TMDB calls every 10 s per plugin (1 or 2 a title)
+const ART_PER_ROUND = 6, ART_WINDOW_MS = 10000, ART_ROUNDS = 6;   // Kino: 20 TMDB calls every 10 s per plugin (1 to 3 a title: find/search, then its logo)
 const filteredBy = (view, fTag) => (view.all || []).filter((it) => (it.genres || []).includes(fTag)).slice(0, 60);   // catalogView's grid
 
 /** The view with the cached TMDB art over the portal's (copies: the stored catalog is never changed). */

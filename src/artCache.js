@@ -1,11 +1,12 @@
-// artCache.js — TMDB's art per title, kept in kino.storage (o2:art1): contentId → [at, posterPath, backdropPath, titleEs]
+// artCache.js — TMDB's art per title, kept in kino.storage (o2:art2): contentId → [at, posterPath, backdropPath, titleEs, logoPath]
 // ("" = that size does not exist; [at] alone = TMDB has no safe match). A match lasts 30 days, a miss 3. Only paths are
 // kept (~170 bytes a title). Search, «Ver más», Kino's Home and Categorías and the screen paint what is known at once
 // (`painted`, no call); `fetchArt` asks TMDB for a few unknown titles at a time (Kino allows 20 TMDB calls every 10 s).
 import { getJson, setJson } from "./store.js";
 import { makeTmdb, esTitle } from "./tmdb.js";
 
-const KEY = "o2:art1", HIT_MS = 30 * 864e5, MISS_MS = 3 * 864e5, MAX = 600, BATCH = 6;
+const KEY = "o2:art2",   // art2: with the logo (art1's entries had none: they are asked again once)
+      HIT_MS = 30 * 864e5, MISS_MS = 3 * 864e5, MAX = 600, BATCH = 6;
 const IMG = "https://image.tmdb.org/t/p";
 let mem = null;   // Map(id → entry), shared by concurrent calls
 
@@ -31,14 +32,14 @@ export function cachedArt(id, now = Date.now()) {
   if (!e || !(now - e[0] < (e.length > 1 ? HIT_MS : MISS_MS))) return undefined;
   if (e.length < 2) return null;
   if (!e[1] && !e[2]) return undefined;   // an entry with no path: damaged, asked again
-  return { title: e[3] || "", poster: e[1] ? `${IMG}/w342${e[1]}` : "", backdrop: e[2] ? `${IMG}/w780${e[2]}` : "", backdropLarge: e[2] ? `${IMG}/w1280${e[2]}` : "" };
+  return { title: e[3] || "", poster: e[1] ? `${IMG}/w342${e[1]}` : "", backdrop: e[2] ? `${IMG}/w780${e[2]}` : "", backdropLarge: e[2] ? `${IMG}/w1280${e[2]}` : "", logo: e[4] ? `${IMG}/w500${e[4]}` : "" };
 }
 
 /** Remembers TMDB's answer (`a` = artRaw's object, or null = no safe match). Never call it with "TMDB failed". */
 export function rememberArt(id, a, now = Date.now()) {
   const m = load(), k = String(id);
   m.delete(k);
-  m.set(k, a ? [now, path(a.poster), path(a.backdrop || a.backdropLarge), String(a.title || "")] : [now]);
+  m.set(k, a ? [now, path(a.poster), path(a.backdrop || a.backdropLarge), String(a.title || ""), typeof a.logo === "string" && /^\/[A-Za-z0-9._-]{1,80}$/.test(a.logo) ? a.logo : ""] : [now]);
   while (m.size > MAX) m.delete(m.keys().next().value);
 }
 
@@ -53,6 +54,7 @@ export function painted(it) {
   if (a.poster) out.poster = a.poster;
   if (a.backdrop) out.backdrop = a.backdrop;
   if (a.backdropLarge && typeof it.image === "string") out.image = a.backdropLarge;
+  if (a.logo) out.logo = a.logo;   // the title's logo: Kino's title page, and the TV draws it where the focused title's name goes
   return out;
 }
 

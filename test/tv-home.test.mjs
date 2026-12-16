@@ -59,3 +59,18 @@ test("without focusDetails, on the phone, with a genre filter or on the adult ta
   const adult = catalogView({ tab: "adultos", view, device: "tv", caps: FD });
   assert.equal(all(adult, (n) => n.focusSlot).length, 0);
 });
+
+test("with focusLogo: the head gets a logo slot and each card's focusData its logo; without it, neither", async () => {
+  const { tvHomeBody } = await import("../src/tvView.js");
+  const v = { slides: [{ id: "s1", ref: "r1", kind: "movie", title: "Uno", image: "https://x.test/b.jpg", logo: "https://image.tmdb.org/t/p/w500/l1.png" }],
+    rails: [{ title: "Fila", ref: "row:1", items: [{ id: "c1", ref: "c:1", kind: "series", title: "Dos", poster: "https://x.test/p.jpg", logo: "https://image.tmdb.org/t/p/w500/l2.png" }, { id: "c2", ref: "c:2", kind: "movie", title: "Tres", poster: "https://x.test/q.jpg" }] }] };
+  const on = tvHomeBody(v, { focusLogo: true });
+  const slot = all(on, (n) => n.focusSlot === "logo");
+  assert.equal(slot.length, 1); assert.equal(slot[0].url, "https://image.tmdb.org/t/p/w500/l1.png");
+  const fd = all(on, (n) => n.focusData).map((n) => n.focusData);
+  assert.equal(fd.find((f) => f.id === "c1").logo, "https://image.tmdb.org/t/p/w500/l2.png");
+  assert.ok(!("logo" in fd.find((f) => f.id === "c2")), "a title with no logo: the name shows");
+  const off = tvHomeBody(v, { focusLogo: false });
+  assert.equal(all(off, (n) => n.focusSlot === "logo").length, 0);
+  assert.ok(all(off, (n) => n.focusData).every((n) => !("logo" in n.focusData)));
+});
