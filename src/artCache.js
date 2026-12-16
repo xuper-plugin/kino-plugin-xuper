@@ -43,6 +43,32 @@ export function rememberArt(id, a, now = Date.now()) {
   while (m.size > MAX) m.delete(m.keys().next().value);
 }
 
+const TMDB_PATH = /^\/[A-Za-z0-9._-]{1,80}$/;
+
+/**
+ * Takes the art the publisher put in the catalog's home.json (`art: { contentId: { p, b, l } }`: TMDB paths of the poster,
+ * the backdrop without text and the logo, from the server's shared TMDB base) as this device's answer for those titles:
+ * the screen, Kino's Home and «Ver más» paint them at once and artTick does not ask TMDB for them. A title TMDB already
+ * named on this device keeps that name. → how many titles it took.
+ */
+export function seedArt(art, now = Date.now()) {
+  if (!art || typeof art !== "object" || Array.isArray(art)) return 0;
+  const m = load();
+  let n = 0;
+  for (const [id, a] of Object.entries(art)) {
+    if (!a || typeof a !== "object") continue;
+    const p = TMDB_PATH.test(a.p) ? a.p : "", b = TMDB_PATH.test(a.b) ? a.b : "", l = TMDB_PATH.test(a.l) ? a.l : "";
+    if (!p && !b) continue;
+    const old = m.get(String(id));
+    m.delete(String(id));
+    m.set(String(id), [now, p, b, old && old.length > 3 ? old[3] : "", l]);
+    n++;
+  }
+  while (m.size > MAX) m.delete(m.keys().next().value);
+  if (n) setJson(KEY, Object.fromEntries(m));
+  return n;
+}
+
 const paintable = (it) => !!(it && it.id && it.kind !== "live");
 
 /** A copy of `it` with the cached TMDB art over the portal's; `it` itself when nothing is known. A hero slide's `image` gets the wide art. */

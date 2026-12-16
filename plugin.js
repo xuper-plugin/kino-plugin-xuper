@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.25";
+var PLUGIN_VERSION = "3.1.26";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -4113,6 +4113,89 @@ async function condGet(url, opts) {
   return { status: 200, text: text2, etag: h.etag || "", lm: h["last-modified"] || "" };
 }
 
+// src/artCache.js
+var KEY = "o2:art2";
+var HIT_MS = 30 * 864e5;
+var MISS_MS = 3 * 864e5;
+var MAX = 600;
+var BATCH = 6;
+var IMG2 = "https://image.tmdb.org/t/p";
+var mem = null;
+var load = () => {
+  if (mem) return mem;
+  mem = /* @__PURE__ */ new Map();
+  const o = getJson(KEY);
+  if (o && typeof o === "object") {
+    for (const [k, v] of Object.entries(o)) if (Array.isArray(v)) mem.set(k, v);
+  }
+  return mem;
+};
+var path = (u) => {
+  const m = typeof u === "string" && u.startsWith(IMG2 + "/") ? /^\/(?:w\d+|original)(\/[^/?#]+)$/.exec(u.slice(IMG2.length)) : null;
+  return m ? m[1] : "";
+};
+function cachedArt(id, now = Date.now()) {
+  const e = load().get(String(id));
+  if (!e || !(now - e[0] < (e.length > 1 ? HIT_MS : MISS_MS))) return void 0;
+  if (e.length < 2) return null;
+  if (!e[1] && !e[2]) return void 0;
+  return { title: e[3] || "", poster: e[1] ? `${IMG2}/w342${e[1]}` : "", backdrop: e[2] ? `${IMG2}/w780${e[2]}` : "", backdropLarge: e[2] ? `${IMG2}/w1280${e[2]}` : "", logo: e[4] ? `${IMG2}/w500${e[4]}` : "" };
+}
+function rememberArt(id, a, now = Date.now()) {
+  const m = load(), k = String(id);
+  m.delete(k);
+  m.set(k, a ? [now, path(a.poster), path(a.backdrop || a.backdropLarge), String(a.title || ""), typeof a.logo === "string" && /^\/[A-Za-z0-9._-]{1,80}$/.test(a.logo) ? a.logo : ""] : [now]);
+  while (m.size > MAX) m.delete(m.keys().next().value);
+}
+var TMDB_PATH = /^\/[A-Za-z0-9._-]{1,80}$/;
+function seedArt(art, now = Date.now()) {
+  if (!art || typeof art !== "object" || Array.isArray(art)) return 0;
+  const m = load();
+  let n = 0;
+  for (const [id, a] of Object.entries(art)) {
+    if (!a || typeof a !== "object") continue;
+    const p = TMDB_PATH.test(a.p) ? a.p : "", b = TMDB_PATH.test(a.b) ? a.b : "", l = TMDB_PATH.test(a.l) ? a.l : "";
+    if (!p && !b) continue;
+    const old2 = m.get(String(id));
+    m.delete(String(id));
+    m.set(String(id), [now, p, b, old2 && old2.length > 3 ? old2[3] : "", l]);
+    n++;
+  }
+  while (m.size > MAX) m.delete(m.keys().next().value);
+  if (n) setJson(KEY, Object.fromEntries(m));
+  return n;
+}
+var paintable = (it) => !!(it && it.id && it.kind !== "live");
+function painted(it) {
+  const a = paintable(it) ? cachedArt(it.id) : null;
+  if (!a) return it;
+  const out = { ...it };
+  if (a.title) out.title = esTitle(it.title, a.title);
+  if (a.poster) out.poster = a.poster;
+  if (a.backdrop) out.backdrop = a.backdrop;
+  if (a.backdropLarge && typeof it.image === "string") out.image = a.backdropLarge;
+  if (a.logo) out.logo = a.logo;
+  return out;
+}
+function unknownArt(items) {
+  const seen = /* @__PURE__ */ new Set();
+  return (items || []).filter((i) => paintable(i) && !seen.has(i.id) && (seen.add(i.id), cachedArt(i.id) === void 0));
+}
+async function fetchArt(items, deadline2, max = 8, tmdb = makeTmdb()) {
+  const todo = unknownArt(items).slice(0, max);
+  let dirty = false;
+  for (let n = 0; n < todo.length && deadline2 - Date.now() > 2e3; n += BATCH) {
+    await Promise.all(todo.slice(n, n + BATCH).map(async (i) => {
+      const a = await tmdb.artRaw({ title: i.title, year: i.year, kind: i.kind, imdb: i.ids && i.ids.imdb }, deadline2).catch(() => void 0);
+      if (a === void 0) return;
+      rememberArt(i.id, a);
+      dirty = true;
+    }));
+  }
+  if (dirty) setJson(KEY, Object.fromEntries(load()));
+  return unknownArt(items).length;
+}
+
 // src/v2.js
 var SCHEMA = 2;
 var SECTION_NAMES = SECTIONS.map((s) => s.name);
@@ -4653,6 +4736,10 @@ async function releasePart(name, force) {
     } catch (_) {
       why4 = "parse";
     }
+    if (legacy && name === "catalog") try {
+      seedArt(legacy.art);
+    } catch (_) {
+    }
     if (legacy) {
       try {
         v = seal(p.fromLegacy(legacy), Number(legacy.generatedAt) || 0, sha256);
@@ -4735,7 +4822,7 @@ function fallbackSectionView(name) {
 }
 
 // src/tlHome.js
-var KEY = "o2:tlh";
+var KEY2 = "o2:tlh";
 var META = "o2:tlhm";
 var MAX_AGE_MS = 12 * 3600 * 1e3;
 var TTL_MS = 60 * 60 * 1e3;
@@ -4781,7 +4868,7 @@ function parseTlHome(j, now = Date.now()) {
 }
 var _l0 = null;
 function tlHome() {
-  const text2 = getText(KEY);
+  const text2 = getText(KEY2);
   if (text2 === null) return null;
   let v;
   if (_l0 && _l0.text === text2) v = _l0.v;
@@ -4803,7 +4890,7 @@ async function revalidateTl({ force = false } = {}) {
   try {
     const now = Date.now();
     const m = getJson(META) || {};
-    const haveText = getText(KEY) !== null;
+    const haveText = getText(KEY2) !== null;
     if (!force && m.failAt && now - m.failAt >= 0 && now - m.failAt < RETRY_MS) return false;
     if (!force && haveText && m.checkedAt && now - m.checkedAt >= 0 && now - m.checkedAt < TTL_MS) return false;
     const r = await condGet(TL_HOME_URL, { etag: haveText ? m.etag : "", lm: haveText ? m.lm : "", timeoutMs: 6e3 });
@@ -4826,8 +4913,8 @@ async function revalidateTl({ force = false } = {}) {
       return false;
     }
     const text2 = JSON.stringify(v);
-    const changed2 = text2 !== getText(KEY);
-    if (!setText(KEY, text2)) return false;
+    const changed2 = text2 !== getText(KEY2);
+    if (!setText(KEY2, text2)) return false;
     setJson(META, { etag: r.etag, lm: r.lm, checkedAt: now, failAt: 0 });
     return changed2;
   } catch (_) {
@@ -7202,7 +7289,7 @@ var PRIMARY = "https://futbollibregol.org";
 var BACKUP1 = "https://verfutbol.pro";
 var BACKUP2 = "https://futbol-libre.app";
 var AGENDA_API = "https://api.wqxag.com/diaries.json";
-var IMG2 = "https://img.wqxag.com";
+var IMG3 = "https://img.wqxag.com";
 var HOUR = 36e5;
 var AGENDA_BUDGET_MS = 1e4;
 var VERIFY_TIMEOUT_MS = 2500;
@@ -7287,7 +7374,7 @@ async function agendaPrimary(ms) {
       const tok = tokenOf2(m ? b64(decodeURIComponent(m[1])) : frame);
       if (tok && !tokens.includes(tok)) tokens.push(tok);
     }
-    const ev = makeEvent("primary", limaMs(a.date_diary, a.diary_hour), league || c && c.name || "", title, img ? IMG2 + img : void 0, tokens);
+    const ev = makeEvent("primary", limaMs(a.date_diary, a.diary_hour), league || c && c.name || "", title, img ? IMG3 + img : void 0, tokens);
     if (ev) out.push(ev);
   }
   return out;
@@ -10809,71 +10896,6 @@ async function resolveLive(ref, siblings) {
   } finally {
     markResolved(key, served, streak);
   }
-}
-
-// src/artCache.js
-var KEY2 = "o2:art2";
-var HIT_MS = 30 * 864e5;
-var MISS_MS = 3 * 864e5;
-var MAX = 600;
-var BATCH = 6;
-var IMG3 = "https://image.tmdb.org/t/p";
-var mem = null;
-var load = () => {
-  if (mem) return mem;
-  mem = /* @__PURE__ */ new Map();
-  const o = getJson(KEY2);
-  if (o && typeof o === "object") {
-    for (const [k, v] of Object.entries(o)) if (Array.isArray(v)) mem.set(k, v);
-  }
-  return mem;
-};
-var path = (u) => {
-  const m = typeof u === "string" && u.startsWith(IMG3 + "/") ? /^\/(?:w\d+|original)(\/[^/?#]+)$/.exec(u.slice(IMG3.length)) : null;
-  return m ? m[1] : "";
-};
-function cachedArt(id, now = Date.now()) {
-  const e = load().get(String(id));
-  if (!e || !(now - e[0] < (e.length > 1 ? HIT_MS : MISS_MS))) return void 0;
-  if (e.length < 2) return null;
-  if (!e[1] && !e[2]) return void 0;
-  return { title: e[3] || "", poster: e[1] ? `${IMG3}/w342${e[1]}` : "", backdrop: e[2] ? `${IMG3}/w780${e[2]}` : "", backdropLarge: e[2] ? `${IMG3}/w1280${e[2]}` : "", logo: e[4] ? `${IMG3}/w500${e[4]}` : "" };
-}
-function rememberArt(id, a, now = Date.now()) {
-  const m = load(), k = String(id);
-  m.delete(k);
-  m.set(k, a ? [now, path(a.poster), path(a.backdrop || a.backdropLarge), String(a.title || ""), typeof a.logo === "string" && /^\/[A-Za-z0-9._-]{1,80}$/.test(a.logo) ? a.logo : ""] : [now]);
-  while (m.size > MAX) m.delete(m.keys().next().value);
-}
-var paintable = (it) => !!(it && it.id && it.kind !== "live");
-function painted(it) {
-  const a = paintable(it) ? cachedArt(it.id) : null;
-  if (!a) return it;
-  const out = { ...it };
-  if (a.title) out.title = esTitle(it.title, a.title);
-  if (a.poster) out.poster = a.poster;
-  if (a.backdrop) out.backdrop = a.backdrop;
-  if (a.backdropLarge && typeof it.image === "string") out.image = a.backdropLarge;
-  if (a.logo) out.logo = a.logo;
-  return out;
-}
-function unknownArt(items) {
-  const seen = /* @__PURE__ */ new Set();
-  return (items || []).filter((i) => paintable(i) && !seen.has(i.id) && (seen.add(i.id), cachedArt(i.id) === void 0));
-}
-async function fetchArt(items, deadline2, max = 8, tmdb = makeTmdb()) {
-  const todo = unknownArt(items).slice(0, max);
-  let dirty = false;
-  for (let n = 0; n < todo.length && deadline2 - Date.now() > 2e3; n += BATCH) {
-    await Promise.all(todo.slice(n, n + BATCH).map(async (i) => {
-      const a = await tmdb.artRaw({ title: i.title, year: i.year, kind: i.kind, imdb: i.ids && i.ids.imdb }, deadline2).catch(() => void 0);
-      if (a === void 0) return;
-      rememberArt(i.id, a);
-      dirty = true;
-    }));
-  }
-  if (dirty) setJson(KEY2, Object.fromEntries(load()));
-  return unknownArt(items).length;
 }
 
 // src/catalog.js

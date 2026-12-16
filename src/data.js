@@ -18,6 +18,7 @@ import { RELEASE_BASE } from "./config.js";
 import { once, callStartedAt, callSeq, saneAt } from "./flight.js";
 import { getText, getJson, setText, setJson, remove } from "./store.js";
 import { condGet } from "./net.js";
+import { seedArt } from "./artCache.js";
 import { authed } from "./api.js";
 import {
   SCHEMA, fromLegacyHome, fromLegacyMatches, validateCatalog, validateMatches, seal, sectionView,
@@ -156,6 +157,7 @@ async function releasePart(name, force) {
   if (r.status === 200) {
     let legacy = null;
     try { legacy = JSON.parse(r.text); } catch (_) { why = "parse"; }
+    if (legacy && name === "catalog") try { seedArt(legacy.art); } catch (_) { /* art is extra: the catalog still loads */ }
     if (legacy) {
       try {
         v = seal(p.fromLegacy(legacy), Number(legacy.generatedAt) || 0, sha256);

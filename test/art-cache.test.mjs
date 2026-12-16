@@ -92,3 +92,17 @@ test("the logo: TMDB's Spanish logo of the matched title is kept with its art an
   art.rememberArt("lg2", { poster: "https://image.tmdb.org/t/p/w342/p.jpg", title: "Bad", logo: "https://evil.test/x.png" });
   assert.equal(art.painted({ id: "lg2", ref: "y", kind: "movie", title: "Bad" }).logo, undefined, "only a TMDB path");
 });
+
+test("the catalog's home.json art seeds the cache: painted at once (poster, backdrop, logo), never asked of TMDB; bad paths ignored", () => {
+  art.resetArtCache();
+  const n = art.seedArt({ A1: { p: "/pa.jpg", b: "/ba.jpg", l: "/la.png" }, A2: { b: "/bb.jpg" }, A3: { p: "https://evil.test/x.jpg" }, A4: null });
+  assert.equal(n, 2);
+  const a = art.painted({ id: "A1", ref: "x", kind: "movie", title: "Uno", poster: "https://portal/p.jpg" });
+  assert.equal(a.poster, "https://image.tmdb.org/t/p/w342/pa.jpg");
+  assert.equal(a.backdrop, "https://image.tmdb.org/t/p/w780/ba.jpg");
+  assert.equal(a.logo, "https://image.tmdb.org/t/p/w500/la.png");
+  assert.equal(a.title, "Uno", "no TMDB name from the home: the portal's stays");
+  assert.deepEqual(art.unknownArt([{ id: "A1", kind: "movie" }, { id: "A2", kind: "movie" }, { id: "A3", kind: "movie" }]).map((i) => i.id), ["A3"]);
+  assert.equal(art.seedArt(undefined), 0);
+  assert.equal(art.seedArt([1, 2]), 0);
+});
