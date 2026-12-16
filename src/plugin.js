@@ -15,6 +15,7 @@ import { upgradeOnce } from "./upgrade.js";
 import { kinoTooOld, updateKinoError, updateKinoView } from "./kinoGate.js";
 import { currentBearer, notMemberActive } from "./api.js";
 import { catalogDoor } from "./door.js";
+import * as tr from "./trailer.js";
 
 async function begin(name) { beginCall(); callFor(name); await upgradeOnce(); }
 
@@ -57,6 +58,9 @@ export async function resolve(ref, options) { await begin("resolve"); if (old())
 // (src/catalog.js prepare). Kino ignores its answer; it never throws.
 export async function prepare(ref) { await begin("prepare"); if (old()) return null; return catalog.prepare(ref); }
 
+// Capability "trailer" (apiVersion 40): the title's IMDb trailer through the imdb plugin; null = no trailer. Ids from the stored catalog.
+export async function trailer(ref) { await begin("trailer"); if (old()) return null; return tr.trailer(ref); }
+
 // "Ver más" (capability "browse"). No catch: a throw keeps Kino's cached page; an empty page would replace it.
 export async function browse(ref, cursor) { await begin("browse"); if (old()) throw updateKinoError(); return catalog.browse(ref, cursor); }
 
@@ -77,8 +81,7 @@ export async function liveChannels(arg) { await begin("liveChannels"); if (old()
 // job cannot call kino.identity and never mints here: it only posts or clears the notice (its answer is never read).
 export async function job() { beginCall(); return reauthNotice.syncReauthNotice(); }
 
-// Kino 0.9.93+ only (the manifest's enhancements["31"].setup, route "main"; an older Kino never reads it, so 3.1.12's choice
-// stands there: no Kino setup step). Xuper is set up once it has a session and is still in the Kino group; until then Kino
+// Kino 0.9.93+ only (the manifest's top-level setup, route "main", apiVersion 31). Xuper is set up once it has a session and is still in the Kino group; until then Kino
 // (and Da-Video) offer Configurar, which opens Xuper's own first screen: Ingresar, or the Valida tu Telegram gate.
 export async function setupStatus() { beginCall(); return { ready: !!(await currentBearer()) && !notMemberActive() }; }
 // Nothing for Kino to run: the sign-in happens on Xuper's own screen. Kino asks setupStatus again right after.

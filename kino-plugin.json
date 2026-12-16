@@ -2,8 +2,8 @@
   "id": "xuper",
   "name": "Xuper",
   "description": "Películas, series y TV en vivo para Kino. Entra con un toque.",
-  "version": "3.1.26",
-  "apiVersion": 30,
+  "version": "3.1.27",
+  "apiVersion": 31,
   "entry": "plugin.js",
   "icon": "icon.png",
   "capabilities": [
@@ -242,6 +242,9 @@
     {
       "host": "asneig.nxekojpzl.com",
       "insecureHttp": true
+    },
+    {
+      "host": "imdb-video.media-imdb.com"
     }
   ],
   "settings": [
@@ -264,13 +267,26 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "73d9062830adf910c4f7d1faa056faa76cac66eb960e7f7b15817655c047a7005be7213789276b0160150a339261be24d1a736d2e1d8d0bfaf6754552bd9cd09"
+    "value": "449bd051467fe1af2e62a85fb3561c97ee981dd3583f655fc7c0403f13acb6f6086bc8bd5b68a3cc8a263dd8c76e8c65f1c43b70599096b475590d8bdccbd30b"
   },
   "enhancements": {
-    "31": {
-      "setup": {
-        "route": "main"
-      }
+    "40": {
+      "capabilities": [
+        "trailer"
+      ]
+    }
+  },
+  "recommends": [
+    "kinotvapp/kino-plugin-imdb-api"
+  ],
+  "consumes": {
+    "imdb": {
+      "repo": "kinotvapp/kino-plugin-imdb-api",
+      "door": "imdb",
+      "calls": [
+        "fromTmdb",
+        "trailer"
+      ]
     }
   },
   "provides": {
@@ -299,5 +315,11 @@
         }
       }
     }
-  }
+  },
+  "setup": {
+    "route": "main"
+  },
+  "bundles": [
+    "kinotvapp/kino-plugin-imdb-api"
+  ]
 }

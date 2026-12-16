@@ -31,13 +31,13 @@ async function firstOpen(identity = OK) {
   return k;
 }
 
-test("manifest: no Kino setup step on Kino 0.9.91/0.9.92 (they would open Configurar after the install); Kino 0.9.93 gets one", () => {
+test("manifest: apiVersion 31 declares the Kino setup step (route main) and bundles IMDb API", () => {
   const m = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url), "utf8"));
-  // The base manifest still declares no setup and stays at apiVersion 30: 3.1.12's choice for the Kinos that read only it.
-  assert.equal(m.setup, undefined);
-  assert.equal(m.apiVersion, 30);
-  // Only Kino 0.9.93 (apiVersion 31) merges enhancements["31"]: its setup opens Xuper's own first screen, never a form.
-  assert.deepEqual(m.enhancements, { "31": { setup: { route: "main" } } });
+  assert.equal(m.apiVersion, 31);
+  // The setup opens Xuper's own first screen, never a form.
+  assert.deepEqual(m.setup, { route: "main" });
+  assert.deepEqual(m.bundles, ["kinotvapp/kino-plugin-imdb-api"]);
+  assert.deepEqual(m.enhancements, { "40": { capabilities: ["trailer"] } });
   assert.equal(typeof P.setupStatus, "function");
   assert.equal(typeof P.setupRun, "function");
 });

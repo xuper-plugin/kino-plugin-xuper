@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.26";
+var PLUGIN_VERSION = "3.1.27";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -13415,6 +13415,41 @@ function catalogDoor(search3) {
   };
 }
 
+// src/trailer.js
+var asNum = (v) => Number.isFinite(Number(v)) ? Number(v) : void 0;
+async function lookup(ref) {
+  const r = decodeRef(ref);
+  if (!r || r.kind !== "item" || !r.id) return null;
+  const it = itemById(catalog(), r.id);
+  if (!it) return null;
+  const ids = it.ids || {};
+  let id = /^tt\d{5,10}$/.test(String(ids.imdb || "")) ? ids.imdb : null;
+  if (!id) {
+    const tmdb = asNum(ids.tmdb);
+    if (!(tmdb > 0)) return null;
+    const f = await kino.plugins.call("imdb", "fromTmdb", { tmdb, kind: it.kind === "series" ? "series" : "movie" });
+    id = f && f.id;
+  }
+  if (!id) return null;
+  const a = await kino.plugins.call("imdb", "trailer", { id });
+  if (!a) return null;
+  const sources = Array.isArray(a.sources) && a.sources.length ? a.sources : a.url ? [{ url: a.url, ...a.mime ? { mime: a.mime } : {} }] : [];
+  if (!sources.length) return null;
+  return {
+    sources,
+    ...asNum(a.expiresInSeconds) > 0 ? { expiresInSeconds: Number(a.expiresInSeconds) } : {},
+    ...a.thumbnail ? { thumbnail: a.thumbnail } : {},
+    title: a.name || it.title
+  };
+}
+async function trailer(ref) {
+  try {
+    return await lookup(ref);
+  } catch {
+    return null;
+  }
+}
+
 // src/plugin.js
 async function begin(name) {
   beginCall();
@@ -13472,6 +13507,11 @@ async function prepare2(ref) {
   if (old()) return null;
   return prepare(ref);
 }
+async function trailer2(ref) {
+  await begin("trailer");
+  if (old()) return null;
+  return trailer(ref);
+}
 async function browse2(ref, cursor) {
   await begin("browse");
   if (old()) throw updateKinoError();
@@ -13525,5 +13565,6 @@ export {
   screenEvent2 as screenEvent,
   search2 as search,
   setupRun,
-  setupStatus
+  setupStatus,
+  trailer2 as trailer
 };
