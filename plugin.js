@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.23";
+var PLUGIN_VERSION = "3.1.24";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -3601,8 +3601,8 @@ function parseSeasonCounts(body) {
   for (const s of seasons) {
     if (s === null || typeof s !== "object") continue;
     const season = Number(s.season_number);
-    const count = Number(s.episode_count);
-    if (Number.isInteger(season) && season >= 1 && Number.isInteger(count) && count > 0) out.push({ season, count });
+    const count2 = Number(s.episode_count);
+    if (Number.isInteger(season) && season >= 1 && Number.isInteger(count2) && count2 > 0) out.push({ season, count: count2 });
   }
   out.sort((a, b) => a.season - b.season);
   return out;
@@ -6883,8 +6883,8 @@ var en2 = () => lang() === "en";
 var groupTitle = (g) => (en2() ? GROUP_TITLES_EN[g] : GROUP_TITLES[g]) || GROUP_TITLES[g] || g;
 var GROUP_ORDER = ["deportes", "co", "mx", "pe", "ar", "us", "intl", "novelas", "infantil", "docs", "cine", "mas"];
 function catalogChannels() {
-  return CATALOG.filter(([, , , group]) => group !== "adultos").map(([slug2, canal, name, group, logo]) => ({
-    slug: slug2,
+  return CATALOG.filter(([, , , group]) => group !== "adultos").map(([slug3, canal, name, group, logo]) => ({
+    slug: slug3,
     canal,
     name,
     group: GROUP_TITLES[group] ? group : "mas",
@@ -7031,13 +7031,13 @@ function parseChannels(html) {
   const out = [];
   const seen = /* @__PURE__ */ new Set();
   for (const m of String(html || "").matchAll(/<a\s+href="([^"]+)"[^>]*class="[^"]*\bchannel-card\b[^"]*"[^>]*>([\s\S]*?)<\/a>/g)) {
-    const slug2 = /\/?([a-z0-9-]+-ver)\.php(?:\?.*)?$/i.exec(m[1]);
-    if (!slug2 || seen.has(slug2[1])) continue;
+    const slug3 = /\/?([a-z0-9-]+-ver)\.php(?:\?.*)?$/i.exec(m[1]);
+    if (!slug3 || seen.has(slug3[1])) continue;
     const title = decode((/<p[^>]*>([\s\S]*?)<\/p>/.exec(m[2]) || [])[1] || "").replace(/<[^>]+>/g, "").trim();
     if (!title) continue;
     const img = (/<img[^>]*\bsrc="([^"]+)"/.exec(m[2]) || [])[1];
-    seen.add(slug2[1]);
-    out.push({ id: slug2[1], title, logo: img ? new URL(decode(img), BASE3 + "/").href : void 0 });
+    seen.add(slug3[1]);
+    out.push({ id: slug3[1], title, logo: img ? new URL(decode(img), BASE3 + "/").href : void 0 });
   }
   return out;
 }
@@ -7107,10 +7107,10 @@ function canalKeys() {
   const m = getJson(CVK_KEY);
   return m && typeof m === "object" && !Array.isArray(m) ? m : {};
 }
-function saveKey(slug2, key) {
+function saveKey(slug3, key) {
   const m = canalKeys();
-  if (m[slug2] === key) return;
-  m[slug2] = key;
+  if (m[slug3] === key) return;
+  m[slug3] = key;
   setJson(CVK_KEY, m, { ttlMs: CVK_TTL_MS });
 }
 async function offAir(url, headers) {
@@ -7135,7 +7135,7 @@ async function tryOption(option, channelUrl, verify2) {
     return null;
   }
 }
-var offAirError = (slug2) => Object.assign(new Error(en3() ? "CablevisionHD: no signal right now for " + slug2 : "CablevisionHD: sin se\xF1al ahora para " + slug2), { code: "offline" });
+var offAirError = (slug3) => Object.assign(new Error(en3() ? "CablevisionHD: no signal right now for " + slug3 : "CablevisionHD: sin se\xF1al ahora para " + slug3), { code: "offline" });
 var cablevisionhd = {
   id: "cablevisionhd",
   name: "CablevisionHD",
@@ -7161,29 +7161,29 @@ var cablevisionhd = {
   async resolve(channelId, ctx) {
     const m = /^([a-z0-9-]+-ver)$/i.exec(String(channelId || ""));
     if (!m) throw new Error(en3() ? "CablevisionHD: unknown ref " + channelId : "CablevisionHD: ref desconocida " + channelId);
-    const slug2 = m[1];
-    const channelUrl = `${BASE3}/${slug2}.php`;
+    const slug3 = m[1];
+    const channelUrl = `${BASE3}/${slug3}.php`;
     const verify2 = !!(ctx && ctx.verify);
     const tried = /* @__PURE__ */ new Set();
-    const known = canalKeys()[slug2];
+    const known = canalKeys()[slug3];
     if (known) {
       const opt = optionUrl(SKINS2[0], known);
       tried.add(opt);
       const out = await tryOption(opt, channelUrl, verify2);
-      if (out && out.offline) throw offAirError(slug2);
+      if (out && out.offline) throw offAirError(slug3);
       if (out && out.url) return out;
     }
     const options = parseOptions(await fetchText(channelUrl, { Referer: BASE3 + "/parrilla-directo.php" })).slice(0, 3);
     if (!options.length) throw new Error(en3() ? "CablevisionHD: no options on " + channelUrl : "CablevisionHD: sin opciones en " + channelUrl);
     const key = canalOf(options[0]);
-    if (key) saveKey(slug2, key);
+    if (key) saveKey(slug3, key);
     for (const opt of options) {
       if (tried.has(opt)) continue;
       const out = await tryOption(opt, channelUrl, verify2);
-      if (out && out.offline) throw offAirError(slug2);
+      if (out && out.offline) throw offAirError(slug3);
       if (out && out.url) return out;
     }
-    throw new Error(en3() ? "CablevisionHD: no playable option for " + slug2 : "CablevisionHD: ninguna opci\xF3n reproducible para " + slug2);
+    throw new Error(en3() ? "CablevisionHD: no playable option for " + slug3 : "CablevisionHD: ninguna opci\xF3n reproducible para " + slug3);
   }
 };
 var cablevisionhd_default = cablevisionhd;
@@ -11303,6 +11303,89 @@ async function syncReauthNotice() {
 // src/logo.js
 var X_LOGO_DATA = "data:image/png;base64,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";
 
+// src/tvArt.js
+var SCRIM_DOWN = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABAAAAABACAMAAACz1PXOAAAAilBMVEUHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSSLiGveAAAALnRSTlMABgwRFx0jKC40OkBFS1FXXWJobnR5f4WLkZacoqits7m/xcrQ1tzi5+3z+f7/wVStEAAAAN5JREFUeNrt1As2QgEABcDbo4SE/EL+Esr+t9c2nHNnFjEJ0GsE1MoA1MoBUCuHQK2MgVqZALVyBNTKFKiVY6BWToBaOQVqZQbUyhlQK3OgVs6BWrkAauUSqJUFUCtXQK1cA7VyA9TKLVArd0CtLIFauQdq5QGolUegVlZArTwBtfIM1MoLUCuvQK28AbXyDtTKB1Arn0CtrIFa+QJqZQPUyjdQKz9ArfwCtbIFamUH1MofUGsIUEsAIABAAIAAAAEAAgAEAAgAEAAgAEAAgAAAAQACAAQACAAQAPCP7AGUwi0VwR7qHwAAAABJRU5ErkJggg==";
+var SCRIM_RIGHT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAEACAMAAAA0mIA0AAAAilBMVEUHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSQHDSSLiGveAAAALnRSTlMAAQwXISw3QkxXYm13go2Yoq24w83Y2tzd3+Hi5OXn6ers7e/x8vT19/n6/P3/IHZCjAAAAIZJREFUeNrtzFkCgVAAAMCnSLZQ2Sn77v7XcwCfPps5wITP+/V83G/Xy/l0POzrarfdrFfLxXxWFvl0Ms5Gw0G/l3aTTjuOWuFXFP4kEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBoOnBF57SBgp9IujEAAAAAElFTkSuQmCC";
+
+// src/tvView.js
+var ART = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-xuper/main/assets/";
+var MORE_POSTER = ART + "more-poster.png";
+var MORE_BACKDROP = ART + "more-backdrop.png";
+var TV_INFO_H = 240;
+var NAV_CLEAR = 24;
+var NODE_BUDGET = 560;
+var FILL = { top: 0, left: 0, right: 0, bottom: 0 };
+var KIND = { movie: ["Pel\xEDcula", "Movie"], series: ["Serie", "Series"] };
+var slug2 = (id) => String(id).replace(/[^A-Za-z0-9_-]/g, "_");
+var count = (n) => Array.isArray(n) ? n.reduce((a, x) => a + count(x), 0) : n && typeof n === "object" ? (n.type ? 1 : 0) + Object.values(n).reduce((a, x) => a + count(x), 0) : 0;
+function tvLine(c) {
+  const [kes, ken] = KIND[c.kind] || KIND.movie;
+  const g = c.genre || (Array.isArray(c.genres) ? c.genres[0] : "");
+  const score = Number(c.rating) > 0 ? "\u2605 " + Number(c.rating).toFixed(1) : "";
+  return [[kes, g ? genreEs(g) : "", score].filter(Boolean).join(" \xB7 "), [ken, g, score].filter(Boolean).join(" \xB7 ")];
+}
+function tvFocusData(c) {
+  const [es, en6] = tvLine(c);
+  const backdrop = c.backdrop || c.image || c.poster;
+  return { ...backdrop ? { backdrop } : {}, title: c.title, titleEn: c.title, subtitle: es, subtitleEn: en6, ref: c.ref, kind: c.kind, id: c.id };
+}
+var slideItem = (s) => ({ id: s.id, ref: s.ref, kind: s.kind, title: s.title, ...s.image ? { poster: s.image, backdrop: s.image } : {} });
+var moreCard = (key, r) => ({
+  type: "titleCard",
+  key: key + "-more",
+  size: "medium",
+  onTap: { go: { browse: { ref: r.ref, title: rowNameEs(r.title || ""), titleEn: r.title || "" } } },
+  item: { id: key + "-more", ref: key + "-more", title: "Ver m\xE1s", kind: "movie", poster: MORE_POSTER, backdrop: MORE_BACKDROP }
+});
+function rowNode(key, title, titleEn, items, focus, { size = "medium", more = null } = {}) {
+  const seen = /* @__PURE__ */ new Set();
+  items = items.filter((it) => it && it.id && !seen.has(it.id) && seen.add(it.id));
+  return { type: "Column", key, gap: 8, children: [
+    { type: "Text", key: key + "-title", style: "h5", bold: true, text: title, textEn: titleEn },
+    { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
+      ...items.map((it) => ({ type: "titleCard", key: key + "-" + slug2(it.id), item: it, size, focusData: focus(it) })),
+      ...more ? [more] : []
+    ] }
+  ] };
+}
+function tvHomeBody(view) {
+  const slides = view && view.slides || [];
+  const rails = (view && view.rails || []).filter((r) => r && Array.isArray(r.items) && r.items.length);
+  const lead = slides[0] || rails[0] && rails[0].items[0] || null;
+  if (!lead) return null;
+  const f = tvFocusData(lead);
+  const back = [
+    ...f.backdrop ? [{ type: "Image", key: "tvBackdrop", url: f.backdrop, fit: "cover", alt: f.title, altEn: f.title, positioned: FILL, focusSlot: "backdrop" }] : [],
+    { type: "Image", key: "tvScrimRight", url: SCRIM_RIGHT, fit: "cover", alt: "", altEn: "", positioned: FILL },
+    { type: "Image", key: "tvScrimDown", url: SCRIM_DOWN, fit: "cover", h: 320, alt: "", altEn: "", positioned: { left: 0, right: 0, bottom: 0, height: 320 } }
+  ];
+  const head2 = { type: "Column", key: "tvHead", padding: { top: 0, bottom: 0, start: 48, end: 0 }, positioned: { top: 0, left: 0, right: 0, height: TV_INFO_H }, children: [
+    { type: "Spacer", key: "tvHeadTop", h: NAV_CLEAR },
+    { type: "Column", key: "tvHeadText", w: 560, gap: 8, children: [
+      { type: "Text", key: "tvName", style: "h1", bold: true, maxLines: 1, text: f.title, textEn: f.title, focusSlot: "title" },
+      { type: "Text", key: "tvSub", style: "caption", color: "muted", maxLines: 2, text: f.subtitle, textEn: f.subtitleEn, focusSlot: "subtitle" }
+    ] }
+  ] };
+  const rows = [
+    ...slides.length ? [rowNode("tvRail-hero", "Destacados", "Featured", slides.map(slideItem), (it) => tvFocusData(slides.find((s) => s.id === it.id) || it), { size: "large" })] : [],
+    ...rails.map((r, i) => {
+      const key = "tvRail-" + i;
+      return rowNode(key, rowNameEs(r.title || ""), r.title || "", r.items, tvFocusData, { more: r.ref ? moreCard(key, r) : null });
+    })
+  ];
+  const build = (n2) => [...back, head2, {
+    type: "SingleChildScrollView",
+    key: "tvRows",
+    gap: 24,
+    padding: { top: 0, bottom: 24, start: 48, end: 16 },
+    positioned: { top: TV_INFO_H, left: 0, right: 0, bottom: 0 },
+    children: rows.slice(0, n2)
+  }];
+  let n = rows.length, out = build(n);
+  while (n > 1 && count(out) > NODE_BUDGET) out = build(--n);
+  return out;
+}
+
 // src/screenView.js
 var en5 = () => lang() === "en";
 var HTTP2 = /^https?:\/\//;
@@ -11823,6 +11906,19 @@ function catalogView({ tab, view, fTag = "", device = "phone", failed = false, c
   if (genres.length) {
     actions.push({ type: "IconButton", key: "filter", icon: "tune", labelText: E3 ? "Filter" : "Filtros", labelTextEn: "Filter", tooltip: E3 ? "Filter" : "Filtros", tooltipEn: "Filter", onPressed: { ui: [{ open: "filterSheet" }] } });
     sheets.push(filterSheet(genres, fTag));
+  }
+  const tvBody = device === "tv" && Array.isArray(caps) && caps.includes("focusDetails") && view && !failed && !fTag && tab !== "adultos" ? tvHomeBody(view) : null;
+  if (tvBody) {
+    return {
+      type: "Scaffold",
+      ...scaffoldChrome(device, "home", actions),
+      body: { type: "Column", key: "page", children: [
+        busyBar(),
+        { type: "TabBar", key: "tabs", divider: false, margin: { top: 8, bottom: 8 }, value: tab, onChanged: "tab", tabs },
+        { type: "Stack", key: "tvHome-" + tab, flex: 1, children: tvBody },
+        ...sheets
+      ] }
+    };
   }
   return {
     type: "Scaffold",

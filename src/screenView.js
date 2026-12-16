@@ -8,6 +8,7 @@ import { X_LOGO_DATA } from "./logo.js";
 import { isLiveMatch, matchStart, visibleMatches, LIVE_BEFORE_MS } from "./v2.js";
 import { KINO_GROUP_URL } from "./api.js";
 import { genreEs, rowNameEs } from "./names.js";
+import { tvHomeBody } from "./tvView.js";
 
 const en = () => lang() === "en";
 const HTTP = /^https?:\/\//;          // MagisPro serves http(s); both accepted for team crests
@@ -419,6 +420,20 @@ export function catalogView({ tab, view, fTag = "", device = "phone", failed = f
   if (genres.length) {
     actions.push({ type: "IconButton", key: "filter", icon: "tune", labelText: E ? "Filter" : "Filtros", labelTextEn: "Filter", tooltip: E ? "Filter" : "Filtros", tooltipEn: "Filter", onPressed: { ui: [{ open: "filterSheet" }] } });
     sheets.push(filterSheet(genres, fTag));
+  }
+  // A TV with Kino's focusDetails, on the plain home (no genre filter, not the adult tab: no hero there): the backdrop of
+  // the focused title, its name and line, and rows of titleCards (src/tvView.js). Anything else keeps the list below.
+  const tvBody = device === "tv" && Array.isArray(caps) && caps.includes("focusDetails") && view && !failed && !fTag && tab !== "adultos" ? tvHomeBody(view) : null;
+  if (tvBody) {
+    return {
+      type: "Scaffold", ...scaffoldChrome(device, "home", actions),
+      body: { type: "Column", key: "page", children: [
+        busyBar(),
+        { type: "TabBar", key: "tabs", divider: false, margin: { top: 8, bottom: 8 }, value: tab, onChanged: "tab", tabs },
+        { type: "Stack", key: "tvHome-" + tab, flex: 1, children: tvBody },
+        ...sheets,
+      ] },
+    };
   }
   return {
     type: "Scaffold", ...scaffoldChrome(device, "home", actions),
