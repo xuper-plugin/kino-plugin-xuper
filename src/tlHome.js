@@ -4,8 +4,8 @@
 // It feeds the Populares tab (hero + rails) and Kino's Home. Downloaded with a conditional GET (ETag), at most once per
 // TTL; stored normalized (`o2:tlh`) with its validators (`o2:tlhm`). Missing, invalid or older than 12 h → null, and the
 // callers use the v2 catalog as before. No TMDB here: the art comes resolved in the file.
-import { TL_HOME_URL } from "./config.js";
-import { condGet } from "./net.js";
+import { TL_HOME_URL, TL_HOME_RAW } from "./config.js";
+import { condGetData } from "./net.js";
 import { getText, getJson, setText, setJson } from "./store.js";
 import { colRef } from "./refs.js";
 import { itemById } from "./v2.js";
@@ -84,7 +84,7 @@ export async function revalidateTl({ force = false } = {}) {
     const haveText = getText(KEY) !== null;
     if (!force && m.failAt && now - m.failAt >= 0 && now - m.failAt < RETRY_MS) return false;
     if (!force && haveText && m.checkedAt && now - m.checkedAt >= 0 && now - m.checkedAt < TTL_MS) return false;
-    const r = await condGet(TL_HOME_URL, { etag: haveText ? m.etag : "", lm: haveText ? m.lm : "", timeoutMs: 6000 });
+    const { r, via } = await condGetData(TL_HOME_RAW, TL_HOME_URL, m, { have: haveText, timeoutMs: 6000 });
     if (r.status === 304) { setJson(META, { ...m, checkedAt: now, failAt: 0 }); return false; }
     if (r.status !== 200) { setJson(META, { ...m, failAt: now }); return false; }
     let v = null;
@@ -93,7 +93,7 @@ export async function revalidateTl({ force = false } = {}) {
     const text = JSON.stringify(v);
     const changed = text !== getText(KEY);
     if (!setText(KEY, text)) return false;
-    setJson(META, { etag: r.etag, lm: r.lm, checkedAt: now, failAt: 0 });
+    setJson(META, { etag: r.etag, lm: r.lm, via, checkedAt: now, failAt: 0 });
     return changed;
   } catch (_) { return false; }
 }

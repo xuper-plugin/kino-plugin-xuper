@@ -1,11 +1,12 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.27";
+var PLUGIN_VERSION = "3.1.28";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
 var DRM_DECLARED = true;
 var RELEASE_BASE = typeof XUPER_RELEASE_BASE === "string" ? XUPER_RELEASE_BASE : "https://github.com/xuper-plugin/kino-plugin-xuper/releases/download/catalog";
+var RAW_BASE = typeof XUPER_RAW_BASE === "string" ? XUPER_RAW_BASE : "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-xuper/data";
 function serverUrl() {
   return DEFAULT_SERVER;
 }
@@ -44,6 +45,7 @@ var SECTIONS = [
   { name: "adultos", title: "Adultos", titleEn: "Adults", genre: "otros", adult: true }
 ];
 var TL_HOME_URL = "https://github.com/xuper-plugin/kino-plugin-telelatino/releases/download/home/home.json";
+var TL_HOME_RAW = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-telelatino/data/home.json";
 
 // src/store.js
 var KEY_PREFIX = "o2:";
@@ -4090,6 +4092,15 @@ function bodyText(r) {
   }
   return r.text();
 }
+async function condGetData(rawUrl, relUrl, meta2, { have = false, timeoutMs = 8e3 } = {}) {
+  const m = meta2 || {};
+  const fromRaw = have && m.via === "raw", fromRel = have && m.via !== "raw";
+  const t0 = Date.now();
+  const r = await condGet(rawUrl, { etag: fromRaw ? m.etag : "", lm: fromRaw ? m.lm : "", timeoutMs: Math.min(3e3, Math.floor(timeoutMs / 2)) });
+  if (r.status === 200 || r.status === 304 && fromRaw) return { r, via: "raw" };
+  const left = Math.max(1e3, Math.min(timeoutMs, Math.ceil((timeoutMs - (Date.now() - t0)) / 100) * 100));
+  return { r: await condGet(relUrl, { etag: fromRel ? m.etag : "", lm: fromRel ? m.lm : "", timeoutMs: left }), via: "rel" };
+}
 async function condGet(url, opts) {
   const o = opts || {};
   const headers = {};
@@ -4718,10 +4729,8 @@ async function releasePart(name, force) {
   const due = force || !have || (rebuild || dueSince(m.checkedAt, p.relTtl, now)) && !inBackoff(m, now);
   if (!due || remaining2() < 1e3) return;
   const fromRel = !!have && m.src === "rel" && !rebuild;
-  const r = await condGet(RELEASE_BASE + "/" + p.asset, {
-    etag: fromRel ? m.etag : "",
-    lm: fromRel ? m.lm : "",
-    // Kino applies the timeout per hop (github.com 302, then the asset): keep two hops inside the call budget.
+  const { r, via } = await condGetData(RAW_BASE + "/" + p.asset, RELEASE_BASE + "/" + p.asset, fromRel ? m : {}, {
+    have: fromRel,
     timeoutMs: budget(Math.min(have ? 5e3 : 8e3, Math.floor(remaining2() / 2)))
   });
   if (r.status === 304 && fromRel) {
@@ -4753,7 +4762,7 @@ async function releasePart(name, force) {
     why4 = "http " + r.code;
   }
   if (!why4 && !v) why4 = "not an object";
-  if (!why4) why4 = commit(name, JSON.stringify(v), v, { src: "rel", etag: r.etag || "", lm: r.lm || "", checkedAt: now, b: p.build || 0 });
+  if (!why4) why4 = commit(name, JSON.stringify(v), v, { src: "rel", via, etag: r.etag || "", lm: r.lm || "", checkedAt: now, b: p.build || 0 });
   if (why4) {
     log5(name + " release failed: " + why4);
     patchMeta(name, (cur) => ({ ...cur, failAt: now, failN: (cur.failN | 0) + 1 }));
@@ -4792,7 +4801,8 @@ function commit(name, text2, v, fields) {
     writtenAt: now,
     failAt: 0,
     failN: 0,
-    ...fields.b ? { b: fields.b } : {}
+    ...fields.b ? { b: fields.b } : {},
+    ...fields.via === "raw" ? { via: "raw" } : {}
   });
   _committedIn[name] = callSeq();
   L0[name] = { h: v.hash, v };
@@ -4893,7 +4903,7 @@ async function revalidateTl({ force = false } = {}) {
     const haveText = getText(KEY2) !== null;
     if (!force && m.failAt && now - m.failAt >= 0 && now - m.failAt < RETRY_MS) return false;
     if (!force && haveText && m.checkedAt && now - m.checkedAt >= 0 && now - m.checkedAt < TTL_MS) return false;
-    const r = await condGet(TL_HOME_URL, { etag: haveText ? m.etag : "", lm: haveText ? m.lm : "", timeoutMs: 6e3 });
+    const { r, via } = await condGetData(TL_HOME_RAW, TL_HOME_URL, m, { have: haveText, timeoutMs: 6e3 });
     if (r.status === 304) {
       setJson(META, { ...m, checkedAt: now, failAt: 0 });
       return false;
@@ -4915,7 +4925,7 @@ async function revalidateTl({ force = false } = {}) {
     const text2 = JSON.stringify(v);
     const changed2 = text2 !== getText(KEY2);
     if (!setText(KEY2, text2)) return false;
-    setJson(META, { etag: r.etag, lm: r.lm, checkedAt: now, failAt: 0 });
+    setJson(META, { etag: r.etag, lm: r.lm, via, checkedAt: now, failAt: 0 });
     return changed2;
   } catch (_) {
     return false;

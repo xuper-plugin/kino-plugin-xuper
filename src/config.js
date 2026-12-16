@@ -7,7 +7,7 @@
 export const DEFAULT_SERVER = "https://x.xkplugins.site";
 
 /** Must equal kino-plugin.json `version` (test/wiring.test.mjs checks it). */
-export const PLUGIN_VERSION = "3.1.27";
+export const PLUGIN_VERSION = "3.1.28";
 
 /** The oldest Kino Xuper runs on (owner rule: Xuper only on the latest Kino). The backend can raise it (src/kinoGate.js). */
 export const MIN_KINO_FLOOR = "0.9.91";
@@ -37,6 +37,9 @@ export const DRM_DECLARED = true;
 /* global XUPER_RELEASE_BASE */
 export const RELEASE_BASE = typeof XUPER_RELEASE_BASE === "string" ? XUPER_RELEASE_BASE
   : "https://github.com/xuper-plugin/kino-plugin-xuper/releases/download/catalog";
+/** home.json / matches.json on this repo's `data` branch, by raw (no github.com 302): asked first, the Release is the fallback. */
+/* global XUPER_RAW_BASE */
+export const RAW_BASE = typeof XUPER_RAW_BASE === "string" ? XUPER_RAW_BASE : "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-xuper/data";
 
 /**
  * The backend's address. Fixed: 3.0.0 has no `server` setting (an address the person typed would receive the
@@ -97,3 +100,5 @@ export const SECTIONS = [
 
 /** TeleLatino's pre-built home (contract v1): the Populares tab's hero and rails, and Kino's Home. Same file Oleada TV reads. */
 export const TL_HOME_URL = "https://github.com/xuper-plugin/kino-plugin-telelatino/releases/download/home/home.json";
+/** The same TeleLatino home on its repo's `data` branch, by raw (no github.com 302); the Release stays the fallback. */
+export const TL_HOME_RAW = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-telelatino/data/home.json";

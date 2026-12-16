@@ -35,6 +35,22 @@ export function bodyText(r) {
  * → { status: 200, text, etag, lm } | { status: 304, etag, lm } | { status: "err", code }
  *   `code` is the HTTP status (404, 429, 500…) or Kino's error code ("timeout", "network"…).
  */
+/**
+ * A Release asset with its `data` branch copy by raw.githubusercontent.com first (no github.com 302: it took 4-7 s in Kino, raw
+ * answers in ~0,06 s), the Release when raw fails. `meta` is the stored copy's { etag, lm, via }: its validators go only to
+ * the source they came from (`via` "raw" or the Release), so a 304 always means that copy. `have`: a copy is stored.
+ * → { r (condGet's answer), via: "raw" | "rel" }. The Release gets what is left of `timeoutMs`.
+ */
+export async function condGetData(rawUrl, relUrl, meta, { have = false, timeoutMs = 8000 } = {}) {
+  const m = meta || {};
+  const fromRaw = have && m.via === "raw", fromRel = have && m.via !== "raw";
+  const t0 = Date.now();
+  const r = await condGet(rawUrl, { etag: fromRaw ? m.etag : "", lm: fromRaw ? m.lm : "", timeoutMs: Math.min(3000, Math.floor(timeoutMs / 2)) });
+  if (r.status === 200 || (r.status === 304 && fromRaw)) return { r, via: "raw" };
+  const left = Math.max(1000, Math.min(timeoutMs, Math.ceil((timeoutMs - (Date.now() - t0)) / 100) * 100));
+  return { r: await condGet(relUrl, { etag: fromRel ? m.etag : "", lm: fromRel ? m.lm : "", timeoutMs: left }), via: "rel" };
+}
+
 export async function condGet(url, opts) {
   const o = opts || {};
   const headers = {};

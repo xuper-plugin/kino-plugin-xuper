@@ -448,7 +448,7 @@ test("open with nothing stored and everything failing → catFail/matFail flags 
 });
 
 test("reload forces a revalidation in the event and hides the busy bar", async () => {
-  const { requests } = cold({ storage: storedDevice(), routes: [(url) => (url.endsWith("/home.json") ? res(304, "") : undefined)] });
+  const { requests } = cold({ storage: storedDevice(), routes: [(url) => (url === RELEASE_BASE + "/home.json" ? res(304, "") : undefined)] });
   beginCall();
   const out = await screenEvent({ name: "reload", state: {} });
   assert.deepEqual(out.ui, [{ hide: "busy" }]);

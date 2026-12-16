@@ -51,8 +51,17 @@ export function installKino(opts = {}) {
       keys: () => Array.from(store.keys()),
     },
     fetch: async (url, init = {}) => {
-      requests.push({ url, headers: { ...(init.headers || {}) }, timeoutMs: init.timeoutMs });
       if (opts.noFetch) throw new Error("unexpected kino.fetch " + url);
+      // The `data` copy by raw (net.js condGetData) that no route serves: a quiet 404, not recorded, so the Release reads
+      // and request counts stay as before; a test that serves raw.githubusercontent.com sees it recorded like any request.
+      if (String(url).startsWith("https://raw.githubusercontent.com/")) {
+        let served = null;
+        for (const r of routes) { const out = await r(url, init); if (out instanceof Error) throw out; if (out) { served = out; break; } }
+        if (!served) return res(404, "not found");
+        requests.push({ url, headers: { ...(init.headers || {}) }, timeoutMs: init.timeoutMs });
+        return served;
+      }
+      requests.push({ url, headers: { ...(init.headers || {}) }, timeoutMs: init.timeoutMs });
       for (const r of routes) {
         const out = await r(url, init);
         if (out instanceof Error) throw out;

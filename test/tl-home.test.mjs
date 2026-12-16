@@ -18,7 +18,7 @@ const { fromLegacyHome, sectionView, seal } = await import("../src/v2.js");
 const { decodeRef, colRef, itemRef } = await import("../src/refs.js");
 const { rowNameEs, genreEs } = await import("../src/names.js");
 const { beginCall } = await import("../src/flight.js");
-const { TL_HOME_URL, PLUGIN_VERSION } = await import("../src/config.js");
+const { TL_HOME_URL, TL_HOME_RAW, PLUGIN_VERSION } = await import("../src/config.js");
 
 const sha256 = (t) => createHash("sha256").update(t, "utf8").digest("hex");
 const FIX = JSON.parse(readFileSync(new URL("./fixtures/telelatino-home.json", import.meta.url), "utf8"));
@@ -215,7 +215,7 @@ test("first opening, no catalog stored: Populares paints with TeleLatino's home 
   beginCall();
   const out = await screenEvent({ name: "open", state: {} });
   assert.ok(out.state && /\.[0-9a-z]+$/.test(out.state.rev), "open answers with the home's rev");
-  assert.equal(k.requests.filter((r) => r.url !== TL_HOME_URL && /home\.json|matches\.json|index\.json/.test(r.url)).length, 0, "open does not wait for the catalog");
+  assert.equal(k.requests.filter((r) => r.url !== TL_HOME_URL && r.url !== TL_HOME_RAW && /home\.json|matches\.json|index\.json/.test(r.url)).length, 0, "open does not wait for the catalog");
   assert.equal(k.requests.filter((r) => /trial/.test(r.url)).length, 0, "nor for the trial");
   beginCall();
   const v = await screen({ state: out.state });
@@ -334,17 +334,17 @@ test("details: poster, backdrop and Spanish title from TMDB's /find by IMDb; the
 
 // ── wiring ──
 
-test("wiring: 3.1.27, a description, LF files, the home is fetched from a host fetchHosts covers, keys under o2:", () => {
-  assert.equal(PLUGIN_VERSION, "3.1.27");
-  assert.equal(MANIFEST.version, "3.1.27");
-  assert.equal(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version, "3.1.27");
+test("wiring: 3.1.28, a description, LF files, the home is fetched from a host fetchHosts covers, keys under o2:", () => {
+  assert.equal(PLUGIN_VERSION, "3.1.28");
+  assert.equal(MANIFEST.version, "3.1.28");
+  assert.equal(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version, "3.1.28");
   assert.equal(MANIFEST.description, "Películas, series y TV en vivo para Kino. Entra con un toque.");
   assert.equal(MANIFEST.fetchHosts, "any", "github.com and *.githubusercontent.com (the Release's redirect) are covered");
   assert.equal(new URL(TL_HOME_URL).hostname, "github.com");
   for (const f of ["../kino-plugin.json", "../plugin.js", "../src/tlHome.js", "../src/names.js"]) assert.ok(!readFileSync(new URL(f, import.meta.url), "utf8").includes("\r"), f + " is LF");
   assert.match(readFileSync(new URL("../src/tlHome.js", import.meta.url), "utf8"), /"o2:tlh"/);
   const bundle = readFileSync(new URL("../plugin.js", import.meta.url), "utf8");
-  assert.ok(bundle.includes("o2:tlh") && bundle.includes('"3.1.27"'), "the bundle is rebuilt");
+  assert.ok(bundle.includes("o2:tlh") && bundle.includes('"3.1.28"'), "the bundle is rebuilt");
 });
 
 // ── 3.1.21: the catalog downloads during the welcome; Home does not wait for it ──
@@ -394,11 +394,11 @@ test("introView with every passes Kino's screen rules: no node dropped", { skip:
 });
 
 test("home() with no catalog and a valid TeleLatino home does not ask for the catalog; without it, the old path", async () => {
-  const k = await device({ storage: noCatalog(), routes: [tlRoute(() => json(homeAt())), (url) => (url !== TL_HOME_URL && /home\.json|index\.json/.test(url) ? res(503, "") : undefined)] });
+  const k = await device({ storage: noCatalog(), routes: [tlRoute(() => json(homeAt())), (url) => (url !== TL_HOME_URL && url !== TL_HOME_RAW && /home\.json|index\.json/.test(url) ? res(503, "") : undefined)] });
   const rows = await catalog.home();
   assert.equal(rows[0].id, "Body_Horror");
-  assert.equal(k.requests.filter((r) => r.url !== TL_HOME_URL && /home\.json|index\.json/.test(r.url)).length, 0);
-  const k2 = await device({ storage: noCatalog(), routes: [tlRoute(() => res(404, "")), (url) => (url !== TL_HOME_URL && /home\.json|index\.json/.test(url) ? res(503, "") : undefined)] });
+  assert.equal(k.requests.filter((r) => r.url !== TL_HOME_URL && r.url !== TL_HOME_RAW && /home\.json|index\.json/.test(r.url)).length, 0);
+  const k2 = await device({ storage: noCatalog(), routes: [tlRoute(() => res(404, "")), (url) => (url !== TL_HOME_URL && url !== TL_HOME_RAW && /home\.json|index\.json/.test(url) ? res(503, "") : undefined)] });
   await assert.rejects(() => catalog.home());
-  assert.ok(k2.requests.some((r) => r.url !== TL_HOME_URL && /home\.json|index\.json/.test(r.url)), "the catalog was asked");
+  assert.ok(k2.requests.some((r) => r.url !== TL_HOME_URL && r.url !== TL_HOME_RAW && /home\.json|index\.json/.test(r.url)), "the catalog was asked");
 });

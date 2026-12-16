@@ -14,10 +14,10 @@
 // copy never replaces a newer `gen`; and nothing replaces what another runtime committed after this call began (a
 // timed-out runtime keeps running and could otherwise write after a fresher one: `writtenAt` in the meta).
 // Budget: 16 s per call by default (Kino cuts screenEvent / home at 20 s); a tick asks for less (`budgetMs`).
-import { RELEASE_BASE } from "./config.js";
+import { RELEASE_BASE, RAW_BASE } from "./config.js";
 import { once, callStartedAt, callSeq, saneAt } from "./flight.js";
 import { getText, getJson, setText, setJson, remove } from "./store.js";
-import { condGet } from "./net.js";
+import { condGetData } from "./net.js";
 import { seedArt } from "./artCache.js";
 import { authed } from "./api.js";
 import {
@@ -144,10 +144,10 @@ async function releasePart(name, force) {
   const due = force || !have || ((rebuild || dueSince(m.checkedAt, p.relTtl, now)) && !inBackoff(m, now));
   if (!due || remaining() < 1000) return;
   const fromRel = !!have && m.src === "rel" && !rebuild;
-  const r = await condGet(RELEASE_BASE + "/" + p.asset, {
-    etag: fromRel ? m.etag : "", lm: fromRel ? m.lm : "",
-    // Kino applies the timeout per hop (github.com 302, then the asset): keep two hops inside the call budget.
-    timeoutMs: budget(Math.min(have ? 5000 : 8000, Math.floor(remaining() / 2))),
+  // The `data` copy by raw first, then the Release (Kino applies the timeout per hop: github.com 302, then the asset; keep the
+  // hops inside the call budget). A stored copy's validators go only to the source it came from (meta.via).
+  const { r, via } = await condGetData(RAW_BASE + "/" + p.asset, RELEASE_BASE + "/" + p.asset, fromRel ? m : {}, {
+    have: fromRel, timeoutMs: budget(Math.min(have ? 5000 : 8000, Math.floor(remaining() / 2))),
   });
   if (r.status === 304 && fromRel) {
     patchMeta(name, (cur) => (cur.h === m.h ? { ...cur, checkedAt: now, failAt: 0, failN: 0 } : null));
@@ -169,7 +169,7 @@ async function releasePart(name, force) {
     why = "http " + r.code;
   }
   if (!why && !v) why = "not an object";
-  if (!why) why = commit(name, JSON.stringify(v), v, { src: "rel", etag: r.etag || "", lm: r.lm || "", checkedAt: now, b: p.build || 0 });
+  if (!why) why = commit(name, JSON.stringify(v), v, { src: "rel", via, etag: r.etag || "", lm: r.lm || "", checkedAt: now, b: p.build || 0 });
   if (why) {
     log(name + " release failed: " + why);
     patchMeta(name, (cur) => ({ ...cur, failAt: now, failN: (cur.failN | 0) + 1 }));
@@ -213,7 +213,7 @@ function commit(name, text, v, fields) {
   setJson(p.meta, {
     h: v.hash, gen: Math.max(gen, cur.h === v.hash ? Number(cur.gen) || 0 : 0),
     etag: fields.etag || "", lm: fields.lm || "", src: fields.src, checkedAt: fields.checkedAt, writtenAt: now,
-    failAt: 0, failN: 0, ...(fields.b ? { b: fields.b } : {}),
+    failAt: 0, failN: 0, ...(fields.b ? { b: fields.b } : {}), ...(fields.via === "raw" ? { via: "raw" } : {}),
   });
   _committedIn[name] = callSeq();
   L0[name] = { h: v.hash, v };
