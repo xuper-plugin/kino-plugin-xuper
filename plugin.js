@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.30";
+var PLUGIN_VERSION = "3.1.31";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -13100,7 +13100,6 @@ async function screen(arg) {
   const tab = tabName(state2.tab);
   const v2 = catalog();
   const { view, tlUsed } = tabView(tab, v2);
-  const out = catalogView({ tab, view: paintView(view, state2.fTag), fTag: state2.fTag, device, failed: !!state2.catFail, caps: arg && arg.caps, pin: !getText(PIN_KEY) });
   const every = [];
   const artKey = tab + "|" + (state2.fTag || ""), same2 = state2.artKey === artKey;
   if ((same2 ? state2.artRound || 0 : 0) < ART_ROUNDS && unknownArt(artTodo(tab, view, state2.fTag, tlUsed)).length) {
@@ -13108,6 +13107,8 @@ async function screen(arg) {
   }
   if (!state2.trialTried) every.push({ ms: 1500, event: "trialTick" });
   if (!v2 && !state2.catTried) every.push({ ms: 1e3, event: "catTick" });
+  const pin = !getText(PIN_KEY) && !every.length;
+  const out = catalogView({ tab, view: paintView(view, state2.fTag), fTag: state2.fTag, device, failed: !!state2.catFail, caps: arg && arg.caps, pin });
   return every.length ? { ...out, every } : out;
 }
 function tabView(tab, v2 = catalog()) {
@@ -13196,7 +13197,7 @@ async function onEvent(e, val, state2) {
     case PIN_YES:
     case PIN_NO:
       setText(PIN_KEY, "1");
-      return e === PIN_YES ? { state: {}, go: { addShortcut: true } } : { state: {} };
+      return e === PIN_YES ? { state: { pinDone: 1 }, go: { addShortcut: true } } : { state: { pinDone: 1 } };
     case "open": {
       forgetDevices();
       const auth = await relogin();

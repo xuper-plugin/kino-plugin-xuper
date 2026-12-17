@@ -183,7 +183,6 @@ export async function screen(arg) {
   const tab = tabName(state.tab);
   const v2 = catalog();
   const { view, tlUsed } = tabView(tab, v2);
-  const out = catalogView({ tab, view: paintView(view, state.fTag), fTag: state.fTag, device, failed: !!state.catFail, caps: arg && arg.caps, pin: !getText(PIN_KEY) });
   // One-shot timers: the trial session (once per opening) and, with no catalog stored, the catalog `open` left out.
   const every = [];
   // TMDB's art for what this tab shows, ART_PER_ROUND titles per round, one round per Kino TMDB window, ART_ROUNDS at most.
@@ -193,6 +192,10 @@ export async function screen(arg) {
   }
   if (!state.trialTried) every.push({ ms: 1500, event: "trialTick" });
   if (!v2 && !state.catTried) every.push({ ms: 1000, event: "catTick" });
+  // The pin card only once no tick is due: Kino runs one call at a time and drops a go.addShortcut answered more than 5 s
+  // after the tap, so an "Agregar" queued behind trialTick or artTick (up to ~9 s) never reached the launcher.
+  const pin = !getText(PIN_KEY) && !every.length;
+  const out = catalogView({ tab, view: paintView(view, state.fTag), fTag: state.fTag, device, failed: !!state.catFail, caps: arg && arg.caps, pin });
   return every.length ? { ...out, every } : out;
 }
 
@@ -302,7 +305,7 @@ async function onEvent(e, val, state) {
     case PIN_YES:
     case PIN_NO: // the "add Xuper to your home screen" card: asked once; Add pins Kino's launcher shortcut
       setText(PIN_KEY, "1");   // never throws (false when storage refuses: the card stays)
-      return e === PIN_YES ? { state: {}, go: { addShortcut: true } } : { state: {} };
+      return e === PIN_YES ? { state: { pinDone: 1 }, go: { addShortcut: true } } : { state: { pinDone: 1 } };   // a changed state redraws without the card
     case "open": {
       forgetDevices();   // a new opening: Ajustes asks for its devices again
       const auth = await relogin();

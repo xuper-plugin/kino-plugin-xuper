@@ -29,8 +29,26 @@ async function loggedIn() {
 }
 const count = (v) => (text(v).match(/"key":"home-pin"/g) || []).length;
 
-test("pin card: phone shows it once, first in the list; TV never", async () => {
+/** Runs the screen's due ticks (as Kino's timers would) until none is left: the state the card waits for. */
+async function settled(st, device = "phone") {
+  for (let i = 0; i < 12; i++) {
+    const v = await P.screen({ state: st, device });
+    if (!v.every || !v.every.length) return st;
+    for (const t of v.every) st = { ...st, ...((await P.screenEvent({ name: t.event, state: st })) || {}).state };
+  }
+  throw new Error("ticks never settled");
+}
+
+test("pin card: not while a tick is due (a tap queued behind it would reach Kino past its 5 s), then once it settles", async () => {
   const st = await loggedIn();
+  const busy = await P.screen({ state: st, device: "phone" });
+  assert.ok(busy.every && busy.every.length, "the first draw after signing in has its ticks due");
+  assert.equal(count(busy), 0);
+  assert.equal(count(await P.screen({ state: await settled(st), device: "phone" })), 1);
+});
+
+test("pin card: phone shows it once, first in the list; TV never", async () => {
+  const st = await settled(await loggedIn());
   const phone = await P.screen({ state: st, device: "phone" });
   assert.equal(count(phone), 1);
   assert.match(text(phone), /Agrega Xuper a tu pantalla de inicio/);
@@ -39,16 +57,16 @@ test("pin card: phone shows it once, first in the list; TV never", async () => {
   assert.equal(count(await P.screen({ state: st, device: "tv" })), 0);
 });
 
-test("pinYes: go.addShortcut + state patch, the card is gone next draw", async () => {
-  const st = await loggedIn();
+test("pinYes: go.addShortcut + a state patch that redraws, the card is gone next draw", async () => {
+  const st = await settled(await loggedIn());
   const out = await P.screenEvent({ name: "pinYes", state: st });
-  assert.deepEqual(out, { state: {}, go: { addShortcut: true } });
+  assert.deepEqual(out, { state: { pinDone: 1 }, go: { addShortcut: true } });
   assert.equal(count(await P.screen({ state: st, device: "phone" })), 0);
 });
 
 test("pinNo: state patch only, the card is gone next draw", async () => {
-  const st = await loggedIn();
+  const st = await settled(await loggedIn());
   const out = await P.screenEvent({ name: "pinNo", state: st });
-  assert.deepEqual(out, { state: {} });
+  assert.deepEqual(out, { state: { pinDone: 1 } });
   assert.equal(count(await P.screen({ state: st, device: "phone" })), 0);
 });
