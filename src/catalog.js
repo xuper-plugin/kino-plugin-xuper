@@ -188,6 +188,15 @@ async function itemData(id, type, deadline) {
   return authed("GET", `/item/${encodeURIComponent(id)}`, undefined, timeoutMs, undefined, deadline);
 }
 
+/** The portal detail of an item, or null with no session or on any failure (the trailer's fallback for titles outside the stored catalog). */
+export async function itemDetailOrNull(id, type) {
+  try {
+    if (!(await currentBearer())) return null;
+    const data = await itemData(id, type);
+    return (data && data.detail) || null;
+  } catch (_) { return null; }
+}
+
 // ── exports (the data of each capability) ──
 
 /** Kino Home: the stored catalog, revalidated first when due. With nothing at all it THROWS: an empty answer

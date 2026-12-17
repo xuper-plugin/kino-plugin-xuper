@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { installKino } from "./helpers/fake-kino.mjs";
+import { installKino, res } from "./helpers/fake-kino.mjs";
 
 globalThis.kino = { lang: "es", config: {} };
 const { beginCall } = await import("../src/flight.js");
@@ -23,13 +23,13 @@ const SRC = [{ url: "https://imdb-video.media-imdb.com/a.m3u8", mime: "applicati
 const OK = { sources: SRC, expiresInSeconds: 600, thumbnail: "https://m.media-amazon.com/t.jpg", name: "Matrix: Trailer", subtitles: [{ url: "x" }] };
 
 /** `handler(call, arg)` answers the imdb door; `calls` records them. */
-function setup(handler) {
+function setup(handler, routes = []) {
   const v2 = seal(fromLegacyHome(LEGACY, { poster: "recommended" }), LEGACY.generatedAt, sha256);
   const storage = {
     "o2:bearer": "b", "o2:mig": "1", "o2:cat": JSON.stringify(v2),
     "o2:catm": JSON.stringify({ h: v2.hash, gen: LEGACY.generatedAt, etag: '"e1"', lm: "", src: "rel", b: 3, checkedAt: Date.now(), writtenAt: Date.now() - 60_000, failAt: 0, failN: 0 }),
   };
-  const k = installKino({ storage });
+  const k = installKino({ storage, routes });
   for (const [key, v] of Object.entries(storage)) k.kino.storage.set(key, v);
   const calls = [];
   k.kino.plugins = { call: async (alias, call, arg) => { calls.push({ alias, call, arg }); return handler(call, arg); } };
@@ -80,4 +80,26 @@ test("works without timers (Kino's sandbox has no setTimeout/clearTimeout)", asy
     const r = await trailer("v:p1:1");
     assert.equal(r && r.sources[0].height, 720);
   } finally { Object.assign(globalThis, saved); }
+});
+
+// Fallback: titles outside the stored catalog (or without ids there) read the portal detail's keyWords once.
+test("detail fallback: not in catalog -> keyWords; catalog item without ids -> keyWords; no keyWords -> null", async () => {
+  const BACKEND = "https://x.xkplugins.site";
+  const routes = (detail) => [(url, init) => {
+    if (!url.startsWith(BACKEND)) return undefined;
+    const p = url.slice(BACKEND.length);
+    if (p.startsWith("/item/egress")) return res(404, JSON.stringify({ detail: "Not Found" }), { "content-type": "application/json" });
+    return init.method === "GET" && p.startsWith("/item/") ? res(200, JSON.stringify({ detail, related: [] }), { "content-type": "application/json" }) : undefined;
+  }];
+  for (const [ref, detail, expected] of [
+    ["v:zz9:1", { name: "Otra T1", keyWords: "tt1234567" }, { id: "tt1234567", title: "Otra" }],
+    ["v:p3:1", { name: "SinIds", keyWords: "tt1234567" }, { id: "tt1234567", title: "SinIds" }],
+    ["v:zz9:1", { name: "Otra" }, null],
+  ]) {
+    const calls = setup(() => ({ sources: SRC }), routes(detail));
+    const out = await trailer(ref);
+    if (!expected) { assert.equal(out, null); assert.equal(calls.length, 0); continue; }
+    assert.deepEqual(calls.map((c) => [c.call, c.arg]), [["trailer", { id: expected.id }]]);
+    assert.equal(out.title, expected.title);
+  }
 });

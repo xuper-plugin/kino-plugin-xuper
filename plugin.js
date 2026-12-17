@@ -11081,6 +11081,15 @@ async function itemData(id, type, deadline2) {
   const timeoutMs = deadline2 ? BACKEND_HOP_TIMEOUT_MS : void 0;
   return authed("GET", `/item/${encodeURIComponent(id)}`, void 0, timeoutMs, void 0, deadline2);
 }
+async function itemDetailOrNull(id, type) {
+  try {
+    if (!await currentBearer()) return null;
+    const data = await itemData(id, type);
+    return data && data.detail || null;
+  } catch (_) {
+    return null;
+  }
+}
 async function home() {
   if (!catalog()) {
     await revalidateTl();
@@ -13485,16 +13494,23 @@ async function lookup(ref) {
   const r = decodeRef(ref);
   if (!r || r.kind !== "item" || !r.id) return null;
   const it = itemById(catalog(), r.id);
-  if (!it) return null;
-  const ids = it.ids || {};
+  const ids = it && it.ids || {};
   let id = /^tt\d{5,10}$/.test(String(ids.imdb || "")) ? ids.imdb : null;
-  if (!id) {
+  let name = it ? it.title : "";
+  if (!id && it) {
     const tmdb = asNum(ids.tmdb);
-    if (!(tmdb > 0)) return null;
-    const f = await kino.plugins.call("imdb", "fromTmdb", { tmdb, kind: it.kind === "series" ? "series" : "movie" });
-    id = f && f.id;
+    if (tmdb > 0) {
+      const f = await kino.plugins.call("imdb", "fromTmdb", { tmdb, kind: it.kind === "series" ? "series" : "movie" });
+      id = f && f.id;
+    }
   }
-  if (!id) return null;
+  if (!id) {
+    const d = await itemDetailOrNull(r.id, r.type);
+    const kw = String(d && d.keyWords || "").trim();
+    if (!/^tt\d{7,}$/.test(kw)) return null;
+    id = kw;
+    if (!name && d.name) name = displaySeriesTitle(String(d.name));
+  }
   const a = await kino.plugins.call("imdb", "trailer", { id });
   if (!a) return null;
   const sources = Array.isArray(a.sources) && a.sources.length ? a.sources : a.url ? [{ url: a.url, ...a.mime ? { mime: a.mime } : {} }] : [];
@@ -13503,7 +13519,7 @@ async function lookup(ref) {
     sources,
     ...asNum(a.expiresInSeconds) > 0 ? { expiresInSeconds: Number(a.expiresInSeconds) } : {},
     ...a.thumbnail ? { thumbnail: a.thumbnail } : {},
-    title: a.name || it.title
+    title: a.name || name
   };
 }
 async function trailer(ref) {
