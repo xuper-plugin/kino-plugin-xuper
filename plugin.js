@@ -3633,6 +3633,24 @@ function pickSeasonRun(counts, total, portalSeason) {
   }
   return runs.length === 1 ? runs[0] : null;
 }
+function absoluteRange(portalSeasons, ownNumber, tmdbCounts) {
+  if (!Array.isArray(portalSeasons) || !Array.isArray(tmdbCounts) || portalSeasons.length < 2) return null;
+  const sorted = [...portalSeasons].sort((a, b) => a.number - b.number);
+  if (!sorted.every((s, i) => s && s.number === i + 1 && Number.isInteger(s.count) && s.count > 0)) return null;
+  const own = sorted.find((s) => s.number === ownNumber);
+  if (!own) return null;
+  const offset = sorted.filter((s) => s.number < ownNumber).reduce((a, s) => a + s.count, 0);
+  const portalTotal = sorted.reduce((a, s) => a + s.count, 0);
+  const tmdbTotal = tmdbCounts.reduce((a, s) => a + s.count, 0);
+  if (portalTotal > tmdbTotal + 1 || offset + own.count > tmdbTotal + 1) return null;
+  const tmdbSeasons = [];
+  let start = 0;
+  for (const s of [...tmdbCounts].sort((a, b) => a.season - b.season)) {
+    if (start < offset + own.count && start + s.count > offset) tmdbSeasons.push(s.season);
+    start += s.count;
+  }
+  return tmdbSeasons.length > 0 ? { offset, tmdbSeasons } : null;
+}
 
 // src/tmdb.js
 var TMDB_LANGUAGE = "es-MX";
@@ -3911,7 +3929,34 @@ async function acrossTmdbSeasons(tmdb, tvId, portalSeason, expected, deadline2) 
     return null;
   }
 }
-async function enrich(raw, tmdb, deadline2) {
+async function absoluteEpisodes(tmdb, tvId, raw, fetchSibling, deadline2) {
+  if (typeof fetchSibling !== "function" || typeof tmdb.seriesSeasons !== "function" || raw.seasons.length < 2) return null;
+  try {
+    const countOf2 = (r) => r.declared !== null && r.declared > 0 ? r.declared : r.items.length;
+    const portal = await Promise.all(raw.seasons.map(async (s) => {
+      if (s.number === raw.season) return { number: s.number, count: countOf2(raw) };
+      const d = await fetchSibling(s.id);
+      return { number: s.number, count: d ? countOf2(rawDetail(d, s.id)) : 0 };
+    }));
+    const counts = await tmdb.seriesSeasons(tvId, deadline2);
+    const range = counts && absoluteRange(portal, raw.season, counts);
+    if (!range) return null;
+    const out = [];
+    let start = 0;
+    for (const c of [...counts].sort((a, b) => a.season - b.season)) {
+      if (range.tmdbSeasons.includes(c.season)) {
+        const eps = await tmdb.seasonEpisodes(tvId, c.season, void 0, deadline2);
+        if (!eps || eps.length !== c.count) return null;
+        eps.forEach((e, i) => out.push({ ...e, episode: start + i + 1 - range.offset }));
+      }
+      start += c.count;
+    }
+    return out.filter((e) => e.episode >= 1);
+  } catch (_) {
+    return null;
+  }
+}
+async function enrich(raw, tmdb, deadline2, fetchSibling) {
   const none = { extra: /* @__PURE__ */ new Map(), series: null };
   if (!tmdb || !raw || raw.season === null || raw.season === void 0) return none;
   const viaImdb = IMDB.test(raw.imdb || "");
@@ -3931,11 +3976,11 @@ async function enrich(raw, tmdb, deadline2) {
     const series = viaImdb ? await tmdb.seriesByImdb(raw.imdb, deadline2) : byTitle;
     if (!series) return none;
     let fromTmdb = await tmdb.seasonEpisodes(series.tmdbId, raw.season, void 0, deadline2);
-    if (!fromTmdb) return { extra: /* @__PURE__ */ new Map(), series };
     let acrossSeasons = false;
     const expected = raw.declared !== null && raw.declared > 0 ? raw.declared : raw.items.length;
-    if (expected !== fromTmdb.length) {
-      const merged = fromTmdb.length < expected ? await acrossTmdbSeasons(tmdb, series.tmdbId, raw.season, expected, deadline2) : null;
+    if (!fromTmdb || expected !== fromTmdb.length) {
+      let merged = fromTmdb && fromTmdb.length < expected ? await acrossTmdbSeasons(tmdb, series.tmdbId, raw.season, expected, deadline2) : null;
+      if (merged === null) merged = await absoluteEpisodes(tmdb, series.tmdbId, raw, fetchSibling, deadline2);
       if (merged === null) return { extra: /* @__PURE__ */ new Map(), series };
       fromTmdb = merged;
       acrossSeasons = true;
@@ -10980,21 +11025,30 @@ function toEpisodes(detail, seriesId, type) {
 }
 var ENRICH_DEADLINE_MS = 15e3;
 var IMDB_ID2 = /^tt\d{7,}$/;
-async function enrichEpisodes(answer, detail, seriesId) {
+async function enrichEpisodes(answer, detail, seriesId, type) {
   try {
     if (!answer || !Array.isArray(answer.episodes) || answer.episodes.length === 0) return;
     const raw = rawDetail(detail, seriesId);
     const started = callStartedAt();
     const deadline2 = (Number.isFinite(started) ? started : Date.now()) + ENRICH_DEADLINE_MS;
-    const { extra, series } = await enrich(raw, makeTmdb(), deadline2);
+    const fetchSibling = async (id) => {
+      const d = await itemData(id, type, deadline2);
+      return d && d.detail;
+    };
+    const { extra, series } = await enrich(raw, makeTmdb(), deadline2, fetchSibling);
+    const seasonArt = pickBackdrop(detail && detail.posterList);
     for (const ep of answer.episodes) {
       const t2 = extra.get(ep.number);
-      if (!t2) continue;
+      if (!t2) {
+        if (!ep.still && seasonArt) ep.still = seasonArt;
+        continue;
+      }
       if (t2.title && isGenericTitle2(ep.title)) ep.title = t2.title;
       if (t2.still && !ep.still) ep.still = t2.still;
       if (t2.overview && !ep.overview) ep.overview = t2.overview;
       if (t2.airDate) ep.airDate = t2.airDate;
       if (t2.runtimeMinutes) ep.runtimeMinutes = t2.runtimeMinutes;
+      if (!ep.still && seasonArt) ep.still = seasonArt;
     }
     const imdb = IMDB_ID2.test(raw.imdb || "") ? raw.imdb : "";
     if (series && series.tmdbId > 0) {
@@ -11105,7 +11159,7 @@ async function episodes(ref) {
   const data = await itemData(r.id, r.type);
   const detail = data && data.detail;
   const answer = toEpisodes(detail, r.id, r.type);
-  await enrichEpisodes(answer, detail, r.id);
+  await enrichEpisodes(answer, detail, r.id, r.type);
   return answer;
 }
 async function details(ref) {

@@ -4,7 +4,7 @@
 // each chapter's still, real name, synopsis, air date and runtime. Best-effort: any failure leaves the episodes as the
 // portal gave them. The season chips (sibling seasons) come straight from the portal and never need TMDB.
 import { parseSeasonList } from "./legacy.js";
-import { pickSeasonRun } from "./seasonRuns.js";
+import { pickSeasonRun, absoluteRange } from "./seasonRuns.js";
 import { cleanSeriesTitle } from "./titleClean.js";
 
 const IMDB = /^tt\d{7,}$/;
@@ -72,11 +72,43 @@ async function acrossTmdbSeasons(tmdb, tvId, portalSeason, expected, deadline) {
 }
 
 /**
+ * The own season's chapters by TMDB absolute numbering (see absoluteRange), renumbered 1..n, or null. Fetches each sibling's
+ * detail through `fetchSibling(id)` only now, since this path is the last resort. Any failure gives up: never a wrong still.
+ */
+async function absoluteEpisodes(tmdb, tvId, raw, fetchSibling, deadline) {
+  if (typeof fetchSibling !== "function" || typeof tmdb.seriesSeasons !== "function" || raw.seasons.length < 2) return null;
+  try {
+    const countOf = (r) => (r.declared !== null && r.declared > 0 ? r.declared : r.items.length);
+    const portal = await Promise.all(raw.seasons.map(async (s) => {
+      if (s.number === raw.season) return { number: s.number, count: countOf(raw) };
+      const d = await fetchSibling(s.id);
+      return { number: s.number, count: d ? countOf(rawDetail(d, s.id)) : 0 };
+    }));
+    const counts = await tmdb.seriesSeasons(tvId, deadline);
+    const range = counts && absoluteRange(portal, raw.season, counts);
+    if (!range) return null;
+    const out = [];
+    let start = 0;
+    for (const c of [...counts].sort((a, b) => a.season - b.season)) {
+      if (range.tmdbSeasons.includes(c.season)) {
+        const eps = await tmdb.seasonEpisodes(tvId, c.season, undefined, deadline);
+        if (!eps || eps.length !== c.count) return null;
+        eps.forEach((e, i) => out.push({ ...e, episode: start + i + 1 - range.offset }));
+      }
+      start += c.count;
+    }
+    return out.filter((e) => e.episode >= 1);
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
  * TMDB enrichment of `raw` (from [rawDetail]) through `tmdb` (src/tmdb.js), by `deadline` (epoch ms, optional). →
  * `{ extra: Map(episodeNumber → { still, title, overview, airDate, runtimeMinutes }), series: { tmdbId, title, poster,
  * backdrop } | null }`. Best-effort: `{ extra: empty, series: null }` whenever TMDB cannot be matched.
  */
-export async function enrich(raw, tmdb, deadline) {
+export async function enrich(raw, tmdb, deadline, fetchSibling) {
   const none = { extra: new Map(), series: null };
   if (!tmdb || !raw || raw.season === null || raw.season === undefined) return none;
   const viaImdb = IMDB.test(raw.imdb || "");
@@ -91,13 +123,13 @@ export async function enrich(raw, tmdb, deadline) {
     const series = viaImdb ? await tmdb.seriesByImdb(raw.imdb, deadline) : byTitle;
     if (!series) return none;
     let fromTmdb = await tmdb.seasonEpisodes(series.tmdbId, raw.season, undefined, deadline);
-    if (!fromTmdb) return { extra: new Map(), series };
     let acrossSeasons = false;
     // Numbering guard: the season's DECLARED total (not the published count) must equal TMDB's, or the portal split the
     // series differently and crossing by number would attach stills that don't belong.
     const expected = raw.declared !== null && raw.declared > 0 ? raw.declared : raw.items.length;
-    if (expected !== fromTmdb.length) {
-      const merged = fromTmdb.length < expected ? await acrossTmdbSeasons(tmdb, series.tmdbId, raw.season, expected, deadline) : null;
+    if (!fromTmdb || expected !== fromTmdb.length) {
+      let merged = fromTmdb && fromTmdb.length < expected ? await acrossTmdbSeasons(tmdb, series.tmdbId, raw.season, expected, deadline) : null;
+      if (merged === null) merged = await absoluteEpisodes(tmdb, series.tmdbId, raw, fetchSibling, deadline);
       if (merged === null) return { extra: new Map(), series };
       fromTmdb = merged;
       acrossSeasons = true;

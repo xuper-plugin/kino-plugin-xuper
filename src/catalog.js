@@ -14,7 +14,7 @@ import { chaptersOf, findChapter, episodesAnswer, migrate as migrateValue, parse
 import { makeTmdb } from "./tmdb.js";
 import { rawDetail, enrich, isGenericTitle } from "./episodeEnrich.js";
 import { collapseSeasons, displaySeriesTitle } from "./titleClean.js";
-import { pickPoster, toItems } from "./items.js";
+import { pickPoster, pickBackdrop, toItems } from "./items.js";
 import { catalog as storedCatalog, revalidate } from "./data.js";
 import { homeRows, browsePage, itemById, categoryTiles } from "./v2.js";
 import { revalidateTl, tlHomeRows } from "./tlHome.js";
@@ -127,21 +127,24 @@ const IMDB_ID = /^tt\d{7,}$/;
 
 /** TMDB stills, real names, synopses, air dates and runtimes onto `answer.episodes`, plus the series' ids. Best-effort: a
  *  failure (no key, no match, no time) leaves the episodes exactly as the portal gave them. Mutates `answer`, never throws. */
-async function enrichEpisodes(answer, detail, seriesId) {
+async function enrichEpisodes(answer, detail, seriesId, type) {
   try {
     if (!answer || !Array.isArray(answer.episodes) || answer.episodes.length === 0) return;
     const raw = rawDetail(detail, seriesId);
     const started = callStartedAt();
     const deadline = (Number.isFinite(started) ? started : Date.now()) + ENRICH_DEADLINE_MS;
-    const { extra, series } = await enrich(raw, makeTmdb(), deadline);
+    const fetchSibling = async (id) => { const d = await itemData(id, type, deadline); return d && d.detail; };
+    const { extra, series } = await enrich(raw, makeTmdb(), deadline, fetchSibling);
+    const seasonArt = pickBackdrop(detail && detail.posterList);   // landscape only, never the vertical icon
     for (const ep of answer.episodes) {
       const t = extra.get(ep.number);
-      if (!t) continue;
+      if (!t) { if (!ep.still && seasonArt) ep.still = seasonArt; continue; }
       if (t.title && isGenericTitle(ep.title)) ep.title = t.title;   // TMDB's name only where the portal just numbers the chapter
       if (t.still && !ep.still) ep.still = t.still;
       if (t.overview && !ep.overview) ep.overview = t.overview;
       if (t.airDate) ep.airDate = t.airDate;
       if (t.runtimeMinutes) ep.runtimeMinutes = t.runtimeMinutes;
+      if (!ep.still && seasonArt) ep.still = seasonArt;
     }
     const imdb = IMDB_ID.test(raw.imdb || "") ? raw.imdb : "";
     if (series && series.tmdbId > 0) {
@@ -293,7 +296,7 @@ export async function episodes(ref) {
   const data = await itemData(r.id, r.type);
   const detail = data && data.detail;
   const answer = toEpisodes(detail, r.id, r.type);
-  await enrichEpisodes(answer, detail, r.id);   // TMDB stills/names/seasons, best-effort; never fails the list
+  await enrichEpisodes(answer, detail, r.id, r.type);   // TMDB stills/names/seasons, best-effort; never fails the list
   return answer;
 }
 

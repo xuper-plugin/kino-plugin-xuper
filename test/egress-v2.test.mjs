@@ -479,3 +479,9 @@ test("Desconectar forgets the trial stamp (the next account's open prepares its 
   await api.clearBearer();
   assert.equal(k.kino.storage.get(api.TRIAL_KEY), null);
 });
+
+test("episodes: a chapter with no still gets the season's landscape art (stage), never the vertical icon", async () => {
+  const wide = { detail: { name: "Serie", posterList: [{ fileType: "icon", fileUrl: "https://i.test/icon.jpg" }, { fileType: "stage", fileUrl: "https://i.test/stage.jpg" }], simpleProgramList: [{ contentId: "e1", name: "Uno" }] }, related: [] };
+  await device((p, init) => (p.startsWith("/item/egress") ? json({ detail: "Not Found" }, 404) : p === "/item/5" && init.method === "GET" ? json(wide) : undefined));
+  assert.equal((await catalog.episodes(itemRef("5", "0"))).episodes[0].still, "https://i.test/stage.jpg");
+});
