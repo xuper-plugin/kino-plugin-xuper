@@ -2,7 +2,7 @@
   "id": "xuper",
   "name": "Xuper",
   "description": "Películas, series y TV en vivo para Kino. Entra con un toque.",
-  "version": "3.1.29",
+  "version": "3.1.30",
   "apiVersion": 31,
   "entry": "plugin.js",
   "icon": "icon.png",

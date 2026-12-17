@@ -33,9 +33,11 @@
 // `seedChange` event is the person's "Cambiar semilla" (one GET /seed per tap, src/seeds.js) and `contrib` writes the
 // `contributeSeeds` setting. Neither the screen nor its timers ever ask for a seed on their own.
 import { ensureBearer, reauth, currentBearer, clearBearer, reloginPending, forgetRelogin, sessionExpiredText, trialAtOpen, isTokenMissing, reportActivate, activateBanner, activateCause, identityWhy, markReauthNeeded, notMemberActive, introSeen, markIntroSeen, clearIntro } from "./api.js";
+import { getText, setText } from "./store.js";
+const PIN_KEY = "o2:pin1";
 import { syncReauthNotice } from "./reauthNotice.js";
 import { screenCategories, screenList, loadList, fillScreenCategories, exposedIdOf, TICK_BOUNDS, TICK_LOAD_BOUNDS, PICK_BOUNDS } from "./live.js";
-import { welcomeView, loadingView, introView, catalogView, deportesView, vivoView, configView, liveSignature, SEARCH_FIELD, LV_STEP, LV_PAGE } from "./screenView.js";
+import { welcomeView, loadingView, introView, catalogView, deportesView, vivoView, configView, liveSignature, PIN_YES, PIN_NO, SEARCH_FIELD, LV_STEP, LV_PAGE } from "./screenView.js";
 import { SECTIONS, PLUGIN_VERSION, lang } from "./config.js";
 import { catalog, matches, revalidate, dataAges, loadFallbackSection, fallbackSectionView } from "./data.js";
 import { sectionView } from "./v2.js";
@@ -181,7 +183,7 @@ export async function screen(arg) {
   const tab = tabName(state.tab);
   const v2 = catalog();
   const { view, tlUsed } = tabView(tab, v2);
-  const out = catalogView({ tab, view: paintView(view, state.fTag), fTag: state.fTag, device, failed: !!state.catFail, caps: arg && arg.caps });
+  const out = catalogView({ tab, view: paintView(view, state.fTag), fTag: state.fTag, device, failed: !!state.catFail, caps: arg && arg.caps, pin: !getText(PIN_KEY) });
   // One-shot timers: the trial session (once per opening) and, with no catalog stored, the catalog `open` left out.
   const every = [];
   // TMDB's art for what this tab shows, ART_PER_ROUND titles per round, one round per Kino TMDB window, ART_ROUNDS at most.
@@ -297,6 +299,10 @@ async function settle(state, patch, r, tlNew) {
 
 async function onEvent(e, val, state) {
   switch (e) {
+    case PIN_YES:
+    case PIN_NO: // the "add Xuper to your home screen" card: asked once; Add pins Kino's launcher shortcut
+      setText(PIN_KEY, "1");   // never throws (false when storage refuses: the card stays)
+      return e === PIN_YES ? { state: {}, go: { addShortcut: true } } : { state: {} };
     case "open": {
       forgetDevices();   // a new opening: Ajustes asks for its devices again
       const auth = await relogin();

@@ -378,10 +378,25 @@ function searchSheet() {
  * 0.5–0.75 s on a Redmi Note 9 Pro (Choreographer: 32–45 skipped frames). The sheets stay outside the list, so they
  * open wherever the list is scrolled to.
  */
-export function catalogView({ tab, view, fTag = "", device = "phone", failed = false, caps = [] }) {
+export const PIN_YES = "pinYes";
+export const PIN_NO = "pinNo";
+// Flat on purpose (a Column, no Card): Kino's node depth limit.
+const pinInvite = () => ({ type: "Column", key: "home-pin", background: "surfaceVariant", radius: "large", padding: 16, gap: 12, margin: SIDE, children: [
+  { type: "Row", key: "home-pin-r", crossAxisAlignment: "center", gap: 12, children: [
+    { type: "Image", key: "home-pin-av", url: X_LOGO_DATA, aspect: "1:1", fit: "contain", h: 40, maxHeight: 40, alt: "Xuper", altEn: "Xuper" },
+    both("home-pin-h", ["Agrega Xuper a tu pantalla de inicio", "Add Xuper to your home screen"], { style: "p", bold: true, flex: 1 }),
+  ] },
+  both("home-pin-s", ["Ábrelo de un toque, sin buscarlo en Kino.", "Open it with one tap, without looking for it in Kino."], { style: "caption", color: "muted" }),
+  { type: "Row", key: "home-pin-b", fill: true, justify: "end", gap: 8, children: [
+    { type: "TextButton", key: "home-pin-no", labelText: en() ? "Not now" : "Ahora no", labelTextEn: "Not now", onPressed: { event: PIN_NO } },
+    { type: "Button", variant: "primary", key: "home-pin-yes", icon: "add", labelText: en() ? "Add" : "Agregar", labelTextEn: "Add", onPressed: { event: PIN_YES } },
+  ] },
+] });
+
+export function catalogView({ tab, view, fTag = "", device = "phone", failed = false, caps = [], pin = false }) {
   const E = en();
   const tabs = SECTIONS.map((s) => ({ value: s.name, label: E ? s.titleEn : s.title, labelEn: s.titleEn }));
-  const body = [];
+  const body = pin && device === "phone" ? [pinInvite()] : [];   // phone only, first thing under the tabs
   let genres = [];
   if (!view && failed) {
     body.push({ type: "MaterialBanner", key: "failed", role: "error", margin: SIDE,

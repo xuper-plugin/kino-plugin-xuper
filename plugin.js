@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.29";
+var PLUGIN_VERSION = "3.1.30";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -11977,10 +11977,23 @@ function searchSheet() {
     ]
   };
 }
-function catalogView({ tab, view, fTag = "", device = "phone", failed = false, caps = [] }) {
+var PIN_YES = "pinYes";
+var PIN_NO = "pinNo";
+var pinInvite = () => ({ type: "Column", key: "home-pin", background: "surfaceVariant", radius: "large", padding: 16, gap: 12, margin: SIDE, children: [
+  { type: "Row", key: "home-pin-r", crossAxisAlignment: "center", gap: 12, children: [
+    { type: "Image", key: "home-pin-av", url: X_LOGO_DATA, aspect: "1:1", fit: "contain", h: 40, maxHeight: 40, alt: "Xuper", altEn: "Xuper" },
+    both("home-pin-h", ["Agrega Xuper a tu pantalla de inicio", "Add Xuper to your home screen"], { style: "p", bold: true, flex: 1 })
+  ] },
+  both("home-pin-s", ["\xC1brelo de un toque, sin buscarlo en Kino.", "Open it with one tap, without looking for it in Kino."], { style: "caption", color: "muted" }),
+  { type: "Row", key: "home-pin-b", fill: true, justify: "end", gap: 8, children: [
+    { type: "TextButton", key: "home-pin-no", labelText: en5() ? "Not now" : "Ahora no", labelTextEn: "Not now", onPressed: { event: PIN_NO } },
+    { type: "Button", variant: "primary", key: "home-pin-yes", icon: "add", labelText: en5() ? "Add" : "Agregar", labelTextEn: "Add", onPressed: { event: PIN_YES } }
+  ] }
+] });
+function catalogView({ tab, view, fTag = "", device = "phone", failed = false, caps = [], pin = false }) {
   const E3 = en5();
   const tabs = SECTIONS.map((s) => ({ value: s.name, label: E3 ? s.titleEn : s.title, labelEn: s.titleEn }));
-  const body = [];
+  const body = pin && device === "phone" ? [pinInvite()] : [];
   let genres = [];
   if (!view && failed) {
     body.push({
@@ -12936,6 +12949,7 @@ async function loadDevices() {
 }
 
 // src/screen.js
+var PIN_KEY = "o2:pin1";
 var HIDE_BUSY = [{ hide: "busy" }];
 var TICK_HIDE_BUSY = { ui: { hidden: { busy: true } } };
 var EMPTY_VIEW = { slides: [], rails: [], genres: [], all: [] };
@@ -13086,7 +13100,7 @@ async function screen(arg) {
   const tab = tabName(state2.tab);
   const v2 = catalog();
   const { view, tlUsed } = tabView(tab, v2);
-  const out = catalogView({ tab, view: paintView(view, state2.fTag), fTag: state2.fTag, device, failed: !!state2.catFail, caps: arg && arg.caps });
+  const out = catalogView({ tab, view: paintView(view, state2.fTag), fTag: state2.fTag, device, failed: !!state2.catFail, caps: arg && arg.caps, pin: !getText(PIN_KEY) });
   const every = [];
   const artKey = tab + "|" + (state2.fTag || ""), same2 = state2.artKey === artKey;
   if ((same2 ? state2.artRound || 0 : 0) < ART_ROUNDS && unknownArt(artTodo(tab, view, state2.fTag, tlUsed)).length) {
@@ -13179,6 +13193,10 @@ async function settle(state2, patch, r, tlNew) {
 }
 async function onEvent(e, val, state2) {
   switch (e) {
+    case PIN_YES:
+    case PIN_NO:
+      setText(PIN_KEY, "1");
+      return e === PIN_YES ? { state: {}, go: { addShortcut: true } } : { state: {} };
     case "open": {
       forgetDevices();
       const auth = await relogin();
