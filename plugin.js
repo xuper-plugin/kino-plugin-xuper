@@ -1,6 +1,6 @@
 // src/config.js
 var DEFAULT_SERVER = "https://x.xkplugins.site";
-var PLUGIN_VERSION = "3.1.31";
+var PLUGIN_VERSION = "3.1.32";
 var MIN_KINO_FLOOR = "0.9.91";
 var SUPPORT_URL = "https://ko-fi.com/xuperplugins";
 var PLUGIN_ID = "xuper";
@@ -10275,6 +10275,9 @@ async function categoryChannels(categoryId, opts) {
   const aux = o.offline || o.noFetch ? [] : adultAux(e, now);
   const must = o.refresh && st.length > 1 && !o.offline && !o.noFetch ? mustRefresh(st, now) : null;
   const plan = planFetch(st, o, must);
+  if (o.noLazy) {
+    for (const i of plan) if (lazyMember(st[i])) plan.delete(i);
+  }
   const budgeted = o.softMs > 0 && st.length > 1 && !o.force && !o.kinoForce;
   let later = budgeted ? [...plan].filter((i) => st[i].stored && !(must && must.has(i)) || lazyMember(st[i])) : [];
   const errors = [];
@@ -10378,6 +10381,79 @@ async function liveChannels(arg) {
     const items = r.items.slice(offset, offset + PAGE_SIZE);
     const next = offset + PAGE_SIZE < r.items.length ? `${r.h}:${offset + PAGE_SIZE}` : null;
     return { items, next };
+  } finally {
+    flushMeta();
+  }
+}
+var SEARCH_MS = 1e4;
+var SEARCH_MAX2 = 100;
+var fold6 = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+var blobs = /* @__PURE__ */ new Map();
+var folded = /* @__PURE__ */ new WeakMap();
+var foldOf = (c) => {
+  let f = folded.get(c);
+  if (f === void 0) folded.set(c, f = fold6(c.title));
+  return f;
+};
+function scanList(m, q) {
+  if (listPolicy(sourceById(m.src), m.rawCat).code) return "code";
+  const key = listKey(m.src, m.rawCat), meta2 = listMeta(key), h = meta2 && meta2.h;
+  let b = h ? blobs.get(key) : null;
+  if (!b || b.h !== h) {
+    const l = h ? getList(key) : null;
+    if (!l) return meta2 && inBackoff2(meta2.failAt, Date.now()) ? false : "missing";
+    if (blobs.size >= 300) blobs.delete(blobs.keys().next().value);
+    blobs.set(key, b = { h, text: fold6(l.items.map((c) => c && c.title).join("\n")) });
+  }
+  return b.text.includes(q);
+}
+async function liveSearch(arg) {
+  if (!await currentBearer()) return { items: [] };
+  const q = fold6(String(arg && arg.query || "")).trim();
+  if (q.length < 2) return { items: [] };
+  try {
+    const hits = /* @__PURE__ */ new Map(), errs = [];
+    let had = false;
+    const gap = (src) => {
+      const s = catsOf(src);
+      return !!s && s.cats.some((x) => x.adult && !getList(listKey(src, x.id)));
+    };
+    const take2 = (c, r) => {
+      if (!r || !r.items) return;
+      had = true;
+      const unsure = c.kind === "all" && c.members.some((m) => gap(m.src));
+      for (const it of r.items) {
+        const t2 = foldOf(it);
+        if (!t2.includes(q)) continue;
+        const adult = it.adult === true ? true : unsure ? void 0 : false;
+        const prev = hits.get(it.id);
+        if (prev) {
+          if (adult === true || adult === void 0 && prev.adult === false) prev.adult = adult;
+          continue;
+        }
+        hits.set(it.id, { ...it, adult, rank: t2 === q ? 0 : t2.startsWith(q) ? 1 : t2.includes(" " + q) ? 2 : 3 });
+      }
+    };
+    const cats = (await categoryList()).map((c) => ({ ...c, members: c.members.filter((m) => !(sourceById(m.src) || {}).secondaryOf) }));
+    const todo = [];
+    for (const c of cats) {
+      const r = c.members.map((m) => scanList(m, q));
+      if (r.includes("missing")) todo.push(c);
+      if (r.includes(true) || r.includes("code")) take2(c, await categoryChannels(c.id, { offline: true }));
+    }
+    tighten({ deadline: callStartedAt() + SEARCH_MS, maxTimeoutMs: 4e3 });
+    for (const c of todo) {
+      if (remaining() < MIN_TIMEOUT_MS) break;
+      try {
+        take2(c, await categoryChannels(c.id, { noLazy: true }));
+      } catch (e) {
+        errs.push(e);
+      }
+    }
+    if (!await currentBearer()) return { items: [] };
+    if (!had && errs.length) throw kino.error("unavailable", "Xuper: live search failed and nothing is stored (" + why3(errs[0]) + ")");
+    const items = [...hits.values()].sort((a, b) => a.rank - b.rank).slice(0, SEARCH_MAX2).map(({ rank, adult, ...it }) => adult === void 0 ? it : { ...it, adult });
+    return { items };
   } finally {
     flushMeta();
   }
@@ -13635,6 +13711,11 @@ async function liveChannels2(arg) {
   if (old()) throw updateKinoError();
   return liveChannels(arg);
 }
+async function liveSearch2(arg) {
+  await begin("liveSearch");
+  if (old()) return { items: [] };
+  return liveSearch(arg);
+}
 async function job() {
   beginCall();
   return syncReauthNotice();
@@ -13656,6 +13737,7 @@ export {
   job,
   liveCategories2 as liveCategories,
   liveChannels2 as liveChannels,
+  liveSearch2 as liveSearch,
   migrate3 as migrate,
   prepare2 as prepare,
   proto_catalog_search,

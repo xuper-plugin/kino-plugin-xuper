@@ -897,7 +897,8 @@ function kinoChannel(c, categoryId, adult) {
 /**
  * The composed channels of an exposed category: `{ items, h, stale, partial, failed, refreshable, code, have, members }`
  * or null (no such category). `opts`: `refresh` (a first page), `force`, `kinoForce`, `noFetch` (a cursor page: compose
- * what is stored), `offline` (never the network: the screen's draw, a resolve looking for siblings). Per member list:
+ * what is stored), `noLazy` (a search: loads no secondary
+ * source's list; the stored ones still compose), `offline` (never the network: the screen's draw, a resolve looking for siblings). Per member list:
  * `partial` = one is missing and not in its failure backoff; `failed` = one is missing or stale BECAUSE its source
  * failed recently (in its backoff); `refreshable` = how many are stale and not in a backoff. Members that fail with
  * nothing stored are left out; when every one fails, it throws. Each request keeps its connector's own timeout under
@@ -922,6 +923,7 @@ async function categoryChannels(categoryId, opts) {
   const aux = o.offline || o.noFetch ? [] : adultAux(e, now);
   const must = o.refresh && st.length > 1 && !o.offline && !o.noFetch ? mustRefresh(st, now) : null;
   const plan = planFetch(st, o, must);
+  if (o.noLazy) for (const i of plan) if (lazyMember(st[i])) plan.delete(i);
   // Kino's "Recargar" (kinoForce) is when the person asked to wait: every list checked over 10 min ago refreshes, as in
   // 1.0.45, under the call's deadline only.
   const budgeted = o.softMs > 0 && st.length > 1 && !o.force && !o.kinoForce;
@@ -1036,6 +1038,77 @@ export async function liveChannels(arg) {
     const items = r.items.slice(offset, offset + PAGE_SIZE);
     const next = offset + PAGE_SIZE < r.items.length ? `${r.h}:${offset + PAGE_SIZE}` : null;
     return { items, next };
+  } finally {
+    ls.flushMeta();
+  }
+}
+
+// ── Kino's liveSearch: the channels of the whole plugin, not only the listed ones ──
+
+const SEARCH_MS = 10000;   // Kino cuts the call at 15 s
+const SEARCH_MAX = 100;
+const fold = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Folded titles per stored list and hash, and per composed channel (composedPage keeps those objects): folding is a
+// regex, slow in QuickJS, so a search does not repeat it for what it saw before.
+const blobs = new Map();
+const folded = new WeakMap();
+const foldOf = (c) => { let f = folded.get(c); if (f === undefined) folded.set(c, f = fold(c.title)); return f; };
+
+/** One member list for a search, no network: "code", "missing" (not stored, not in backoff), or whether its titles hold `q`. */
+function scanList(m, q) {
+  if (listPolicy(sourceById(m.src), m.rawCat).code) return "code";
+  const key = listKey(m.src, m.rawCat), meta = ls.listMeta(key), h = meta && meta.h;
+  let b = h ? blobs.get(key) : null;
+  if (!b || b.h !== h) {
+    const l = h ? ls.getList(key) : null;
+    if (!l) return meta && ls.inBackoff(meta.failAt, Date.now()) ? false : "missing";
+    if (blobs.size >= 300) blobs.delete(blobs.keys().next().value);
+    blobs.set(key, b = { h, text: fold(l.items.map((c) => c && c.title).join("\n")) });
+  }
+  return b.text.includes(q);
+}
+
+/** Kino's `liveSearch({ query })`: `{ items }` as `liveChannels` lists them, each with its `adult` mark and `categoryId`. */
+export async function liveSearch(arg) {
+  if (!(await currentBearer())) return { items: [] };
+  const q = fold(String((arg && arg.query) || "")).trim();
+  if (q.length < 2) return { items: [] };
+  try {
+    const hits = new Map(), errs = [];
+    let had = false;
+    // The adult mark fails closed: a hit stored in any 18+ column is true wherever it shows (true wins when a channel
+    // shows twice); xuper's "Todos" lists 18+ channels unmarked, so with its 18+ columns not stored it gets no mark.
+    const gap = (src) => { const s = ls.catsOf(src); return !!s && s.cats.some((x) => x.adult && !ls.getList(listKey(src, x.id))); };
+    const take = (c, r) => {
+      if (!r || !r.items) return;
+      had = true;
+      const unsure = c.kind === "all" && c.members.some((m) => gap(m.src));
+      for (const it of r.items) {
+        const t = foldOf(it);
+        if (!t.includes(q)) continue;
+        const adult = it.adult === true ? true : unsure ? undefined : false;
+        const prev = hits.get(it.id);
+        if (prev) { if (adult === true || (adult === undefined && prev.adult === false)) prev.adult = adult; continue; }
+        hits.set(it.id, { ...it, adult, rank: t === q ? 0 : t.startsWith(q) ? 1 : t.includes(" " + q) ? 2 : 3 });
+      }
+    };
+    const cats = (await categoryList()).map((c) => ({ ...c, members: c.members.filter((m) => !(sourceById(m.src) || {}).secondaryOf) }));
+    const todo = [];
+    for (const c of cats) {
+      const r = c.members.map((m) => scanList(m, q));
+      if (r.includes("missing")) todo.push(c);
+      if (r.includes(true) || r.includes("code")) take(c, await categoryChannels(c.id, { offline: true }));
+    }
+    // Lists never stored, in the exposed order while time remains: what loads stays stored, so the next search goes on.
+    tighten({ deadline: callStartedAt() + SEARCH_MS, maxTimeoutMs: 4000 });
+    for (const c of todo) {
+      if (remaining() < MIN_TIMEOUT_MS) break;
+      try { take(c, await categoryChannels(c.id, { noLazy: true })); } catch (e) { errs.push(e); }
+    }
+    if (!(await currentBearer())) return { items: [] };   // a 401 dropped the Bearer mid-call
+    if (!had && errs.length) throw kino.error("unavailable", "Xuper: live search failed and nothing is stored (" + why(errs[0]) + ")");
+    const items = [...hits.values()].sort((a, b) => a.rank - b.rank).slice(0, SEARCH_MAX).map(({ rank, adult, ...it }) => (adult === undefined ? it : { ...it, adult }));
+    return { items };
   } finally {
     ls.flushMeta();
   }

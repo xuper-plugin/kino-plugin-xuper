@@ -74,6 +74,7 @@ export async function migrate(input) { await begin("migrate"); return catalog.mi
 // stored; the first ever is bounded at 12 s), channels from the stored lists in pages of 500.
 export async function liveCategories() { await begin("liveCategories"); if (old()) return []; return live.liveCategories(); }
 export async function liveChannels(arg) { await begin("liveChannels"); if (old()) throw updateKinoError(); return live.liveChannels(arg); }
+export async function liveSearch(arg) { await begin("liveSearch"); if (old()) return { items: [] }; return live.liveSearch(arg); }
 
 
 // Scheduled job (capability "schedule", manifest `jobs`): the only background work. It keeps the Home-bell

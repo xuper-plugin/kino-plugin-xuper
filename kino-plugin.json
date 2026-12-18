@@ -2,7 +2,7 @@
   "id": "xuper",
   "name": "Xuper",
   "description": "Películas, series y TV en vivo para Kino. Entra con un toque.",
-  "version": "3.1.31",
+  "version": "3.1.32",
   "apiVersion": 31,
   "entry": "plugin.js",
   "icon": "icon.png",
@@ -267,7 +267,7 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "82ec4b200b1c5aad0bc5a944aa6a4d9ad33d75181cca154f58cc55e6e708abc5203bdcc3fb6849fa0803befa7127e66e270e67b282956680ea7d16be0dd95105"
+    "value": "7f84f6b5f06effa95875d0f48587ac8cf9ebe8cfd140da68df38bb9b4777341edbe2555d049ebb75b30f980f6d73b0e3eb135f8d8a4ac3a46d68a651e3473a05"
   },
   "enhancements": {
     "40": {

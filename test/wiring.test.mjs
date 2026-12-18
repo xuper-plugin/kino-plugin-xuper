@@ -7,7 +7,7 @@ globalThis.kino = globalThis.kino || { error: (code, msg) => Object.assign(new E
 const p = await import("../plugin.js");
 
 test("the bundle exports every declared capability's functions", () => {
-  for (const k of ["screen", "screenEvent", "home", "search", "episodes", "resolve", "liveCategories", "liveChannels", "browse",
+  for (const k of ["screen", "screenEvent", "home", "search", "episodes", "resolve", "liveCategories", "liveChannels", "liveSearch", "browse",
     "migrate", "categories", "prepare"]) {
     assert.equal(typeof p[k], "function", `missing export: ${k}`);
   }
@@ -77,7 +77,7 @@ test("the manifest version equals PLUGIN_VERSION (bumped together)", async () =>
   const m = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url)));
   const { PLUGIN_VERSION } = await import("../src/config.js");
   assert.equal(m.version, PLUGIN_VERSION);
-  assert.equal(m.version, "3.1.31");
+  assert.equal(m.version, "3.1.32");
 });
 
 test("the manifest id equals PLUGIN_ID, the id the session request declares", async () => {

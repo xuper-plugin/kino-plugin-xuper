@@ -334,17 +334,17 @@ test("details: poster, backdrop and Spanish title from TMDB's /find by IMDb; the
 
 // ── wiring ──
 
-test("wiring: 3.1.31, a description, LF files, the home is fetched from a host fetchHosts covers, keys under o2:", () => {
-  assert.equal(PLUGIN_VERSION, "3.1.31");
-  assert.equal(MANIFEST.version, "3.1.31");
-  assert.equal(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version, "3.1.31");
+test("wiring: 3.1.32, a description, LF files, the home is fetched from a host fetchHosts covers, keys under o2:", () => {
+  assert.equal(PLUGIN_VERSION, "3.1.32");
+  assert.equal(MANIFEST.version, "3.1.32");
+  assert.equal(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version, "3.1.32");
   assert.equal(MANIFEST.description, "Películas, series y TV en vivo para Kino. Entra con un toque.");
   assert.equal(MANIFEST.fetchHosts, "any", "github.com and *.githubusercontent.com (the Release's redirect) are covered");
   assert.equal(new URL(TL_HOME_URL).hostname, "github.com");
   for (const f of ["../kino-plugin.json", "../plugin.js", "../src/tlHome.js", "../src/names.js"]) assert.ok(!readFileSync(new URL(f, import.meta.url), "utf8").includes("\r"), f + " is LF");
   assert.match(readFileSync(new URL("../src/tlHome.js", import.meta.url), "utf8"), /"o2:tlh"/);
   const bundle = readFileSync(new URL("../plugin.js", import.meta.url), "utf8");
-  assert.ok(bundle.includes("o2:tlh") && bundle.includes('"3.1.31"'), "the bundle is rebuilt");
+  assert.ok(bundle.includes("o2:tlh") && bundle.includes('"3.1.32"'), "the bundle is rebuilt");
 });
 
 // ── 3.1.21: the catalog downloads during the welcome; Home does not wait for it ──
