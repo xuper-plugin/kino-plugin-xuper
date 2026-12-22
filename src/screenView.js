@@ -150,7 +150,7 @@ export function introView(device) {
 export function welcomeView({ error, device } = {}) {
   const E = en();
   if (error === "member") return groupGateView(E, device);
-  if (error === "link") return linkTelegramView(E, device);
+  if (error === "link" || error === "owned") return linkTelegramView(E, device, error === "owned");
   // An AUTO-activation failed (update / consent / server). The happy path never reaches here — it shows loadingView while
   // Xuper signs in by itself on open. This is the retry surface: the cause-specific banner + "Reintentar".
   const body = [
@@ -171,6 +171,11 @@ export function welcomeView({ error, device } = {}) {
     text: E ? "Xuper needs your Kino identity, and it is off. Turn it on in Kino ▸ Settings ▸ Plugins ▸ Xuper (the identity permission), then open Xuper again."
       : "Xuper necesita tu identidad de Kino y ahora está apagada. Actívala en Kino ▸ Ajustes ▸ Plugins ▸ Xuper (el permiso de identidad), y vuelve a abrir Xuper.",
     textEn: "Xuper needs your Kino identity, and it is off. Turn it on in Kino ▸ Settings ▸ Plugins ▸ Xuper (the identity permission), then open Xuper again.",
+  });
+  else if (error === "limit") body.push({
+    type: "MaterialBanner", key: "wErrLim", role: "error",
+    text: E ? "Too many sign-in attempts. Wait up to an hour, then try again." : "Hubo demasiados intentos de entrar. Espera hasta una hora y vuelve a intentarlo.",
+    textEn: "Too many sign-in attempts. Wait up to an hour, then try again.",
   });
   else if (error) body.push({
     type: "MaterialBanner", key: "wErr", role: "error",
@@ -208,8 +213,16 @@ export function loadingView(device) {
  * `canRelinkTelegram`) the primary button sends them straight to Kino's own "Reautenticar Telegram" screen
  * (`go.relinkTelegram`) and "Reintentar" tries the sign-in again once they return; on an older Kino, which has no such go,
  * only "Reintentar" shows and the written instruction ("Valida tu Telegram en Kino") stands on its own.
+ * [owned]: the same gate for a device registered to ANOTHER Telegram account; the way out is the same (validate, with that account).
  */
-function linkTelegramView(E, device) {
+function linkTelegramView(E, device, owned) {
+  const [title, titleEn, hint, hintEn] = owned
+    ? ["Este aparato está vinculado a otra cuenta de Telegram", "This device is linked to another Telegram account",
+      "Xuper ya se usó aquí con otra cuenta. Valida en Kino la cuenta de Telegram que usaste primero y vuelve.",
+      "Xuper was already used here with another account. In Kino, validate the Telegram account you used first, then come back."]
+    : ["Valida tu Telegram", "Validate your Telegram",
+      "Este aparato todavía no está validado con una cuenta de Telegram. Valida tu Telegram en Kino y vuelve.",
+      "This device isn't validated with a Telegram account yet. Validate your Telegram in Kino, then come back."];
   const canRelink = canRelinkTelegram();
   // With the relink button present, "Reintentar" steps back to a plain text button so the primary action stands out.
   const retry = canRelink
@@ -221,11 +234,8 @@ function linkTelegramView(E, device) {
         onPressed: { event: "activate", timeoutMs: PRESS_MS } };
   const body = [
     { type: "Text", key: "lTitle", style: "h3", textAlign: "center",
-      text: E ? "Validate your Telegram" : "Valida tu Telegram", textEn: "Validate your Telegram" },
-    { type: "Text", key: "lHint", color: "muted", textAlign: "center",
-      text: E ? "This device isn't validated with a Telegram account yet. Validate your Telegram in Kino, then come back."
-        : "Este aparato todavía no está validado con una cuenta de Telegram. Valida tu Telegram en Kino y vuelve.",
-      textEn: "This device isn't validated with a Telegram account yet. Validate your Telegram in Kino, then come back." },
+      text: E ? titleEn : title, textEn: titleEn },
+    { type: "Text", key: "lHint", color: "muted", textAlign: "center", text: E ? hintEn : hint, textEn: hintEn },
     ...(canRelink
       ? [{ type: "ElevatedButton", key: "lValidate", icon: "open_in_new",
           labelText: E ? "Validate my Telegram" : "Validar mi Telegram", labelTextEn: "Validate my Telegram",

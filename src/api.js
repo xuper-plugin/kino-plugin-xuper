@@ -281,6 +281,8 @@ export function reportActivate(e, via) {
  *   "update"  → an older Kino answered without the gate token.
  *   "consent" → the identity permission is off / not approved (kino.identity rejects and never re-prompts; the person must
  *               turn it on in Kino's settings — "Acepta el permiso y vuelve a intentarlo" is misleading here).
+ *   "owned"   → this device is registered to another Telegram account (403 device_owned_by_other): only that account gets in.
+ *   "limit"   → too many sign-ins (429): the backend counts per clock hour, so it opens again within the hour.
  *   "server"  → the backend refused, the challenge failed, or anything else (a retry later, not a permission).
  */
 export function activateBanner(e) {
@@ -288,6 +290,9 @@ export function activateBanner(e) {
   if (isTokenMissing(e) || isUpdateKino(e)) return "update";
   if (e && e.code === "permission_denied") return "consent";
   if (e && e.code === "not_available") return "link";   // this device has no Telegram identity: link it in Kino
+  const cause = String((e && e.actCause) || "");
+  if (cause === "session_403:device_owned_by_other") return "owned";
+  if (/^(session|challenge)_429(:|$)/.test(cause)) return "limit";
   return "server";
 }
 

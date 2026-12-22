@@ -261,7 +261,7 @@ function slog(line) {
  * reminder. Returns the banner.
  */
 async function signInFailed(e, via) {
-  const banner = activateBanner(e);   // "update" | "consent" | "link" | "server" | "member"
+  const banner = activateBanner(e);   // "update" | "consent" | "link" | "owned" | "limit" | "server" | "member"
   const why = identityWhy(e);
   slog("sign-in via=" + via + " FAILED cause=" + activateCause(e) + (why ? " why=" + why : "") + " -> banner=" + banner +
     " code=" + ((e && e.code) || "-") + " msg=" + String((e && e.message) || e).slice(0, 160));
@@ -515,13 +515,19 @@ async function onEvent(e, val, state) {
  */
 function reauthToast(ok, e) {
   if (ok) return { text: lang() === "en" ? "Access re-authenticated" : "Acceso reautenticado", textEn: "Access re-authenticated", role: "success" };
-  const banner = activateBanner(e);   // "member" | "update" | "consent" | "server"
+  const banner = activateBanner(e);   // the same words as signInFailed
   const [text, textEn] = banner === "member"
     ? ["Aún no estás en el grupo de Kino. Únete al grupo y vuelve a intentarlo.",
       "You are not in the Kino group yet. Join the group, then try again."]
     : banner === "update"
     ? ["Para reautenticar necesitas la versión más reciente de Kino. Actualiza Kino y vuelve a intentarlo.",
       "To re-authenticate you need the latest version of Kino. Update Kino and try again."]
+    : banner === "owned"
+    ? ["Este aparato está vinculado a otra cuenta de Telegram. Valida en Kino la cuenta que usaste primero.",
+      "This device is linked to another Telegram account. In Kino, validate the account you used first."]
+    : banner === "limit"
+    ? ["Hubo demasiados intentos de entrar. Espera hasta una hora y vuelve a intentarlo.",
+      "Too many sign-in attempts. Wait up to an hour, then try again."]
     : banner === "server"
       ? ["No se pudo reautenticar ahora. Inténtalo de nuevo en un momento.",
         "Could not re-authenticate now. Try again in a moment."]

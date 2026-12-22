@@ -31,6 +31,10 @@ test("activateBanner: the welcome banner matches the cause (consent → settings
   assert.equal(activateBanner({ code: "permission_denied" }), "consent");  // identity off → point at the settings toggle
   assert.equal(activateBanner({ code: "not_available" }), "link");         // no Telegram on this device → the "validate your Telegram" gate
   assert.equal(activateBanner({ actCause: "session_401" }), "server");     // the backend refused → retry later, not a permission
+  assert.equal(activateBanner({ actCause: "session_403:device_owned_by_other" }), "owned");
+  assert.equal(activateBanner({ actCause: "session_429:rate_limited" }), "limit");
+  assert.equal(activateBanner({ actCause: "challenge_429:rate_limited" }), "limit");
+  assert.equal(activateBanner({ actCause: "session_403:unofficial_plugin" }), "server");
   assert.equal(activateBanner({}), "server");
 });
 

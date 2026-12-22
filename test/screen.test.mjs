@@ -80,6 +80,9 @@ test("welcomeView: a banner per cause — consent points at the settings toggle,
   assert.doesNotMatch(txt("consent"), /Acepta el permiso/);    // not the old misleading "retry"
   assert.match(txt("server"), /servidor de Xuper/);
   assert.match(txt(true), /servidor de Xuper/);                // a legacy truthy actError still reads as "server"
+  assert.match(txt("limit"), /demasiados intentos/);
+  assert.match(txt("owned"), /otra cuenta de Telegram/);
+  for (const error of ["limit", "owned"]) assert.doesNotMatch(txt(error), /servidor de Xuper/);   // the server is fine
 });
 
 // The "Valida tu Telegram" gate (error "link": this device has no Telegram identity). On a Kino that supports go.relinkTelegram

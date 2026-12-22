@@ -227,6 +227,7 @@ test("Kino's screen rules drop no node of the rows with «Ver más», the welcom
         catalogView({ tab: "pelicula", view: sectionView(v2, "pelicula"), device }),
         catalogView({ tab: "adultos", view: sectionView(v2, "adultos"), device }),
         welcomeView(), welcomeView({ error: true }), welcomeView({ error: "update" }),
+        welcomeView({ error: "limit" }), welcomeView({ error: "owned" }),
         configView({ version: "3.0.1", device }),
       ]);
       for (const t of trees) assert.deepEqual(checkScreenTree(t, lang, undefined, { apiVersion: MANIFEST_API }).dropped, [], `${lang} ${device}`);
