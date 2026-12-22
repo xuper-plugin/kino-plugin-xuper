@@ -106,3 +106,18 @@ test("the catalog's home.json art seeds the cache: painted at once (poster, back
   assert.equal(art.seedArt(undefined), 0);
   assert.equal(art.seedArt([1, 2]), 0);
 });
+
+test("seedArt and rememberArt only mark the map dirty: flushArt writes it once, and a second flush writes nothing", async () => {
+  const k = await device({ tmdb: false });
+  let writes = 0;
+  const set = k.kino.storage.set.bind(k.kino.storage);
+  k.kino.storage.set = (key, v) => { if (key === "o2:art2") writes++; return set(key, v); };
+  art.seedArt({ S1: { p: "/s1.jpg" } });
+  art.seedArt({ S2: { p: "/s2.jpg" } });
+  art.rememberArt("S3", null);
+  assert.equal(writes, 0, "nothing written until the call ends");
+  art.flushArt();
+  art.flushArt();
+  assert.equal(writes, 1);
+  assert.ok(k.kino.storage.get("o2:art2").includes("/s2.jpg"));
+});

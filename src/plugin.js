@@ -10,6 +10,7 @@ import * as live from "./live.js";
 import * as scr from "./screen.js";
 import * as reauthNotice from "./reauthNotice.js";
 import { beginCall, callFor } from "./flight.js";
+import { flushArt } from "./artCache.js";
 import { afterHome } from "./seedContrib.js";
 import { upgradeOnce } from "./upgrade.js";
 import { kinoTooOld, updateKinoError, updateKinoView } from "./kinoGate.js";
@@ -24,8 +25,9 @@ async function begin(name) { beginCall(); callFor(name); await upgradeOnce(); }
 const old = () => kinoTooOld();
 
 // Own screen (catalog tabs, Fútbol, En vivo, Ajustes) + auth with kino.identity.
-export async function screen(arg) { await begin("screen"); return old() ? updateKinoView() : scr.screen(arg); }
-export async function screenEvent(ev) { await begin("screenEvent"); return old() ? { state: { kinoOld: true } } : scr.screenEvent(ev); }
+// TMDB's art map is written once per call (src/artCache.js flushArt), so every entry that can touch it ends with it.
+export async function screen(arg) { await begin("screen"); try { return old() ? updateKinoView() : await scr.screen(arg); } finally { flushArt(); } }
+export async function screenEvent(ev) { await begin("screenEvent"); try { return old() ? { state: { kinoOld: true } } : await scr.screenEvent(ev); } finally { flushArt(); } }
 
 // Kino Home rows from the stored catalog (public data, no Bearer). No catch: with no data at all it throws,
 // so Kino keeps the rows it already painted instead of wiping them with [].
@@ -35,13 +37,14 @@ export async function home() {
   await begin("home");
   if (old()) return [];
   const startedAt = Date.now();
-  const rows = await catalog.home();
+  let rows;
+  try { rows = await catalog.home(); } finally { flushArt(); }
   try { Promise.resolve(afterHome(startedAt)).catch(() => {}); } catch (_) { /* never fails Home */ }
   return rows;
 }
 
 // Kino's native search (stays dynamic): empty until Xuper is activated (it uses the Bearer).
-export async function search(query) { await begin("search"); if (old()) return []; try { return await catalog.search(query); } catch (_) { return []; } }
+export async function search(query) { await begin("search"); if (old()) return []; try { return await catalog.search(query); } catch (_) { return []; } finally { flushArt(); } }
 
 // The catalog door (Kino's plugin protocol): Da-Video's search finds Xuper's titles through it, as Kino's own search does.
 export const proto_catalog_search = catalogDoor(search);
@@ -62,10 +65,10 @@ export async function prepare(ref) { await begin("prepare"); if (old()) return n
 export async function trailer(ref) { await begin("trailer"); if (old()) return null; return tr.trailer(ref); }
 
 // "Ver más" (capability "browse"). No catch: a throw keeps Kino's cached page; an empty page would replace it.
-export async function browse(ref, cursor) { await begin("browse"); if (old()) throw updateKinoError(); return catalog.browse(ref, cursor); }
+export async function browse(ref, cursor) { await begin("browse"); if (old()) throw updateKinoError(); try { return await catalog.browse(ref, cursor); } finally { flushArt(); } }
 
 // Kino's Categorías: a tile per section of the stored catalog, each opening its "Ver más" through browse.
-export async function categories() { await begin("categories"); if (old()) return []; return catalog.categories(); }
+export async function categories() { await begin("categories"); if (old()) return []; try { return await catalog.categories(); } finally { flushArt(); } }
 
 // Capability "migrate": a value Kino saved while Xuper was native, in this plugin's terms (src/legacy.js). Pure.
 export async function migrate(input) { await begin("migrate"); return catalog.migrate(input); }
